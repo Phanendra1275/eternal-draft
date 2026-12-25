@@ -115,11 +115,22 @@ app.mount("/exports", StaticFiles(directory=str(EXPORTS_DIR)), name="exports")
 async def health():
     ram_mb = get_container_memory_mb()
     force_remotion = os.getenv("REMOTION_FORCE", "0") == "1"
+    frontend_dir = Path(__file__).resolve().parent.parent.parent / "frontend"
+    has_render_script = (frontend_dir / "remotion" / "render.mjs").exists()
+    has_remotion_pkg = (frontend_dir / "node_modules" / "@remotion" / "renderer").exists()
+    setup_state = os.getenv("REMOTION_SETUP_STATE", "ready")
+    remotion_ready = (
+        (force_remotion or ram_mb > 1024)
+        and has_render_script
+        and has_remotion_pkg
+        and setup_state == "ready"
+    )
     return {
         "status": "ok",
         "service": "eternaldraft-backend",
         "memoryMb": ram_mb,
-        "remotionAvailable": force_remotion or ram_mb > 1024,
+        "remotionState": setup_state,
+        "remotionAvailable": remotion_ready,
     }
 
 
