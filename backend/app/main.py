@@ -40,6 +40,7 @@ from app.services.media import (
     extract_audio,
     generate_srt,
     generate_vtt,
+    get_container_memory_mb,
     get_target_dimensions,
     probe_media,
 )
@@ -112,7 +113,14 @@ app.mount("/exports", StaticFiles(directory=str(EXPORTS_DIR)), name="exports")
 
 @app.get("/api/health")
 async def health():
-    return {"status": "ok", "service": "eternaldraft-backend"}
+    ram_mb = get_container_memory_mb()
+    force_remotion = os.getenv("REMOTION_FORCE", "0") == "1"
+    return {
+        "status": "ok",
+        "service": "eternaldraft-backend",
+        "memoryMb": ram_mb,
+        "remotionAvailable": force_remotion or ram_mb > 1024,
+    }
 
 
 @app.get("/api/usage")

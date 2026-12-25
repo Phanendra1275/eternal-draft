@@ -249,6 +249,27 @@ export async function exportVideo(
   return data;
 }
 
+export async function fetchBackendHealth(): Promise<{
+  status: string;
+  memoryMb?: number;
+  remotionAvailable?: boolean;
+} | null> {
+  const ctrl = new AbortController();
+  const timer = window.setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const res = await fetch(apiUrl("/api/health"), {
+      cache: "no-store",
+      signal: ctrl.signal,
+    });
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export async function startExportVideo(
   projectId: string,
   payload: {

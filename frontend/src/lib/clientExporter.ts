@@ -1,5 +1,33 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { drawTemplateCaptionOverlay } from "./templateCanvasRenderer";
 import { AspectRatio, ExportResolution, SilenceItem, StyleConfig, WordItem } from "./types";
+
+async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
+  if (typeof document === "undefined" || !document.fonts) return;
+  const families = new Set<string>([
+    "Anton",
+    "Archivo Black",
+    "Inter",
+    "Lato",
+    "Playfair Display",
+    "Pinyon Script",
+    "Yellowtail",
+    "Fredoka",
+    "Poppins",
+  ]);
+  if (style.fontFamily) families.add(style.fontFamily);
+  await Promise.allSettled(
+    Array.from(families).map((f) =>
+      Promise.race([
+        document.fonts.load(`900 64px "${f}"`),
+        document.fonts.load(`italic 900 64px "${f}"`),
+        document.fonts.load(`400 64px "${f}"`),
+        new Promise<void>((resolve) => setTimeout(resolve, 1800)),
+      ])
+    )
+  );
+  await document.fonts.ready.catch(() => {});
+}
 
 function formatSrtTime(sec: number): string {
   const msTotal = Math.max(0, Math.round((sec || 0) * 1000));
@@ -622,9 +650,7 @@ async function exportWithWebCodecs(
   let videoEl: HTMLVideoElement | null = null;
 
   try {
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      await document.fonts.ready.catch(() => {});
-    }
+    await preloadTemplateFonts(opts.style);
 
     let sourceW = 1080;
     let sourceH = 1920;
@@ -663,14 +689,14 @@ async function exportWithWebCodecs(
       }
     }
 
-    // Clamp 4K gracefully to 1080p if Level 4.0 encoder rejects higher resolution
+    // Clamp 4K gracefully to 2K if Level 4.0 encoder rejects higher resolution
     const preferredRes: ExportResolution = opts.resolution === "4k" ? "2k" : opts.resolution;
     let dims = getCanvasDims(opts.aspectRatio, preferredRes, sourceW, sourceH);
-    const bitrate = preferredRes === "2k" ? 9_000_000 : 6_000_000;
+    const bitrate = preferredRes === "2k" ? 12_000_000 : 8_000_000;
     let videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, bitrate);
     if (!videoConfig && preferredRes !== "1080p") {
       dims = getCanvasDims(opts.aspectRatio, "1080p", sourceW, sourceH);
-      videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, 6_000_000);
+      videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, 8_000_000);
     }
     if (!videoConfig) {
       throw new Error("WebCodecs H.264 encoder unavailable");
@@ -752,7 +778,7 @@ async function exportWithWebCodecs(
       }
 
       drawVideoFrameWithTransform(ctx, width, height, videoEl, opts.canvasBg, opts.style);
-      drawCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+      drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
 
       const frame = new VideoFrame(canvas, {
         timestamp: i * frameDurUs,
@@ -900,9 +926,7 @@ async function exportWithMediaRecorder(
   let rafId = 0;
 
   try {
-    if (typeof document !== "undefined" && document.fonts?.ready) {
-      await document.fonts.ready.catch(() => {});
-    }
+    await preloadTemplateFonts(opts.style);
 
     await new Promise<void>((resolve, reject) => {
       const timer = window.setTimeout(() => reject(new Error("Could not load media metadata")), 8000);
@@ -1021,7 +1045,7 @@ async function exportWithMediaRecorder(
           opts.canvasBg,
           opts.style
         );
-        drawCaptionOverlay(
+        drawTemplateCaptionOverlay(
           ctx,
           width,
           height,
@@ -1044,7 +1068,7 @@ async function exportWithMediaRecorder(
         opts.canvasBg,
         opts.style
       );
-      drawCaptionOverlay(ctx, width, height, trimmedT, remappedWords, opts.style);
+      drawTemplateCaptionOverlay(ctx, width, height, trimmedT, remappedWords, opts.style);
 
       const prog = Math.max(0, Math.min(0.99, trimmedT / trimmedDuration));
       const curFrame = Math.round(prog * totalFrames);

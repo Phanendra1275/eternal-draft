@@ -29,6 +29,7 @@ import {
 import {
   ApiError,
   cancelExportVideo,
+  fetchBackendHealth,
   fetchExportStatus,
   fetchProject,
   reprocessProjectLanguage,
@@ -584,8 +585,10 @@ export default function EditorPage({
     setExportError(null);
     setExportFallbackNote(
       reason === "LOCAL_STANDALONE"
-        ? "Exporting locally in browser (H.264 MP4)"
-        : `Using in-browser MP4 exporter (${reason.slice(0, 80)})`
+        ? "Exporting in-browser with HD templates (H.264 MP4)"
+        : reason === "LOW_RAM_CLOUD"
+          ? "Rendering full HD templates locally in browser (H.264 MP4)"
+          : `Using in-browser HD template exporter (${reason.slice(0, 80)})`
     );
     setIsExporting(true);
     setExportStatus({
@@ -692,6 +695,16 @@ export default function EditorPage({
     if (!hasLiveBackend()) {
       await runBrowserExportFallback("LOCAL_STANDALONE");
       return;
+    }
+
+    // If cloud backend is a low-RAM container (<=1GB, e.g. Render Free 512MB) where headless Chromium
+    // cannot run, route Remotion HQ exports straight to our exact in-browser WebCodecs template renderer!
+    if (renderMode === "remotion") {
+      const health = await fetchBackendHealth();
+      if (health && health.remotionAvailable === false) {
+        await runBrowserExportFallback("LOW_RAM_CLOUD");
+        return;
+      }
     }
 
     setExportStatus({
