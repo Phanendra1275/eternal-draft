@@ -697,11 +697,13 @@ export default function EditorPage({
       return;
     }
 
-    // If cloud backend is a low-RAM container (<=1GB, e.g. Render Free 512MB) where headless Chromium
-    // cannot run, route Remotion HQ exports straight to our exact in-browser WebCodecs template renderer!
+    // Fail-closed toward exact HD templates: ONLY use server-side Remotion when the backend
+    // explicitly confirms remotionAvailable === true (high-RAM local PC or 16GB HF Space).
+    // Low-RAM clouds (e.g. Render Free 512MB), older deployments, or cold sleeps route straight
+    // to our exact in-browser Canvas 2D + WebCodecs H.264 template renderer instead of .ass!
     if (renderMode === "remotion") {
       const health = await fetchBackendHealth();
-      if (health && health.remotionAvailable === false) {
+      if (!health || health.remotionAvailable !== true) {
         await runBrowserExportFallback("LOW_RAM_CLOUD");
         return;
       }

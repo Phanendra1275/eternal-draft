@@ -651,7 +651,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         esc = _ass_escape(text)
         anim = "\\fscx88\\fscy88\\t(0,150,\\fscx100\\fscy100)" if pop else "\\fscx96\\fscy96\\t(0,120,\\fscx100\\fscy100)"
         events.append(
-            f"Dialogue: {layer},{start_ts},{end_ts},{style_name},,0,0,0,,{{\\an5\\pos({pos_x},{pos_y})\\fn{font_name}\\fs{fs}\\i{italic}\\c{col}\\bord{max(1.0, outline_px * 0.65):.1f}\\shad{shadow_px}\\fad(50,80){anim}}}{esc}"
+            f"Dialogue: {layer},{start_ts},{end_ts},{style_name},,0,0,0,,{{\\an5\\pos({pos_x},{pos_y})\\fn{font_name}\\fs{fs}\\i{italic}\\c{col}\\bord0\\shad{shadow_px}\\fad(50,80){anim}}}{esc}"
         )
 
     line_gap_mult = 1.28 if has_telugu else 0.94
