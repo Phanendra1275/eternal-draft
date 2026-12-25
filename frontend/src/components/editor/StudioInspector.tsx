@@ -35,6 +35,8 @@ interface StudioInspectorProps {
   mediaTransform: MediaTransform;
   safeZone?: boolean;
   safeZonePlatform?: SafeZonePlatform;
+  forcedSubTab?: "templates" | "text";
+  hideSubTabs?: boolean;
   onUpdateTransform: (patch: Partial<MediaTransform>) => void;
   onResetTransform: () => void;
   onApplyTemplate: (preset: Partial<StyleConfig>) => void;
@@ -54,12 +56,16 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
   mediaTransform,
   safeZone = false,
   safeZonePlatform = "instagram",
+  forcedSubTab,
+  hideSubTabs = false,
   onUpdateTransform,
   onResetTransform,
   onApplyTemplate,
   onUpdateStyle,
 }) => {
-  const [subTab, setSubTab] = useState<"templates" | "text">("templates");
+  const [internalSubTab, setInternalSubTab] = useState<"templates" | "text">("templates");
+  const subTab = forcedSubTab ?? internalSubTab;
+  const setSubTab = setInternalSubTab;
   const [applyScope, setApplyScope] = useState<"all" | "selected">("all");
   const [searchQuery, setSearchQuery] = useState("");
   const [favoritesOnly, setFavoritesOnly] = useState(false);
@@ -294,6 +300,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
   return (
     <div className="h-full flex flex-col bg-[#0C0E10] overflow-hidden">
       {/* Sub-Tabs */}
+      {!hideSubTabs && (
       <div className="grid grid-cols-2 border-b border-white/[0.08] shrink-0">
         {(["templates", "text"] as const).map((tab) => {
           const active = subTab === tab;
@@ -313,6 +320,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           );
         })}
       </div>
+      )}
 
       {subTab === "templates" ? (
         <div className="flex-1 flex flex-col overflow-hidden">

@@ -56,6 +56,7 @@ import { WorkspaceFeedbackModal } from "@/components/WorkspaceFeedbackModal";
 import { WorkspaceAvatarMenu } from "@/components/WorkspaceAvatarMenu";
 import { CaptionComposition } from "@/components/remotion/CaptionComposition";
 import { MultiTrackTimeline } from "@/components/editor/MultiTrackTimeline";
+import { MobileStudioWorkspace } from "@/components/editor/MobileStudioWorkspace";
 import {
   SAFE_ZONE_SPECS,
   SafeZoneOverlay,
@@ -103,6 +104,16 @@ export default function EditorPage({
   const [error, setError] = useState<string | null>(null);
 
   const [railTab, setRailTab] = useState<"media" | "text" | "autotrim" | "silence">("media");
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobile(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
   const [textDrawerMode, setTextDrawerMode] = useState<"edit" | "settings">("edit");
   const [scriptDraft, setScriptDraft] = useState<ScriptMode>("romanized");
   const [targetLangDraft, setTargetLangDraft] = useState("English");
@@ -270,7 +281,7 @@ export default function EditorPage({
       player.removeEventListener("play", onPlay);
       player.removeEventListener("pause", onPause);
     };
-  }, [loading]);
+  }, [loading, isMobile]);
 
   const handleSeek = useCallback((sec: number) => {
     const frame = Math.max(0, Math.round(sec * FPS));
@@ -1198,6 +1209,113 @@ export default function EditorPage({
   );
 
   return (
+    <>
+    {isMobile ? (
+      <MobileStudioWorkspace
+        project={project}
+        playerRef={playerRef}
+        playerInputProps={playerInputProps}
+        durationInFrames={durationInFrames}
+        fps={FPS}
+        dims={dims}
+        thumbUrl={thumbUrl}
+        thumbFailed={thumbFailed}
+        onThumbError={() => setThumbFailed(true)}
+        currentTime={currentTime}
+        isPlaying={isPlaying}
+        applyAutoTrim={applyAutoTrim}
+        captionsOn={captionsOn}
+        audioMuted={audioMuted}
+        safeZone={safeZone}
+        safeZonePlatform={safeZonePlatform}
+        isFullscreen={isFullscreen}
+        selectedWordIds={selectedWordIds}
+        canUndo={pastWords.length > 0}
+        canRedo={futureWords.length > 0}
+        exportResolution={exportResolution}
+        mediaTransform={mediaTransform}
+        totalSavedSec={totalSavedSec}
+        scriptDraft={scriptDraft}
+        targetLangDraft={targetLangDraft}
+        isReprocessing={isReprocessing}
+        reprocessError={reprocessError}
+        onSetScriptDraft={setScriptDraft}
+        onSetTargetLangDraft={setTargetLangDraft}
+        onReprocessLanguage={handleReprocessLanguage}
+        onTogglePlay={togglePlay}
+        onPause={handlePause}
+        onSeek={handleSeek}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onToggleSafeZone={() => setSafeZone((s) => !s)}
+        onSetSafeZonePlatform={setSafeZonePlatform}
+        onToggleCaptions={() => setCaptionsOn((v) => !v)}
+        onToggleAudioMuted={() => setAudioMuted((v) => !v)}
+        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onOpenExport={() => setExportOpen(true)}
+        onOpenUpload={() => setUploadOpen(true)}
+        onSave={() => handleSave()}
+        onUpdateStyle={updateStyle}
+        onUpdateTransform={handleUpdateTransform}
+        onResetTransform={handleResetTransform}
+        onSelectWords={setSelectedWordIds}
+        onBeginWordDrag={handleBeginWordDrag}
+        onUpdateWords={handleUpdateWords}
+        onToggleWordCut={(wordId) =>
+          setProject((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  words: prev.words.map((x) =>
+                    x.id === wordId ? { ...x, isCut: !x.isCut } : x
+                  ),
+                }
+              : prev
+          )
+        }
+        onToggleSilenceCut={(silenceId) =>
+          setProject((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  silences: prev.silences.map((x) =>
+                    x.id === silenceId ? { ...x, isCut: !x.isCut } : x
+                  ),
+                }
+              : prev
+          )
+        }
+        onCutAllDetected={() =>
+          setProject((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  words: prev.words.map((w) =>
+                    w.isFiller || w.cutReason === "filler" || w.cutReason === "repeat"
+                      ? { ...w, isCut: true }
+                      : w
+                  ),
+                  silences: prev.silences.map((s) => ({ ...s, isCut: true })),
+                }
+              : prev
+          )
+        }
+        onRestoreAllCuts={() =>
+          setProject((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  words: prev.words.map((w) => ({ ...w, isCut: false })),
+                  silences: prev.silences.map((s) => ({ ...s, isCut: false })),
+                }
+              : prev
+          )
+        }
+        onSplitAtPlayhead={handleSplitAtPlayhead}
+        onFillGaps={handleFillGaps}
+        onDeleteSelected={handleDeleteSelected}
+      />
+    ) : (
     <div className="h-screen flex flex-col bg-[#08090A] text-zinc-100 overflow-hidden">
       {/* 1. Top Studio Header Bar */}
       <header className="h-12 border-b border-white/[0.08] bg-[#0A0C0E] px-3 sm:px-4 flex items-center justify-between gap-4 shrink-0">
@@ -1958,6 +2076,8 @@ export default function EditorPage({
           </div>
         </div>
       </div>
+    </div>
+    )}
 
       {/* Fullscreen Theater Preview */}
       {isFullscreen && (
@@ -2283,6 +2403,6 @@ export default function EditorPage({
         onClose={() => setFeedbackOpen(false)}
       />
       {toastNode}
-    </div>
+    </>
   );
 }

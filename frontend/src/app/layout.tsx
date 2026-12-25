@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Akaya_Telivigala,
   Anek_Telugu,
@@ -199,6 +199,12 @@ const teluguFontVars = [
   ponnala.variable,
   akayaTelivigala.variable,
 ].join(" ");
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
 
 export const metadata: Metadata = {
   title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
