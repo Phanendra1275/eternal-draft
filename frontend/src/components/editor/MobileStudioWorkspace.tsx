@@ -41,6 +41,7 @@ import {
   SafeZonePlatform,
 } from "@/components/editor/SafeZoneOverlay";
 import { StudioInspector } from "@/components/editor/StudioInspector";
+import { CAPTION_LANGUAGE_OPTIONS, TARGET_TRANSLATION_LANGUAGES } from "@/lib/languages";
 import {
   AspectRatio,
   ExportResolution,
@@ -85,10 +86,12 @@ interface MobileStudioWorkspaceProps {
   mediaTransform: MediaTransform;
   totalSavedSec: number;
   scriptDraft: ScriptMode;
+  languageDraft: string;
   targetLangDraft: string;
   isReprocessing: boolean;
   reprocessError: string | null;
   onSetScriptDraft: (m: ScriptMode) => void;
+  onSetLanguageDraft: (lang: string) => void;
   onSetTargetLangDraft: (lang: string) => void;
   onReprocessLanguage: () => void;
   onTogglePlay: () => void;
@@ -168,10 +171,12 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
   mediaTransform,
   totalSavedSec,
   scriptDraft,
+  languageDraft,
   targetLangDraft,
   isReprocessing,
   reprocessError,
   onSetScriptDraft,
+  onSetLanguageDraft,
   onSetTargetLangDraft,
   onReprocessLanguage,
   onTogglePlay,
@@ -1253,7 +1258,25 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     </button>
                   </div>
 
-                  {/* Script mode quick reprocess */}
+                  {/* Language & Script mode quick re-generate */}
+                  <select
+                    value={languageDraft}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      onSetLanguageDraft(val);
+                      const opt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === val);
+                      if (opt && scriptDraft !== "translated") {
+                        onSetScriptDraft(opt.defaultScriptMode);
+                      }
+                    }}
+                    className="w-full h-9 rounded-lg border border-white/10 bg-[#12161E] px-2.5 text-xs text-zinc-100"
+                  >
+                    {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
                   <div className="flex items-center gap-1.5">
                     {(["romanized", "original", "translated"] as ScriptMode[]).map((m) => (
                       <button
@@ -1285,13 +1308,11 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                       onChange={(e) => onSetTargetLangDraft(e.target.value)}
                       className="w-full h-8 rounded-lg border border-white/10 bg-[#12161E] px-2 text-xs text-zinc-100"
                     >
-                      {["English", "Hindi", "Telugu", "Tamil", "Kannada", "Malayalam", "Spanish"].map(
-                        (lang) => (
-                          <option key={lang} value={lang}>
-                            {lang}
-                          </option>
-                        )
-                      )}
+                      {TARGET_TRANSLATION_LANGUAGES.map((lang) => (
+                        <option key={lang} value={lang}>
+                          {lang}
+                        </option>
+                      ))}
                     </select>
                   )}
                   {reprocessError && (

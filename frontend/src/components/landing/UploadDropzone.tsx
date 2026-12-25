@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { fetchJobStatus, fetchProject, saveProject, uploadProject } from "@/lib/api";
 import { cacheProjectMedia } from "@/lib/mediaCache";
+import { CAPTION_LANGUAGE_OPTIONS, TARGET_TRANSLATION_LANGUAGES } from "@/lib/languages";
 import { AspectRatio, ScriptMode } from "@/lib/types";
 
 const SPOKEN_LANGUAGES = [
@@ -67,7 +68,7 @@ export const UploadDropzone: React.FC = () => {
   const [dragOver, setDragOver] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [language, setLanguage] = useState("auto");
-  const [scriptMode, setScriptMode] = useState<ScriptMode>("romanized");
+  const [scriptMode, setScriptMode] = useState<ScriptMode>("original");
   const [targetLanguage, setTargetLanguage] = useState("English");
 
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("9:16");
@@ -133,9 +134,11 @@ export const UploadDropzone: React.FC = () => {
     setProgress(5);
 
     try {
+      const selectedOpt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === language);
+      const effectiveLanguage = selectedOpt ? selectedOpt.baseLanguage : language;
       const job = await uploadProject({
         file: selectedFile,
-        language,
+        language: effectiveLanguage,
         scriptMode,
         targetLanguage: scriptMode === "translated" ? targetLanguage : undefined,
       });
@@ -243,10 +246,17 @@ export const UploadDropzone: React.FC = () => {
               </label>
               <select
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLanguage(val);
+                  const opt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === val);
+                  if (opt && scriptMode !== "translated") {
+                    setScriptMode(opt.defaultScriptMode);
+                  }
+                }}
                 className="h-10 rounded-xl bg-[#08090A] border border-white/10 px-3 text-sm text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
               >
-                {SPOKEN_LANGUAGES.map((l) => (
+                {CAPTION_LANGUAGE_OPTIONS.map((l) => (
                   <option key={l.value} value={l.value}>
                     {l.label}
                   </option>
@@ -293,7 +303,7 @@ export const UploadDropzone: React.FC = () => {
                 onChange={(e) => setTargetLanguage(e.target.value)}
                 className="bg-transparent text-sm font-medium text-[#49B0EA] focus:outline-none"
               >
-                {["English", "Hindi", "Telugu", "Tamil", "Spanish", "French", "Japanese"].map((t) => (
+                {TARGET_TRANSLATION_LANGUAGES.map((t) => (
                   <option key={t} value={t} className="bg-[#111315] text-zinc-100">
                     {t}
                   </option>

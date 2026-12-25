@@ -29,28 +29,109 @@ FILLER_WORDS = {
     "literally",
 }
 
+LANGUAGE_TO_ISO: dict[str, str] = {
+    "en": "en", "eng": "en", "english": "en",
+    "hi": "hi", "hin": "hi", "hindi": "hi", "hinglish": "hi", "hi-roman": "hi",
+    "te": "te", "tel": "te", "telugu": "te", "telugish": "te", "tel-roman": "te",
+    "ta": "ta", "tam": "ta", "tamil": "ta", "tanglish": "ta", "ta-roman": "ta",
+    "kn": "kn", "kan": "kn", "kannada": "kn", "kannadish": "kn", "kn-roman": "kn",
+    "ml": "ml", "mal": "ml", "malayalam": "ml", "manglish": "ml", "ml-roman": "ml",
+    "bn": "bn", "ben": "bn", "bengali": "bn", "bengalish": "bn",
+    "pa": "pa", "pan": "pa", "punjabi": "pa", "punjabish": "pa",
+    "gu": "gu", "guj": "gu", "gujarati": "gu", "gujaratish": "gu",
+    "mr": "mr", "mar": "mr", "marathi": "mr", "marathish": "mr",
+    "es": "es", "spa": "es", "spanish": "es",
+    "ja": "ja", "jpn": "ja", "japanese": "ja",
+    "fr": "fr", "french": "fr",
+    "de": "de", "german": "de",
+    "pt": "pt", "portuguese": "pt",
+    "ar": "ar", "arabic": "ar",
+    "ur": "ur", "urdu": "ur",
+}
+
+ISO_TO_CANONICAL_NAME: dict[str, str] = {
+    "en": "english",
+    "hi": "hindi",
+    "te": "telugu",
+    "ta": "tamil",
+    "kn": "kannada",
+    "ml": "malayalam",
+    "bn": "bengali",
+    "pa": "punjabi",
+    "gu": "gujarati",
+    "mr": "marathi",
+    "es": "spanish",
+    "ja": "japanese",
+    "fr": "french",
+    "de": "german",
+    "pt": "portuguese",
+    "ar": "arabic",
+    "ur": "urdu",
+}
+
 ROMANIZED_LABEL_MAP = {
-    "hindi": "Hinglish (Hindi written in Roman/Latin script)",
-    "telugu": "Telugish (Telugu written in Roman/Latin script)",
-    "tamil": "Tanglish (Tamil written in Roman/Latin script)",
-    "kannada": "Kannadish (Kannada written in Roman/Latin script)",
-    "malayalam": "Manglish (Malayalam written in Roman/Latin script)",
-    "bengali": "Bengalish (Bengali written in Roman/Latin script)",
-    "punjabi": "Punjabish (Punjabi written in Roman/Latin script)",
-    "gujarati": "Gujaratish (Gujarati written in Roman/Latin script)",
-    "marathi": "Marathish (Marathi written in Roman/Latin script)",
+    "hindi": "Hinglish (Hindi written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "hinglish": "Hinglish (Hindi written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "telugu": "Telugish (Telugu written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "telugish": "Telugish (Telugu written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "tamil": "Tanglish (Tamil written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "tanglish": "Tanglish (Tamil written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "kannada": "Kannadish (Kannada written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "kannadish": "Kannadish (Kannada written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "malayalam": "Manglish (Malayalam written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "manglish": "Manglish (Malayalam written naturally in Roman/Latin script, WhatsApp/Instagram style)",
+    "bengali": "Bengalish (Bengali written naturally in Roman/Latin script)",
+    "punjabi": "Punjabish (Punjabi written naturally in Roman/Latin script)",
+    "gujarati": "Gujaratish (Gujarati written naturally in Roman/Latin script)",
+    "marathi": "Marathish (Marathi written naturally in Roman/Latin script)",
+}
+
+NATIVE_SCRIPT_LABEL_MAP = {
+    "hindi": "Devanagari Hindi script (हिन्दी)",
+    "telugu": "Telugu script (తెలుగు లిపి)",
+    "tamil": "Tamil script (தமிழ்)",
+    "kannada": "Kannada script (ಕನ್ನಡ)",
+    "malayalam": "Malayalam script (മലയാളം)",
+    "bengali": "Bengali script (বাংলা)",
+    "punjabi": "Gurmukhi Punjabi script (ਪੰਜਾਬੀ)",
+    "gujarati": "Gujarati script (ગુજરાતી)",
+    "marathi": "Devanagari Marathi script (मराठी)",
+    "japanese": "Japanese script",
+}
+
+WHISPER_PROMPTS_BY_ISO: dict[str, str] = {
+    "te": (
+        "నమస్కారం, ఈ వీడియోలో మనం తెలుగు మరియు English కలిపి మాట్లాడుతున్నాము. "
+        "Please transcribe accurately in Telugu script with English words kept in English."
+    ),
+    "hi": (
+        "नमस्ते, इस वीडियो में हम हिन्दी और English मिलाकर बात कर रहे हैं। "
+        "Please transcribe accurately in Devanagari script with English words kept in English."
+    ),
+    "ta": (
+        "வணக்கம், இந்த வீடியோவில் நாம் தமிழ் மற்றும் English கலந்து பேசுகிறோம். "
+        "Please transcribe accurately in Tamil script with English words kept in English."
+    ),
+    "kn": (
+        "ನಮಸ್ಕಾರ, ಈ ವೀಡಿಯೊದಲ್ಲಿ ನಾವು ಕನ್ನಡ ಮತ್ತು English ಮಿಶ್ರಣದಲ್ಲಿ ಮಾತನಾಡುತ್ತಿದ್ದೇವೆ. "
+        "Please transcribe accurately in Kannada script with English words kept in English."
+    ),
+    "ml": (
+        "നമസ്കാരം, ഈ വീഡിയോയിൽ നമ്മൾ മലയാളവും English-ഉം ചേർത്താണ് സംസാരിക്കുന്നത്. "
+        "Please transcribe accurately in Malayalam script with English words kept in English."
+    ),
+    "en": "Transcribe accurately in clean, properly punctuated English.",
 }
 
 TELUGU_ALIASES = {"te", "tel", "telugu", "telugish", "tel-roman"}
-
-TELUGU_WHISPER_PROMPT = (
-    "నమస్కారం, ఈ వీడియోలో మనం తెలుగు మరియు English కలిపి మాట్లాడుతున్నాము. "
-    "Please transcribe accurately in Telugu script with English words kept in English."
+TELUGU_WHISPER_PROMPT = WHISPER_PROMPTS_BY_ISO["te"]
+NEUTRAL_MULTILINGUAL_PROMPT = (
+    "Transcribe accurately in the exact spoken language. Preserve English loanwords in standard English spelling."
 )
 
-# gemini-2.5-flash is deprecated for newer keys (404); gemini-3.5-flash is the live Flash model
-# with gemini-3.5-flash-lite as fallback when 3.5-flash is temporarily unavailable.
-GEMINI_MODEL_CANDIDATES = ("gemini-3.5-flash", "gemini-3.5-flash-lite")
+# Live Gemini models: gemini-3.5-flash-lite is fastest & available on free quota;
+# gemini-3.5-flash serves as secondary fallback if quota permits.
+GEMINI_MODEL_CANDIDATES = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
 
 # Up to ~1 minute of speech (~120-220 words) fits in a single Gemini call,
 # avoiding chunk rate-limit drops and giving full-video grammar context.
@@ -75,16 +156,34 @@ def _is_telugu_language(language: Optional[str]) -> bool:
 
 
 def _normalize_whisper_language(language: Optional[str]) -> Optional[str]:
-    if not language or language.strip().lower() == "auto":
+    if not language:
         return None
     norm = language.strip().lower()
+    if norm in ("auto", "auto-detect", "detect", ""):
+        return None
+    if norm in LANGUAGE_TO_ISO:
+        return LANGUAGE_TO_ISO[norm]
     if _is_telugu_language(norm):
         return "te"
-    return norm[:2]
+    # Fallback only if it is already a valid 2-letter ISO code
+    if re.fullmatch(r"[a-z]{2}", norm):
+        return norm
+    return None
 
 
-def _contains_telugu_script(words: list[WordItem]) -> bool:
-    return any(re.search(r"[\u0c00-\u0c7f]", w.originalText or w.text) for w in words)
+def _canonical_language_name(language: Optional[str]) -> str:
+    iso = _normalize_whisper_language(language)
+    if iso and iso in ISO_TO_CANONICAL_NAME:
+        return ISO_TO_CANONICAL_NAME[iso]
+    norm = (language or "").strip().lower()
+    return norm if norm and norm != "auto" else "english"
+
+
+def _contains_majority_telugu_script(words: list[WordItem]) -> bool:
+    if not words:
+        return False
+    hits = sum(1 for w in words if re.search(r"[\u0c00-\u0c7f]", w.originalText or w.text))
+    return hits >= max(2, int(len(words) * 0.35))
 
 
 def _strip_iast_diacritics(text: str) -> str:
@@ -107,7 +206,7 @@ def _strip_iast_diacritics(text: str) -> str:
 
 def _build_demo_words(duration: float, language: str) -> tuple[str, list[WordItem]]:
     """Deterministic fallback transcript when no Whisper API key or local model is available."""
-    lang = "telugu" if _is_telugu_language(language) else (language if language != "auto" else "english")
+    lang = _canonical_language_name(language)
     samples: dict[str, list[tuple[str, str]]] = {
         "telugu": [
             ("నమస్కారం", "Namaskaram"),
@@ -511,7 +610,13 @@ async def _transcribe_slice_gemini_audio(
     from google.genai import types
 
     audio_bytes = mp3_path.read_bytes()
-    lang_hint = "Telugu (mixing English words in English spelling)" if _is_telugu_language(language) else language
+    lang_hint = (
+        "Telugu (mixing English words in English spelling)"
+        if _is_telugu_language(language)
+        else _canonical_language_name(language)
+        if language and language.strip().lower() != "auto"
+        else "the exact spoken language"
+    )
     prompt = (
         f"Transcribe every spoken word in this audio clip accurately in {lang_hint}. "
         "Return ONLY a JSON array of word strings in exact spoken order (e.g. [\"hello\", \"world\"]). "
@@ -611,13 +716,19 @@ async def _transcribe_chunk_best(
 
     chunk_dur = max(0.2, end - start)
     try:
-        # For Telugu, try without prompt first (avoids mid-chunk prompt drops/hallucinations),
-        # and if sparse, retry with the Telugu/English code-switching prompt and pick the richer result.
+        # Use explicit language-matched prompt (never force Telugu prompt for other languages).
+        matched_prompt = WHISPER_PROMPTS_BY_ISO.get(lang_code) if lang_code else NEUTRAL_MULTILINGUAL_PROMPT
         payload_main = await _post_whisper_transcription(
-            chunk_mp3, provider, lang_code=lang_code, prompt=None
+            chunk_mp3,
+            provider,
+            lang_code=lang_code,
+            prompt=None if lang_code == "te" else matched_prompt,
         )
         segs_main, words_main = _parse_whisper_words(payload_main, total_duration=chunk_dur, offset=start)
-        detected = str(payload_main.get("language") or (lang_code or "english"))
+        raw_det = str(payload_main.get("language") or "")
+        detected = _canonical_language_name(raw_det) if raw_det else (
+            ISO_TO_CANONICAL_NAME.get(lang_code, "english") if lang_code else "english"
+        )
 
         best_segs, best_words = segs_main, words_main
         if lang_code == "te" and len(words_main) < max(4, int(chunk_dur * 0.9)):
@@ -643,13 +754,14 @@ async def _transcribe_groq_or_openai(
     duration: float = 0.0,
     silences: Optional[list[SilenceItem]] = None,
 ) -> tuple[str, list[WordItem]]:
-    lang_code = _normalize_whisper_language(language)
+    explicit_lang_code = _normalize_whisper_language(language)
+    lang_code = explicit_lang_code
     actual_dur = duration or 0.0
     all_segs: list[dict] = []
     all_words: list[WordItem] = []
-    detected_lang = "telugu" if lang_code == "te" else (language if language != "auto" else "english")
+    detected_lang = _canonical_language_name(language)
 
-    # Chunk Telugu (and any audio > 20s) into tight windows to stop Whisper from dropping middle segments.
+    # Chunk Telugu (and any audio > 25s) into tight windows to stop Whisper from dropping middle segments.
     chunk_size = TELUGU_CHUNK_SECONDS if lang_code == "te" else LONG_AUDIO_CHUNK_SECONDS
     use_chunking = (lang_code == "te" and actual_dur > 14.0) or (actual_dur > 25.0)
 
@@ -661,9 +773,13 @@ async def _transcribe_groq_or_openai(
             det, segs, ws = await _transcribe_chunk_best(
                 audio_path, provider, t, end, lang_code=lang_code, chunk_idx=idx
             )
-            if idx == 0 and lang_code is None:
-                detected_lang = det
-                if _is_telugu_language(det) or _contains_telugu_script(ws):
+            if idx == 0 and explicit_lang_code is None:
+                detected_lang = _canonical_language_name(det)
+                det_iso = _normalize_whisper_language(det)
+                if det_iso:
+                    lang_code = det_iso
+                # Only treat auto-detected audio as Telugu if majority of words are Telugu script or Whisper explicitly reported Telugu
+                if det_iso == "te" or _contains_majority_telugu_script(ws):
                     lang_code = "te"
                     detected_lang = "telugu"
                     chunk_size = TELUGU_CHUNK_SECONDS
@@ -673,25 +789,30 @@ async def _transcribe_groq_or_openai(
                     )
             all_segs.extend(segs)
             all_words.extend(ws)
-            print(f"[TRANSCRIBE] Chunk {idx} [{t:.2f}s->{end:.2f}s]: segs={len(segs)} words={len(ws)}")
+            print(f"[TRANSCRIBE] Chunk {idx} [{t:.2f}s->{end:.2f}s] lang={lang_code or 'auto'}: segs={len(segs)} words={len(ws)}")
             t = end
             idx += 1
     else:
         upload_path, temp_mp3 = await _prepare_upload_audio(audio_path)
         try:
+            chosen_prompt = WHISPER_PROMPTS_BY_ISO.get(lang_code) if lang_code else NEUTRAL_MULTILINGUAL_PROMPT
             payload = await _post_whisper_transcription(
                 upload_path,
                 provider,
                 lang_code=lang_code,
-                prompt=TELUGU_WHISPER_PROMPT if lang_code == "te" else None,
+                prompt=chosen_prompt,
             )
-            detected_lang = str(
-                payload.get("language") or (language if language != "auto" else "english")
+            raw_det = str(payload.get("language") or "")
+            detected_lang = (
+                ISO_TO_CANONICAL_NAME.get(explicit_lang_code, detected_lang)
+                if explicit_lang_code
+                else (_canonical_language_name(raw_det) if raw_det else "english")
             )
             all_segs, all_words = _parse_whisper_words(payload, total_duration=actual_dur or None)
 
-            if lang_code is None and (
-                _is_telugu_language(detected_lang) or _contains_telugu_script(all_words)
+            if explicit_lang_code is None and (
+                _normalize_whisper_language(raw_det) == "te"
+                or _contains_majority_telugu_script(all_words)
             ):
                 lang_code = "te"
                 detected_lang = "telugu"
@@ -705,17 +826,18 @@ async def _transcribe_groq_or_openai(
             if temp_mp3 and temp_mp3.exists():
                 temp_mp3.unlink(missing_ok=True)
 
-    if lang_code == "te":
-        detected_lang = "telugu"
+    if explicit_lang_code and explicit_lang_code in ISO_TO_CANONICAL_NAME:
+        detected_lang = ISO_TO_CANONICAL_NAME[explicit_lang_code]
+    elif lang_code and lang_code in ISO_TO_CANONICAL_NAME:
+        detected_lang = ISO_TO_CANONICAL_NAME[lang_code]
 
     # Uncovered speech gap fallback pass (compare against FFmpeg non-silent speech intervals)
     if actual_dur > 0:
-        # Normalize first so Whisper-stretched words (e.g. 21s span) don't mask real uncovered gaps
         all_words = normalize_word_timestamps(all_segs, all_words, total_duration=actual_dur or None)
         sil_list = silences if silences is not None else []
         gaps = _find_uncovered_speech_windows(actual_dur, all_words, sil_list, UNCOVERED_GAP_THRESHOLD)
         for g_idx, (gs, ge) in enumerate(gaps):
-            print(f"[TRANSCRIBE] Filling uncovered speech gap [{gs:.2f}s->{ge:.2f}s] ({ge-gs:.2f}s)")
+            print(f"[TRANSCRIBE] Filling uncovered speech gap [{gs:.2f}s->{ge:.2f}s] ({ge-gs:.2f}s) lang={lang_code or 'auto'}")
             gap_mp3 = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.mp3"
             if not await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_mp3, gs, ge):
                 continue
@@ -723,8 +845,9 @@ async def _transcribe_groq_or_openai(
                 gap_words: list[WordItem] = []
                 gap_segs: list[dict] = []
                 try:
+                    # NEVER force "te" when lang_code is None/auto or another language!
                     p_gap = await _post_whisper_transcription(
-                        gap_mp3, provider, lang_code=lang_code or "te", prompt=None
+                        gap_mp3, provider, lang_code=lang_code, prompt=None
                     )
                     gap_segs, gap_words = _parse_whisper_words(p_gap, total_duration=ge - gs, offset=gs)
                 except Exception:
@@ -732,7 +855,9 @@ async def _transcribe_groq_or_openai(
 
                 # If Whisper still dropped this active speech gap, use Gemini multimodal audio fallback
                 if len(gap_words) < max(2, int((ge - gs) * 0.5)):
-                    gem_words = await _transcribe_slice_gemini_audio(gap_mp3, gs, ge, detected_lang)
+                    gem_words = await _transcribe_slice_gemini_audio(
+                        gap_mp3, gs, ge, detected_lang if explicit_lang_code else "auto"
+                    )
                     if len(gem_words) > len(gap_words):
                         gap_words = gem_words
                         gap_segs = [{"start": gs, "end": ge, "text": " ".join(w.text for w in gem_words)}]
@@ -760,7 +885,7 @@ def _transcribe_faster_whisper_sync(audio_path: Path, language: str) -> tuple[st
 
     model = WhisperModel("base", device="cpu", compute_type="int8")
     lang_arg = _normalize_whisper_language(language)
-    prompt_arg = TELUGU_WHISPER_PROMPT if lang_arg == "te" else None
+    prompt_arg = WHISPER_PROMPTS_BY_ISO.get(lang_arg) if lang_arg else None
     segments, info = model.transcribe(
         str(audio_path),
         language=lang_arg,
@@ -791,10 +916,11 @@ def _transcribe_faster_whisper_sync(audio_path: Path, language: str) -> tuple[st
                 )
             )
     words = normalize_word_timestamps(seg_dicts, words)
+    raw_lang = getattr(info, "language", None)
     detected_lang = (
-        "telugu"
-        if lang_arg == "te"
-        else (getattr(info, "language", None) or (language if language != "auto" else "english"))
+        ISO_TO_CANONICAL_NAME.get(lang_arg, _canonical_language_name(language))
+        if lang_arg
+        else (_canonical_language_name(raw_lang) if raw_lang else "english")
     )
     return detected_lang, words
 
@@ -844,7 +970,7 @@ async def _call_gemini_json(
     system_instruction: Optional[str] = None,
     response_schema: Optional[object] = None,
     temperature: float = 0.1,
-    max_retries: int = 3,
+    max_retries: int = 2,
 ) -> Optional[dict | list]:
     if not settings.gemini_api_key:
         return None
@@ -860,9 +986,6 @@ async def _call_gemini_json(
         cfg_kwargs["system_instruction"] = system_instruction
     if response_schema is not None:
         cfg_kwargs["response_schema"] = response_schema
-    # Disable thinking tokens on Flash models so caption JSON returns in ~2-5s instead of 40s+
-    if hasattr(types, "ThinkingConfig"):
-        cfg_kwargs["thinking_config"] = types.ThinkingConfig(thinking_budget=0)
 
     for model_name in GEMINI_MODEL_CANDIDATES:
         for attempt in range(max_retries):
@@ -878,8 +1001,12 @@ async def _call_gemini_json(
                 return json.loads(raw)
             except Exception as exc:
                 msg = str(exc)
-                if any(code in msg for code in ("429", "503", "RESOURCE_EXHAUSTED", "UNAVAILABLE")):
-                    await asyncio.sleep(1.5 * (2 ** attempt))
+                print(f"[GEMINI] {model_name} attempt {attempt + 1} failed: {msg[:180]}")
+                if any(code in msg for code in ("429", "RESOURCE_EXHAUSTED")):
+                    # Move straight to next model instead of hanging when a model's quota is exhausted
+                    break
+                if any(code in msg for code in ("503", "UNAVAILABLE")):
+                    await asyncio.sleep(1.0 * (2 ** attempt))
                     continue
                 break
     return None
@@ -1001,32 +1128,59 @@ async def transliterate_or_translate_words(
     if not words:
         return words
 
-    is_telugu = _is_telugu_language(source_language) or _contains_telugu_script(words)
+    canonical_lang = _canonical_language_name(source_language)
+    raw_norm = (source_language or "").strip().lower()
+    is_auto = raw_norm in ("auto", "auto-detect", "")
+    is_english = (not is_auto) and canonical_lang == "english"
+
+    # Never force English into Telugu/Telugish or any other transliteration!
+    if is_english and script_mode != "translated":
+        cleaned = [
+            w.model_copy(update={"text": (w.originalText or w.text).strip()})
+            for w in words
+        ]
+        return cleaned
+
+    # Respect user's explicit language selection strictly; only infer Telugu when auto-detected AND majority Telugu script
+    is_telugu = _is_telugu_language(source_language) or (is_auto and _contains_majority_telugu_script(words))
 
     if is_telugu:
         if settings.gemini_api_key:
             return await _process_telugu_words_batched(words, script_mode, target_language)
-
-    if script_mode in ("original", "native"):
-        return words
 
     updated_by_index: dict[int, str] = {}
     if settings.gemini_api_key:
         for start_idx in range(0, len(words), GEMINI_BATCH_SIZE):
             end_idx = min(len(words), start_idx + GEMINI_BATCH_SIZE)
             chunk = words[start_idx:end_idx]
-            indexed_words = {str(local_i): w.originalText for local_i, w in enumerate(chunk)}
+            indexed_words = {str(local_i): (w.originalText or w.text) for local_i, w in enumerate(chunk)}
             expected_keys = list(indexed_words.keys())
 
             if script_mode == "romanized":
                 target_desc = ROMANIZED_LABEL_MAP.get(
-                    source_language.lower(),
-                    f"Romanized/Latin phonetic transliteration of {source_language}",
+                    canonical_lang,
+                    f"natural conversational Romanized/Latin transliteration of {canonical_lang}",
                 )
                 prompt = (
-                    f"Transliterate each value into {target_desc}. "
+                    f"Convert each value into {target_desc}. "
                     f"Return ONLY a JSON object with the EXACT same keys ({json.dumps(expected_keys)}). "
-                    "Keep English loanwords in standard English spelling. Do NOT drop or merge keys.\n"
+                    "Keep English loanwords in standard clean English spelling. NEVER use academic diacritics (ā, ī, ū, ṭ, ḍ). "
+                    "Do NOT convert into Telugu or any language other than "
+                    f"{canonical_lang}. Do NOT drop or merge keys.\n"
+                    f"{json.dumps({'words': indexed_words}, ensure_ascii=False)}"
+                )
+            elif script_mode in ("original", "native"):
+                native_desc = NATIVE_SCRIPT_LABEL_MAP.get(canonical_lang)
+                if not native_desc:
+                    # Non-Indic / Latin-script languages already transcribed natively — keep intact
+                    for local_i, orig_word in enumerate(chunk):
+                        updated_by_index[start_idx + local_i] = orig_word.originalText or orig_word.text
+                    continue
+                prompt = (
+                    f"Ensure every value is spelled cleanly in {native_desc} for {canonical_lang} speech. "
+                    "Keep common English loanwords in standard English spelling. "
+                    f"Return ONLY a JSON object with the EXACT same keys ({json.dumps(expected_keys)}). "
+                    "Do NOT drop or merge keys.\n"
                     f"{json.dumps({'words': indexed_words}, ensure_ascii=False)}"
                 )
             else:
@@ -1044,6 +1198,8 @@ async def transliterate_or_translate_words(
                 for local_i, orig_word in enumerate(chunk):
                     raw_val = source_map.get(str(local_i))
                     txt = str(raw_val).strip() if raw_val is not None else ""
+                    if txt and script_mode == "romanized":
+                        txt = _strip_iast_diacritics(txt)
                     updated_by_index[start_idx + local_i] = txt or orig_word.originalText or orig_word.text
             else:
                 for local_i, orig_word in enumerate(chunk):
@@ -1053,6 +1209,9 @@ async def transliterate_or_translate_words(
             w.model_copy(update={"text": updated_by_index.get(i, w.originalText or w.text)})
             for i, w in enumerate(words)
         ]
+
+    if script_mode in ("original", "native"):
+        return words
 
     fallback_roman = {
         "నమస్కారం": "Namaskaram",

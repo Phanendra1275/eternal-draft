@@ -53,9 +53,12 @@ def get_target_dimensions(
     return w, h
 
 
-def _run_subprocess(cmd: list[str]) -> subprocess.CompletedProcess[str]:
+def _run_subprocess(
+    cmd: list[str], cwd: Optional[Path] = None
+) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         cmd,
+        cwd=str(cwd) if cwd else None,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
@@ -64,20 +67,26 @@ def _run_subprocess(cmd: list[str]) -> subprocess.CompletedProcess[str]:
     )
 
 
-async def run_cmd(cmd: list[str]) -> subprocess.CompletedProcess[str]:
-    return await asyncio.to_thread(_run_subprocess, cmd)
+async def run_cmd(
+    cmd: list[str], cwd: Optional[Path] = None
+) -> subprocess.CompletedProcess[str]:
+    return await asyncio.to_thread(_run_subprocess, cmd, cwd)
 
 
 async def run_cmd_with_progress(
     cmd: list[str],
     on_stdout_line: Optional[Callable[[str], None]] = None,
     cancel_event: Optional[asyncio.Event] = None,
+    timeout_seconds: Optional[float] = None,
 ) -> subprocess.CompletedProcess[str]:
-    """Run subprocess via Popen in a thread (Windows SelectorEventLoop safe) with live stdout & cancel."""
+    """Run subprocess via Popen in a thread (Windows SelectorEventLoop safe) with live stdout, timeout & cancel."""
     loop = asyncio.get_running_loop()
     creationflags = subprocess.CREATE_NO_WINDOW if hasattr(subprocess, "CREATE_NO_WINDOW") else 0
 
     def _worker() -> subprocess.CompletedProcess[str]:
+        import threading
+        import time as _time
+
         proc = subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -90,8 +99,8 @@ async def run_cmd_with_progress(
         )
         stdout_lines: list[str] = []
         stderr_chunks: list[str] = []
-
-        import threading
+        timed_out = False
+        deadline = (_time.monotonic() + timeout_seconds) if timeout_seconds else None
 
         def _drain_stderr() -> None:
             assert proc.stderr is not None
@@ -99,6 +108,29 @@ async def run_cmd_with_progress(
 
         t_err = threading.Thread(target=_drain_stderr, daemon=True)
         t_err.start()
+
+        def _watchdog() -> None:
+            nonlocal timed_out
+            if deadline is None:
+                return
+            while proc.poll() is None:
+                if cancel_event and cancel_event.is_set():
+                    return
+                if _time.monotonic() >= deadline:
+                    timed_out = True
+                    try:
+                        proc.terminate()
+                        proc.wait(timeout=3)
+                    except Exception:
+                        try:
+                            proc.kill()
+                        except Exception:
+                            pass
+                    return
+                _time.sleep(0.5)
+
+        t_wd = threading.Thread(target=_watchdog, daemon=True)
+        t_wd.start()
 
         assert proc.stdout is not None
         for line in proc.stdout:
@@ -119,6 +151,13 @@ async def run_cmd_with_progress(
             proc.wait()
 
         t_err.join(timeout=2)
+        if timed_out:
+            return subprocess.CompletedProcess(
+                args=cmd,
+                returncode=124,
+                stdout="".join(stdout_lines),
+                stderr=f"Process timed out after {timeout_seconds}s\n" + "".join(stderr_chunks),
+            )
         return subprocess.CompletedProcess(
             args=cmd,
             returncode=proc.returncode or 0,
@@ -596,12 +635,16 @@ async def export_burned_mp4(
     remapped_words = remap_words_for_export(words, keep_segments, apply_auto_trim)
     trimmed_duration = round(sum(e - s for s, e in keep_segments), 3)
 
-    ass_path = temp_dir / f"{output_path.stem}.ass"
+    ass_path = temp_dir.resolve() / f"{output_path.stem}.ass"
+    ass_path.parent.mkdir(parents=True, exist_ok=True)
+    output_abs = output_path.resolve()
+    input_abs = input_path.resolve()
     ass_content = generate_ass(remapped_words, style, width, height)
     ass_path.write_text(ass_content, encoding="utf-8")
 
-    # Escape path for ffmpeg ass filter on Windows/Linux
-    ass_filter_path = ass_path.as_posix().replace(":", "\\:")
+    # Run FFmpeg with cwd=ass_path.parent and reference the bare filename so spaces,
+    # Windows drive letters (D:\), and Linux paths NEVER break FFmpeg's ass= filtergraph parser.
+    ass_filter_name = ass_path.name.replace("'", "\\'")
 
     if media_type == "audio":
         bg_hex = style.canvasBg.lstrip("#")
@@ -619,13 +662,13 @@ async def export_burned_mp4(
 
         filter_complex = (
             f"color=c=0x{bg_hex}:s={width}x{height}:r=30:d={max(0.5, trimmed_duration)},"
-            f"ass='{ass_filter_path}'[vout];{audio_filter}"
+            f"ass='{ass_filter_name}'[vout];{audio_filter}"
         )
         cmd = [
             "ffmpeg",
             "-y",
             "-i",
-            str(input_path),
+            str(input_abs),
             "-filter_complex",
             filter_complex,
             "-map",
@@ -641,7 +684,7 @@ async def export_burned_mp4(
             "-shortest",
             "-movflags",
             "+faststart",
-            str(output_path),
+            str(output_abs),
         ]
     else:
         enhance_chain = (
@@ -655,12 +698,12 @@ async def export_burned_mp4(
             f"setsar=1{enhance_chain}"
         )
         if len(keep_segments) == 1 and keep_segments[0][0] == 0.0 and abs(keep_segments[0][1] - duration) < 0.05:
-            vf = f"{scale_pad},ass='{ass_filter_path}'"
+            vf = f"{scale_pad},ass='{ass_filter_name}'"
             cmd = [
                 "ffmpeg",
                 "-y",
                 "-i",
-                str(input_path),
+                str(input_abs),
                 "-vf",
                 vf,
                 *enc_args,
@@ -671,7 +714,7 @@ async def export_burned_mp4(
                 "192k" if low_ram_mode else "256k",
                 "-movflags",
                 "+faststart",
-                str(output_path),
+                str(output_abs),
             ]
         else:
             parts = []
@@ -681,12 +724,12 @@ async def export_burned_mp4(
                 parts.append(f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]")
                 labels.append(f"[v{idx}][a{idx}]")
             concat_str = "".join(labels) + f"concat=n={len(keep_segments)}:v=1:a=1[vcat][acat]"
-            filter_complex = ";".join(parts) + ";" + concat_str + f";[vcat]ass='{ass_filter_path}'[vout]"
+            filter_complex = ";".join(parts) + ";" + concat_str + f";[vcat]ass='{ass_filter_name}'[vout]"
             cmd = [
                 "ffmpeg",
                 "-y",
                 "-i",
-                str(input_path),
+                str(input_abs),
                 "-filter_complex",
                 filter_complex,
                 "-map",
@@ -701,10 +744,10 @@ async def export_burned_mp4(
                 "192k" if low_ram_mode else "256k",
                 "-movflags",
                 "+faststart",
-                str(output_path),
+                str(output_abs),
             ]
 
-    proc = await run_cmd(cmd)
+    proc = await run_cmd(cmd, cwd=ass_path.parent)
     if proc.returncode != 0:
         raise RuntimeError(f"FFmpeg export failed: {proc.stderr[-1500:]}")
     return trimmed_duration
@@ -1069,7 +1112,12 @@ async def export_remotion_mp4(
         str(overlay_webm),
     ]
     try:
-        proc = await run_cmd_with_progress(cmd, on_stdout_line=_on_line, cancel_event=cancel_event)
+        proc = await run_cmd_with_progress(
+            cmd,
+            on_stdout_line=_on_line,
+            cancel_event=cancel_event,
+            timeout_seconds=180.0,
+        )
         if proc.returncode != 0:
             raise RuntimeError(f"Remotion overlay render failed (exit {proc.returncode}): {proc.stderr[-1500:]}")
 

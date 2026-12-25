@@ -33,12 +33,22 @@ import {
   fetchProject,
   reprocessProjectLanguage,
   resolveMediaUrl,
-  restoreProjectMedia,
   saveProject,
   startExportVideo,
+  startExportWithMedia,
 } from "@/lib/api";
 import { apiUrl } from "@/lib/config";
 import { getCachedProjectMedia } from "@/lib/mediaCache";
+import {
+  buildSrtContent,
+  downloadTextFile,
+  exportVideoInBrowser,
+} from "@/lib/clientExporter";
+import {
+  CAPTION_LANGUAGE_OPTIONS,
+  TARGET_TRANSLATION_LANGUAGES,
+  resolveLanguagePreset,
+} from "@/lib/languages";
 import { loadGoogleFont } from "@/lib/fonts";
 import {
   AspectRatio,
@@ -115,10 +125,13 @@ export default function EditorPage({
     return () => mq.removeEventListener("change", update);
   }, []);
   const [textDrawerMode, setTextDrawerMode] = useState<"edit" | "settings">("edit");
-  const [scriptDraft, setScriptDraft] = useState<ScriptMode>("romanized");
+  const [languageDraft, setLanguageDraft] = useState<string>("auto");
+  const [scriptDraft, setScriptDraft] = useState<ScriptMode>("original");
   const [targetLangDraft, setTargetLangDraft] = useState("English");
   const [isReprocessing, setIsReprocessing] = useState(false);
   const [reprocessError, setReprocessError] = useState<string | null>(null);
+  const browserExportAbortRef = useRef<AbortController | null>(null);
+  const [exportFallbackNote, setExportFallbackNote] = useState<string | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [uploadOpen, setUploadOpen] = useState(false);
   const { notifyLocked, toastNode } = useLockedNotice();
@@ -178,7 +191,8 @@ export default function EditorPage({
         } else if (st.status === "failed") {
           setIsExporting(false);
           setExportJobId(null);
-          setExportError(st.error || "Export failed");
+          // Automatic browser Canvas + MediaRecorder fallback if backend render failed!
+          runBrowserExportFallback(st.error || "Backend export failed");
         }
       } catch {
         // Retry on next 500ms tick
@@ -198,6 +212,7 @@ export default function EditorPage({
     fetchProject(projectId)
       .then((data) => {
         setProject(data);
+        setLanguageDraft(resolveLanguagePreset(data.language, data.scriptMode));
         setScriptDraft(data.scriptMode);
         if (data.targetLanguage) setTargetLangDraft(data.targetLanguage);
         if (data.styleConfig.mediaTransform) {
@@ -522,12 +537,21 @@ export default function EditorPage({
     setIsReprocessing(true);
     setReprocessError(null);
     try {
+      const opt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === languageDraft);
+      const effectiveLang = opt ? opt.baseLanguage : languageDraft;
+      const langChanged =
+        effectiveLang !== "auto" &&
+        effectiveLang.toLowerCase() !== (project.language || "").toLowerCase();
       const updated = await reprocessProjectLanguage(
         projectId,
         scriptDraft,
-        scriptDraft === "translated" ? targetLangDraft : undefined
+        scriptDraft === "translated" ? targetLangDraft : undefined,
+        effectiveLang,
+        langChanged
       );
       setProject(updated);
+      setLanguageDraft(resolveLanguagePreset(updated.language, updated.scriptMode));
+      setScriptDraft(updated.scriptMode);
     } catch (err) {
       setReprocessError(err instanceof Error ? err.message : "Failed to reprocess captions");
     } finally {
@@ -553,26 +577,108 @@ export default function EditorPage({
     }
   };
 
+  const runBrowserExportFallback = async (reason: string) => {
+    if (!project) return;
+    const ctrl = new AbortController();
+    browserExportAbortRef.current = ctrl;
+    setExportError(null);
+    setExportFallbackNote(`Using fast in-browser exporter (${reason.slice(0, 80)})`);
+    setIsExporting(true);
+    setExportStatus({
+      jobId: "browser",
+      status: "rendering",
+      currentFrame: 0,
+      totalFrames: Math.max(30, Math.round(project.duration * 30)),
+      percent: 0,
+      renderFps: 0,
+      etaSeconds: 0,
+      width: 0,
+      height: 0,
+      durationSeconds: 0,
+      fileSizeBytes: 0,
+      elapsedSeconds: 0,
+    });
+    try {
+      const cached = await getCachedProjectMedia(projectId);
+      const mediaSource: File | string = cached || project.mediaUrl;
+      const result = await exportVideoInBrowser({
+        mediaSource,
+        mediaType: project.mediaType,
+        duration: project.duration,
+        title: project.title,
+        words: project.words,
+        silences: project.silences,
+        style: project.styleConfig,
+        aspectRatio: project.styleConfig.aspectRatio,
+        canvasBg: project.styleConfig.canvasBg,
+        resolution: exportResolution,
+        applyAutoTrim,
+        signal: ctrl.signal,
+        onProgress: (p) => {
+          setExportStatus((prev) =>
+            prev ? { ...prev, status: "rendering", ...p } : prev
+          );
+        },
+      });
+      setIsExporting(false);
+      setExportStatus({
+        jobId: "browser",
+        status: "completed",
+        currentFrame: Math.max(30, Math.round(result.durationSeconds * 30)),
+        totalFrames: Math.max(30, Math.round(result.durationSeconds * 30)),
+        percent: 100,
+        renderFps: 30,
+        etaSeconds: 0,
+        width: result.width,
+        height: result.height,
+        durationSeconds: result.durationSeconds,
+        fileSizeBytes: result.fileSizeBytes,
+        elapsedSeconds: result.elapsedSeconds,
+        downloadUrl: result.downloadUrl,
+        filename: result.filename,
+      });
+    } catch (fallbackErr: unknown) {
+      if (fallbackErr instanceof DOMException && fallbackErr.name === "AbortError") {
+        setIsExporting(false);
+        setExportStatus(null);
+        setExportFallbackNote(null);
+        return;
+      }
+      setIsExporting(false);
+      setExportStatus(null);
+      setExportFallbackNote(null);
+      setExportError(
+        fallbackErr instanceof Error
+          ? `${reason} · Browser fallback error: ${fallbackErr.message}`
+          : reason
+      );
+    } finally {
+      browserExportAbortRef.current = null;
+    }
+  };
+
   const handleExportVideo = async () => {
     if (!project) return;
     if (exportFormat === "srt") {
+      // 100% instant client-side .SRT download (zero backend round-trip)
       const cleanTitle =
         project.title
           .replace(/[^a-zA-Z0-9\-_ ]+/g, "_")
           .trim()
           .replace(/\s+/g, "-") || "video";
-      const a = document.createElement("a");
-      a.href = apiUrl(
-        `/api/projects/${projectId}/export/subtitles?format=srt&applyAutoTrim=${applyAutoTrim}`
+      const srt = buildSrtContent(
+        project.words,
+        project.silences,
+        project.duration,
+        project.styleConfig,
+        applyAutoTrim
       );
-      a.download = `${cleanTitle}-eternalDraft.srt`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      downloadTextFile(srt, `${cleanTitle}-eternalDraft.srt`, "application/x-subrip;charset=utf-8");
       return;
     }
     setIsExporting(true);
     setExportError(null);
+    setExportFallbackNote(null);
     setExportStatus({
       jobId: "pending",
       status: "rendering",
@@ -603,51 +709,59 @@ export default function EditorPage({
       const { jobId } = await startExportVideo(projectId, exportPayload);
       setExportJobId(jobId);
     } catch (err: unknown) {
-      // Ephemeral container recovery: if backend slept & cleared /tmp/uploads (HTTP 410),
-      // auto re-upload cached File/Blob from IndexedDB and retry export seamlessly.
-      if (err instanceof ApiError && (err.status === 410 || err.code === "MEDIA_EXPIRED")) {
+      // Path 1: Backend lost /tmp media file or DB row after sleep (404/410) -> send media directly inside multipart /api/export-with-media!
+      if (
+        err instanceof ApiError &&
+        (err.status === 410 || err.status === 404 || err.code === "MEDIA_EXPIRED")
+      ) {
         const cachedFile = await getCachedProjectMedia(projectId);
         if (cachedFile) {
           try {
-            setExportStatus((prev) =>
-              prev ? { ...prev, status: "compositing", percent: 5 } : prev
+            setExportFallbackNote("Re-syncing cached media directly with server...");
+            const { jobId } = await startExportWithMedia(
+              cachedFile,
+              {
+                projectId,
+                title: project.title,
+                duration: project.duration,
+                mediaType: project.mediaType,
+              },
+              exportPayload
             );
-            const restored = await restoreProjectMedia(projectId, cachedFile, project);
-            setProject((prev) => (prev ? { ...prev, mediaUrl: restored.mediaUrl } : prev));
-            const { jobId } = await startExportVideo(projectId, exportPayload);
             setExportJobId(jobId);
             return;
-          } catch (restoreErr: unknown) {
-            setIsExporting(false);
-            setExportStatus(null);
-            setExportError(
-              restoreErr instanceof Error
-                ? `Auto re-sync failed: ${restoreErr.message}`
-                : "Auto re-sync failed. Please re-upload your video."
+          } catch (uploadErr: unknown) {
+            await runBrowserExportFallback(
+              uploadErr instanceof Error ? uploadErr.message : "Server re-sync unavailable"
             );
             return;
           }
         }
-        setIsExporting(false);
-        setExportStatus(null);
-        setExportError(
-          err.message ||
-            "Media file expired after server sleep. Please re-upload this video from Projects to export."
+        // No cached file — try browser export from active mediaUrl directly!
+        await runBrowserExportFallback(
+          err.message || "Server media expired"
         );
         return;
       }
-      setIsExporting(false);
-      setExportStatus(null);
-      setExportError(err instanceof Error ? err.message : "Export failed");
+
+      // Path 2: Network offline, CORS, timeout, or 5xx -> seamless in-browser Canvas+MediaRecorder export!
+      await runBrowserExportFallback(
+        err instanceof Error ? err.message : "Backend unreachable"
+      );
     }
   };
 
   const handleCancelExport = async () => {
     const jid = exportJobId;
+    if (browserExportAbortRef.current) {
+      browserExportAbortRef.current.abort();
+      browserExportAbortRef.current = null;
+    }
     setExportJobId(null);
     setIsExporting(false);
     setExportStatus(null);
-    if (jid) {
+    setExportFallbackNote(null);
+    if (jid && jid !== "browser" && jid !== "pending") {
       await cancelExportVideo(jid).catch(() => {});
     }
   };
@@ -657,6 +771,7 @@ export default function EditorPage({
     setIsExporting(false);
     setExportStatus(null);
     setExportError(null);
+    setExportFallbackNote(null);
   };
 
   const handleDirectDownload = () => {
@@ -1236,10 +1351,12 @@ export default function EditorPage({
         mediaTransform={mediaTransform}
         totalSavedSec={totalSavedSec}
         scriptDraft={scriptDraft}
+        languageDraft={languageDraft}
         targetLangDraft={targetLangDraft}
         isReprocessing={isReprocessing}
         reprocessError={reprocessError}
         onSetScriptDraft={setScriptDraft}
+        onSetLanguageDraft={setLanguageDraft}
         onSetTargetLangDraft={setTargetLangDraft}
         onReprocessLanguage={handleReprocessLanguage}
         onTogglePlay={togglePlay}
@@ -1567,10 +1684,65 @@ export default function EditorPage({
                           Settings
                         </button>
                       </div>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label="Caption language and script"
+                          value={languageDraft}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setLanguageDraft(val);
+                            const opt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === val);
+                            if (opt && scriptDraft !== "translated") {
+                              setScriptDraft(opt.defaultScriptMode);
+                            }
+                          }}
+                          className="flex-1 min-w-0 h-8 rounded-lg border border-white/10 bg-[#111315] px-2 text-[10px] text-zinc-200 focus:outline-none focus:border-[#49B0EA]"
+                        >
+                          {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          disabled={isReprocessing}
+                          onClick={handleReprocessLanguage}
+                          className="h-8 px-2.5 rounded-lg bg-[#49B0EA] hover:bg-[#87D2FA] disabled:opacity-60 text-[#05080F] text-[10px] font-bold flex items-center gap-1 shrink-0 transition"
+                          title="Re-generate captions in selected language"
+                        >
+                          <RefreshCw className={`w-3 h-3 ${isReprocessing ? "animate-spin" : ""}`} />
+                          <span>Go</span>
+                        </button>
+                      </div>
                     </div>
 
                     {textDrawerMode === "settings" ? (
                       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+                        <div className="space-y-1.5">
+                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                            Spoken Language &amp; Script
+                          </label>
+                          <select
+                            value={languageDraft}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setLanguageDraft(val);
+                              const opt = CAPTION_LANGUAGE_OPTIONS.find((o) => o.value === val);
+                              if (opt && scriptDraft !== "translated") {
+                                setScriptDraft(opt.defaultScriptMode);
+                              }
+                            }}
+                            className="w-full h-9 rounded-lg border border-white/10 bg-[#111315] px-2.5 text-xs text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
+                          >
+                            {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
                         <div className="space-y-1.5">
                           <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
                             Script Mode
@@ -1609,13 +1781,11 @@ export default function EditorPage({
                               onChange={(e) => setTargetLangDraft(e.target.value)}
                               className="w-full h-9 rounded-lg border border-white/10 bg-[#111315] px-2.5 text-xs text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
                             >
-                              {["English", "Hindi", "Telugu", "Tamil", "Kannada", "Malayalam", "Spanish"].map(
-                                (lang) => (
-                                  <option key={lang} value={lang}>
-                                    {lang}
-                                  </option>
-                                )
-                              )}
+                              {TARGET_TRANSLATION_LANGUAGES.map((lang) => (
+                                <option key={lang} value={lang}>
+                                  {lang}
+                                </option>
+                              ))}
                             </select>
                           </div>
                         )}
@@ -1633,7 +1803,7 @@ export default function EditorPage({
                           className="w-full h-9 rounded-lg bg-[#49B0EA] hover:bg-[#87D2FA] disabled:opacity-60 text-[#05080F] text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${isReprocessing ? "animate-spin" : ""}`} />
-                          {isReprocessing ? "Updating captions..." : "Reprocess captions"}
+                          {isReprocessing ? "Re-generating captions..." : "Re-generate captions"}
                         </button>
 
                         <div className="pt-3 border-t border-white/[0.06] space-y-2">
@@ -2172,6 +2342,11 @@ export default function EditorPage({
                         {exportStatus.percent}% · {exportStatus.renderFps} fps
                         {exportStatus.etaSeconds > 0 ? ` · ~${exportStatus.etaSeconds}s left` : ""}
                       </p>
+                      {exportFallbackNote && (
+                        <p className="text-[10px] text-[#7DD3FC] leading-snug">
+                          {exportFallbackNote}
+                        </p>
+                      )}
                     </div>
                   </div>
 

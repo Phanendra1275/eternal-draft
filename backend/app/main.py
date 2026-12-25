@@ -28,10 +28,16 @@ from app.schemas import (
     ProjectUpdatePayload,
     StyleConfig,
 )
-from app.services.ai import transliterate_or_translate_words
+from app.services.ai import (
+    detect_auto_trim_cuts,
+    transcribe_audio,
+    transliterate_or_translate_words,
+)
 from app.services.media import (
+    detect_silences,
     export_burned_mp4,
     export_remotion_mp4,
+    extract_audio,
     generate_srt,
     generate_vtt,
     get_target_dimensions,
@@ -311,19 +317,66 @@ async def reprocess_language(
     project_id: str,
     scriptMode: Literal["original", "romanized", "translated"] = Query(...),
     targetLanguage: Optional[str] = Query(None),
+    sourceLanguage: Optional[str] = Query(None),
+    forceRetranscribe: bool = Query(False),
     db: AsyncSession = Depends(get_db),
 ):
     rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
     if not rec:
         raise HTTPException(status_code=404, detail="Project not found")
     data = ProjectData.model_validate_json(rec.data_json)
-    updated_words = await transliterate_or_translate_words(
-        data.words, data.language, scriptMode, targetLanguage
+
+    requested_lang = (sourceLanguage or data.language or "auto").strip().lower()
+    # Map romanized shorthand presets (hinglish/telugish/tanglish/kannadish/manglish) cleanly
+    alias_base = {
+        "hinglish": "hindi",
+        "telugish": "telugu",
+        "tanglish": "tamil",
+        "kannadish": "kannada",
+        "manglish": "malayalam",
+    }
+    effective_source = alias_base.get(requested_lang, requested_lang)
+    effective_script = scriptMode
+    if requested_lang in alias_base and scriptMode == "original":
+        effective_script = "romanized"
+
+    # If the user explicitly changed the spoken language (or requested forceRetranscribe) and
+    # the source media exists on disk, re-transcribe from scratch in the chosen language!
+    prev_lang = (data.language or "").strip().lower()
+    should_retranscribe = forceRetranscribe or (
+        sourceLanguage is not None
+        and effective_source != "auto"
+        and effective_source != prev_lang
     )
-    data.words = updated_words
-    data.scriptMode = scriptMode
+    input_path = UPLOADS_DIR / rec.media_filename
+    if should_retranscribe and input_path.exists():
+        wav_path = TEMP_DIR / f"{project_id}_retrans.wav"
+        try:
+            await extract_audio(input_path, wav_path)
+            silences = await detect_silences(wav_path, data.duration)
+            detected_lang, fresh_words = await transcribe_audio(
+                wav_path, data.duration, effective_source, silences=silences
+            )
+            data.language = detected_lang
+            rec.language = detected_lang
+            data.silences = silences
+            formatted_words = await transliterate_or_translate_words(
+                fresh_words, detected_lang, effective_script, targetLanguage
+            )
+            data.words = await detect_auto_trim_cuts(formatted_words)
+        finally:
+            wav_path.unlink(missing_ok=True)
+    else:
+        if sourceLanguage and effective_source != "auto":
+            data.language = effective_source
+            rec.language = effective_source
+        data.words = await transliterate_or_translate_words(
+            data.words, data.language, effective_script, targetLanguage
+        )
+
+    data.scriptMode = effective_script
     data.targetLanguage = targetLanguage
-    rec.script_mode = scriptMode
+    rec.script_mode = effective_script
     rec.target_language = targetLanguage
     rec.data_json = data.model_dump_json()
     await db.commit()
@@ -567,6 +620,98 @@ async def _run_export_job(
                 "status": "failed",
                 "error": str(exc),
             })
+
+
+@app.post("/api/export-with-media", response_model=ExportStartResponse)
+async def export_with_media(
+    file: UploadFile = File(...),
+    payloadJson: str = Form(...),
+    projectId: Optional[str] = Form(None),
+    title: str = Form("video"),
+    duration: float = Form(0.0),
+    mediaType: Literal["video", "audio"] = Form("video"),
+    db: AsyncSession = Depends(get_db),
+):
+    """Self-healing multipart export: accepts the browser-cached media Blob directly when /tmp was reset."""
+    try:
+        payload = ExportVideoRequest.model_validate_json(payloadJson)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail={"error_message": f"Invalid export payload: {exc}"})
+
+    pid = projectId or str(uuid.uuid4())
+    ext = Path(file.filename or ".mp4").suffix.lower()
+    if ext not in ALLOWED_VIDEO_EXTS and ext not in ALLOWED_AUDIO_EXTS:
+        ext = ".wav" if mediaType == "audio" else ".mp4"
+    safe_filename = f"{pid}{ext}"
+    input_path = UPLOADS_DIR / safe_filename
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    with input_path.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    probed_dur = duration
+    if probed_dur <= 0:
+        try:
+            probed_dur = float((await probe_media(input_path)).get("duration") or 1.0)
+        except Exception:
+            probed_dur = 1.0
+
+    words = payload.words or []
+    silences = payload.silences or []
+    style = (payload.styleConfig or StyleConfig()).model_copy(
+        update={"aspectRatio": payload.aspectRatio, "canvasBg": payload.canvasBg}
+    )
+    data = ProjectData(
+        projectId=pid,
+        title=title,
+        mediaType=mediaType,
+        mediaUrl=f"/uploads/{safe_filename}",
+        duration=probed_dur,
+        language="auto",
+        scriptMode="original",
+        words=words,
+        silences=silences,
+        styleConfig=style,
+    )
+
+    export_filename = f"eternaldraft-{pid[:8]}-{uuid.uuid4().hex[:6]}.mp4"
+    output_path = EXPORTS_DIR / export_filename
+    download_name = _sanitize_download_name(title)
+    job_id = uuid.uuid4().hex[:12]
+    total_frames = max(30, int(round(max(0.5, probed_dur) * 30)))
+    EXPORT_CANCEL_EVENTS[job_id] = asyncio.Event()
+    EXPORT_JOBS[job_id] = {
+        "jobId": job_id,
+        "status": "rendering",
+        "currentFrame": 0,
+        "totalFrames": total_frames,
+        "percent": 0,
+        "renderFps": 0,
+        "etaSeconds": 0,
+        "width": 0,
+        "height": 0,
+        "durationSeconds": 0.0,
+        "fileSizeBytes": 0,
+        "elapsedSeconds": 0.0,
+        "downloadUrl": None,
+        "filename": download_name,
+        "error": None,
+    }
+    asyncio.create_task(
+        _run_export_job(
+            job_id=job_id,
+            project_id=pid,
+            data=data,
+            input_path=input_path,
+            output_path=output_path,
+            export_filename=export_filename,
+            download_name=download_name,
+            words=words,
+            silences=silences,
+            style=style,
+            payload=payload,
+        )
+    )
+    return ExportStartResponse(jobId=job_id)
 
 
 @app.post("/api/projects/{project_id}/export/start", response_model=ExportStartResponse)

@@ -162,10 +162,14 @@ export async function saveProject(
 export async function reprocessProjectLanguage(
   projectId: string,
   scriptMode: ScriptMode,
-  targetLanguage?: string
+  targetLanguage?: string,
+  sourceLanguage?: string,
+  forceRetranscribe = false
 ): Promise<ProjectData> {
   const qs = new URLSearchParams({ scriptMode });
   if (targetLanguage) qs.set("targetLanguage", targetLanguage);
+  if (sourceLanguage) qs.set("sourceLanguage", sourceLanguage);
+  if (forceRetranscribe) qs.set("forceRetranscribe", "true");
   const res = await fetch(
     apiUrl(`/api/projects/${projectId}/reprocess-language?${qs.toString()}`),
     { method: "POST" }
@@ -176,6 +180,44 @@ export async function reprocessProjectLanguage(
     ...data,
     mediaUrl: resolveMediaUrl(data.mediaUrl),
   };
+}
+
+export async function startExportWithMedia(
+  file: File,
+  meta: {
+    projectId: string;
+    title: string;
+    duration: number;
+    mediaType: "video" | "audio";
+  },
+  payload: {
+    words: WordItem[];
+    silences: SilenceItem[];
+    styleConfig: StyleConfig;
+    applyAutoTrim: boolean;
+    aspectRatio: AspectRatio;
+    canvasBg: string;
+    renderMode: "remotion" | "fast_ass";
+    resolution: ExportResolution;
+    enhanceColors: boolean;
+  }
+): Promise<ExportStartResponse> {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("payloadJson", JSON.stringify(payload));
+  formData.append("projectId", meta.projectId);
+  formData.append("title", meta.title);
+  formData.append("duration", String(meta.duration));
+  formData.append("mediaType", meta.mediaType);
+
+  const res = await fetch(apiUrl("/api/export-with-media"), {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    throw await parseError(res, "Export with media failed");
+  }
+  return res.json();
 }
 
 export async function exportVideo(
