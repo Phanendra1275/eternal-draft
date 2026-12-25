@@ -818,14 +818,31 @@ async def trim_media_only(
             parts.append(f"[0:a]atrim=start={s}:end={e},asetpts=PTS-STARTPTS[a{idx}]")
             labels.append(f"[v{idx}][a{idx}]")
         filter_complex = ";".join(parts) + ";" + "".join(labels) + f"concat=n={len(keep_segments)}:v=1:a=1[vout][aout]"
+        encoder = await detect_hw_h264_encoder()
         cmd = [
-            "ffmpeg", "-y", "-i", str(input_path),
+            "ffmpeg", "-y", "-threads", "0", "-i", str(input_path),
             "-filter_complex", filter_complex,
             "-map", "[vout]", "-map", "[aout]",
-            "-c:v", "libx264", "-preset", "fast", "-crf", "17", "-pix_fmt", "yuv420p",
+            *_encoder_args(encoder, 16, fast_preset=True),
+            "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "192k",
             str(trimmed_path),
         ]
+        proc = await run_cmd(cmd)
+        if proc.returncode != 0 and encoder != "libx264":
+            cmd_sw = [
+                "ffmpeg", "-y", "-threads", "0", "-i", str(input_path),
+                "-filter_complex", filter_complex,
+                "-map", "[vout]", "-map", "[aout]",
+                *_encoder_args("libx264", 17, fast_preset=True),
+                "-pix_fmt", "yuv420p",
+                "-c:a", "aac", "-b:a", "192k",
+                str(trimmed_path),
+            ]
+            proc = await run_cmd(cmd_sw)
+        if proc.returncode != 0:
+            raise RuntimeError(f"FFmpeg trim failed: {proc.stderr[-1500:]}")
+        return trimmed_path
 
     proc = await run_cmd(cmd)
     if proc.returncode != 0:
@@ -853,16 +870,17 @@ async def detect_hw_h264_encoder() -> str:
     return _DETECTED_HW_ENCODER
 
 
-def _encoder_args(encoder: str, crf: int) -> list[str]:
+def _encoder_args(encoder: str, crf: int, fast_preset: bool = False) -> list[str]:
     if encoder == "h264_nvenc":
-        return ["-c:v", "h264_nvenc", "-preset", "p4", "-rc", "vbr", "-cq", str(crf), "-b:v", "0"]
+        preset = "p1" if fast_preset else "p2"
+        return ["-c:v", "h264_nvenc", "-preset", preset, "-rc", "vbr", "-cq", str(crf), "-b:v", "0"]
     if encoder == "h264_qsv":
         return ["-c:v", "h264_qsv", "-global_quality", str(crf)]
     if encoder == "h264_amf":
-        return ["-c:v", "h264_amf", "-quality", "quality", "-qp_i", str(crf), "-qp_p", str(crf)]
+        return ["-c:v", "h264_amf", "-quality", "speed" if fast_preset else "quality", "-qp_i", str(crf), "-qp_p", str(crf)]
     if encoder == "h264_videotoolbox":
         return ["-c:v", "h264_videotoolbox", "-q:v", "65"]
-    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf)]
+    return ["-c:v", "libx264", "-preset", "superfast" if fast_preset else "veryfast", "-crf", str(crf)]
 
 
 async def composite_overlay_ffmpeg(
@@ -878,6 +896,8 @@ async def composite_overlay_ffmpeg(
     resolution: str,
     enhance_colors: bool,
     was_trimmed: bool,
+    source_w: int = 0,
+    source_h: int = 0,
 ) -> None:
     """Composite transparent VP9 alpha caption overlay directly over original/trimmed media."""
     crf = RESOLUTION_CRF.get(resolution.lower(), 16)
@@ -907,34 +927,57 @@ async def composite_overlay_ffmpeg(
         c_left = mt.cropLeft if mt else 0.0
         fit_mode = "increase" if (mt and mt.fitMode == "cover") else "decrease"
 
-        v_chain: list[str] = []
-        if c_top > 0 or c_right > 0 or c_bottom > 0 or c_left > 0:
-            w_ratio = max(0.05, 1.0 - (c_left + c_right) / 100.0)
-            h_ratio = max(0.05, 1.0 - (c_top + c_bottom) / 100.0)
-            x_ratio = c_left / 100.0
-            y_ratio = c_top / 100.0
-            v_chain.append(f"crop=iw*{w_ratio:.4f}:ih*{h_ratio:.4f}:iw*{x_ratio:.4f}:ih*{y_ratio:.4f}")
-
-        scaled_box_w = max(2, round((target_w * mt_scale * mt_w) / 2) * 2)
-        scaled_box_h = max(2, round((target_h * mt_scale * mt_h) / 2) * 2)
-        v_chain.append(
-            f"scale={scaled_box_w}:{scaled_box_h}:flags=lanczos:force_original_aspect_ratio={fit_mode}:force_divisible_by=2"
+        has_crop = c_top > 0 or c_right > 0 or c_bottom > 0 or c_left > 0
+        is_default_transform = (
+            not has_crop
+            and abs(mt_scale - 1.0) < 0.001
+            and abs(mt_w - 1.0) < 0.001
+            and abs(mt_h - 1.0) < 0.001
+            and abs(dx) < 0.1
+            and abs(dy) < 0.1
+            and abs(rotate_deg) < 0.01
+            and opacity >= 0.999
         )
-        if enhance_colors:
-            v_chain.append("eq=contrast=1.05:saturation=1.10,unsharp=5:5:0.75:5:5:0.0")
-        if abs(rotate_deg) > 0.01:
-            rad = rotate_deg * 3.141592653589793 / 180.0
-            v_chain.append(f"format=rgba,rotate={rad:.6f}:c=none:ow=rotw({rad:.6f}):oh=roth({rad:.6f})")
-        if opacity < 0.999:
-            v_chain.append(f"format=rgba,colorchannelmixer=aa={max(0.0, opacity):.3f}")
+        dims_match = source_w == target_w and source_h == target_h
 
-        v_filters = ",".join(v_chain)
-        filter_complex = (
-            f"color=c=0x{bg_hex}:s={target_w}x{target_h}:r={target_fps}:d={max(0.5, duration)}[bg];"
-            f"[0:v]{v_filters}[vid];"
-            f"[bg][vid]overlay=(W-w)/2+({dx}):(H-h)/2+({dy}):shortest=1[comp];"
-            f"[comp][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
-        )
+        # Fast path: when source matches target resolution with default transform, skip color canvas & double overlay!
+        if is_default_transform and dims_match:
+            if enhance_colors:
+                filter_complex = (
+                    "[0:v]eq=contrast=1.05:saturation=1.10,unsharp=3:3:0.5:3:3:0.0[vid];"
+                    "[vid][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                )
+            else:
+                filter_complex = "[0:v][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+        else:
+            v_chain: list[str] = []
+            if has_crop:
+                w_ratio = max(0.05, 1.0 - (c_left + c_right) / 100.0)
+                h_ratio = max(0.05, 1.0 - (c_top + c_bottom) / 100.0)
+                x_ratio = c_left / 100.0
+                y_ratio = c_top / 100.0
+                v_chain.append(f"crop=iw*{w_ratio:.4f}:ih*{h_ratio:.4f}:iw*{x_ratio:.4f}:ih*{y_ratio:.4f}")
+
+            scaled_box_w = max(2, round((target_w * mt_scale * mt_w) / 2) * 2)
+            scaled_box_h = max(2, round((target_h * mt_scale * mt_h) / 2) * 2)
+            v_chain.append(
+                f"scale={scaled_box_w}:{scaled_box_h}:flags=lanczos:force_original_aspect_ratio={fit_mode}:force_divisible_by=2"
+            )
+            if enhance_colors:
+                v_chain.append("eq=contrast=1.05:saturation=1.10,unsharp=3:3:0.5:3:3:0.0")
+            if abs(rotate_deg) > 0.01:
+                rad = rotate_deg * 3.141592653589793 / 180.0
+                v_chain.append(f"format=rgba,rotate={rad:.6f}:c=none:ow=rotw({rad:.6f}):oh=roth({rad:.6f})")
+            if opacity < 0.999:
+                v_chain.append(f"format=rgba,colorchannelmixer=aa={max(0.0, opacity):.3f}")
+
+            v_filters = ",".join(v_chain)
+            filter_complex = (
+                f"color=c=0x{bg_hex}:s={target_w}x{target_h}:r={target_fps}:d={max(0.5, duration)}[bg];"
+                f"[0:v]{v_filters}[vid];"
+                f"[bg][vid]overlay=(W-w)/2+({dx}):(H-h)/2+({dy}):shortest=1[comp];"
+                f"[comp][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+            )
         audio_args = ["-c:a", "aac", "-b:a", "256k"] if was_trimmed else ["-c:a", "copy"]
 
     encoder = await detect_hw_h264_encoder()
@@ -942,10 +985,14 @@ async def composite_overlay_ffmpeg(
         cmd = [
             "ffmpeg",
             "-y",
+            "-threads",
+            "0",
             "-i",
             str(source_media),
             "-c:v",
             "libvpx-vp9",
+            "-threads",
+            "0",
             "-i",
             str(overlay_webm),
             "-filter_complex",
@@ -1111,12 +1158,14 @@ async def export_remotion_mp4(
         str(props_path),
         str(overlay_webm),
     ]
+    res_mult = 2.5 if resolution.lower() == "4k" else (1.5 if resolution.lower() == "2k" else 1.0)
+    dynamic_timeout = max(300.0, trimmed_duration * 10.0 * res_mult)
     try:
         proc = await run_cmd_with_progress(
             cmd,
             on_stdout_line=_on_line,
             cancel_event=cancel_event,
-            timeout_seconds=180.0,
+            timeout_seconds=dynamic_timeout,
         )
         if proc.returncode != 0:
             raise RuntimeError(f"Remotion overlay render failed (exit {proc.returncode}): {proc.stderr[-1500:]}")
@@ -1146,6 +1195,8 @@ async def export_remotion_mp4(
             resolution=resolution,
             enhance_colors=enhance_colors,
             was_trimmed=was_trimmed,
+            source_w=int(source_probe.get("width") or 0),
+            source_h=int(source_probe.get("height") or 0),
         )
         return trimmed_duration
     except asyncio.CancelledError:
@@ -1168,3 +1219,14 @@ async def export_remotion_mp4(
             enhance_colors=enhance_colors,
             low_ram_mode=True,
         )
+    finally:
+        for tmp_file in (overlay_webm, props_path):
+            try:
+                tmp_file.unlink(missing_ok=True)
+            except OSError:
+                pass
+        if was_trimmed:
+            try:
+                trimmed_media.unlink(missing_ok=True)
+            except OSError:
+                pass

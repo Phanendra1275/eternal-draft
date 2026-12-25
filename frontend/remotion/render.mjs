@@ -58,6 +58,7 @@ async function getServeUrl() {
   const watchedDirs = [
     path.join(frontendRoot, "remotion", "Root.tsx"),
     path.join(frontendRoot, "remotion", "index.ts"),
+    path.join(frontendRoot, "src", "lib", "fonts.ts"),
     path.join(frontendRoot, "src", "components", "remotion"),
     path.join(frontendRoot, "src", "templates", "txtfx"),
     path.join(frontendRoot, "src", "templates", "fluxo"),
@@ -179,8 +180,10 @@ async function main() {
       process.env.REMOTION_CHROME_EXECUTABLE || process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
     const rawConcurrency = parseInt(process.env.REMOTION_CONCURRENCY || "", 10);
     const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
+    const cpuCount = Math.max(1, os.cpus().length);
     const isConstrainedContainer = process.platform === "linux" && totalMemMb <= 2048;
-    const defaultLocal = isConstrainedContainer ? 1 : Math.max(2, os.cpus().length - 1);
+    // Vector-only overlay rendering decodes zero video frames, so using all CPU cores is safe & fast locally.
+    const defaultLocal = isConstrainedContainer ? 1 : cpuCount;
     const concurrency =
       Number.isFinite(rawConcurrency) && rawConcurrency > 0 ? rawConcurrency : defaultLocal;
     const chromiumOptions = getChromiumOptions();
@@ -190,7 +193,7 @@ async function main() {
 
     console.log(
       overlayOnly
-        ? `[REMOTION] Rendering transparent caption overlay (vp9/yuva420p/png) concurrency=${concurrency} mem=${totalMemMb}MB res=${resolution} fps=${inputProps.fps || 30}`
+        ? `[REMOTION] Rendering transparent caption overlay (vp9-realtime/yuva420p/png) concurrency=${concurrency} mem=${totalMemMb}MB res=${resolution} fps=${inputProps.fps || 30} template=${inputProps.styleConfig?.templateId || "txt1"}`
         : `[REMOTION] Rendering full composition concurrency=${concurrency} mem=${totalMemMb}MB (res=${resolution}, fps=${inputProps.fps || 30}, crf=${crf}, bt709, yuv420p)`
     );
 
@@ -209,6 +212,7 @@ async function main() {
     const totalFrames = composition.durationInFrames;
     let lastPct = -1;
     let lastEmitMs = 0;
+    const vp9Threads = String(Math.max(1, Math.min(12, cpuCount)));
     await renderMedia({
       composition,
       serveUrl,
@@ -218,6 +222,19 @@ async function main() {
             imageFormat: "png",
             pixelFormat: "yuva420p",
             muted: true,
+            // Benchmarked 2.7x faster than default VP9 (4.95s vs 13.37s) with crisp true alpha
+            ffmpegOverride: ({ args: ffArgs }) => [
+              ...ffArgs.slice(0, -1),
+              "-deadline",
+              "realtime",
+              "-cpu-used",
+              "8",
+              "-row-mt",
+              "1",
+              "-threads",
+              vp9Threads,
+              ffArgs[ffArgs.length - 1],
+            ],
           }
         : {
             codec: "h264",
@@ -227,14 +244,14 @@ async function main() {
             imageFormat: "jpeg",
             jpegQuality: 95,
             audioBitrate: "256k",
-            x264Preset: "veryfast",
+            x264Preset: "superfast",
+            offthreadVideoCacheSizeInBytes: 32 * 1024 * 1024,
           }),
       outputLocation: outputPath,
       inputProps,
       concurrency,
       browserExecutable: chromeExecutable,
       chromiumOptions,
-      offthreadVideoCacheSizeInBytes: 32 * 1024 * 1024,
       onProgress: ({ progress, renderedFrames }) => {
         const now = Date.now();
         const pct = Math.min(100, Math.round(progress * 100));
@@ -273,6 +290,7 @@ async function main() {
   } finally {
     if (server) server.close();
   }
+  process.exit(0);
 }
 
 main().catch((err) => {

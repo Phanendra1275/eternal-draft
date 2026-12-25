@@ -264,7 +264,7 @@ export async function startExportVideo(
   }
 ): Promise<ExportStartResponse> {
   const timeoutCtrl = new AbortController();
-  const timer = window.setTimeout(() => timeoutCtrl.abort(), 3500);
+  const timer = window.setTimeout(() => timeoutCtrl.abort(), 15000);
   try {
     const res = await fetch(apiUrl(`/api/projects/${projectId}/export/start`), {
       method: "POST",

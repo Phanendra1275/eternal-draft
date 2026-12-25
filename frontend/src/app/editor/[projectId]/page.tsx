@@ -2501,7 +2501,7 @@ export default function EditorPage({
                               : `${subSurface} opacity-75 hover:opacity-100`
                           }`}
                         >
-                          Remotion HQ
+                          Remotion HQ · Templates
                         </button>
                         <button
                           type="button"
@@ -2512,7 +2512,7 @@ export default function EditorPage({
                               : `${subSurface} opacity-75 hover:opacity-100`
                           }`}
                         >
-                          Fast Draft
+                          Fast Draft · Basic
                         </button>
                       </div>
 
