@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="CSInterface.js"></script>
+  <meta charset="UTF-8" />
+  <title>TXTFX</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* ═══════════════════════════════════════════════════════════════════════════
+       BASE RESET & LAYOUT
+    ═══════════════════════════════════════════════════════════════════════════ */
+    html, body {
+      margin: 0; padding: 0;
+      width: 100%; height: 100%;
+      background: #050508;
+      overflow: hidden;
+      font-family: 'Inter Tight', sans-serif;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════════════
+       APP INTERFACE
+    ═══════════════════════════════════════════════════════════════════════════ */
+    #appUI {
+      display: block;
+      width: 100%; height: 100%;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body class="app app--txtfx">
+
+  <!-- MAIN INTERFACE -->
+  <div id="appUI">
+    <div class="views">
+      <div class="views-track">
+
+        <!-- TXTFX VIEW -->
+        <div class="view">
+          <div class="content" id="txtfxContent" tabindex="0">
+            <div class="header">
+              <div class="logo"><img src="../assets/logo.gif" alt="TXTFX"></div>
+              <div class="tabs">
+                <button class="tab active" id="tabTXT">TXTFX</button>
+                <button class="tab" id="tab3D">3D TRACKING</button>
+                <span class="tab-underline"></span>
+              </div>
+            </div>
+
+            <!-- ПОЛНАЯ СЕТКА ЭФФЕКТОВ (ВСЕ 22) -->
+<div class="fx-grid">
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt1"><div class="fx-preview"><img src="../assets/lyrics1.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 1</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt2"><div class="fx-preview"><img src="../assets/lyrics2.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 2</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt3"><div class="fx-preview"><img src="../assets/lyrics3.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 3</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt4"><div class="fx-preview"><img src="../assets/lyrics4.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 4</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt5"><div class="fx-preview"><img src="../assets/lyrics5.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 5</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt6"><div class="fx-preview"><img src="../assets/lyrics6.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 6</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt7"><div class="fx-preview"><img src="../assets/lyrics7.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 7</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt8"><div class="fx-preview"><img src="../assets/lyrics8.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 8</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt9"><div class="fx-preview"><img src="../assets/lyrics9.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 9</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt10"><div class="fx-preview"><img src="../assets/lyrics10.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 10</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt11"><div class="fx-preview"><img src="../assets/lyrics11.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 11</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt12"><div class="fx-preview"><img src="../assets/lyrics12.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 12</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt13"><div class="fx-preview"><img src="../assets/lyrics13.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 13</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt14"><div class="fx-preview"><img src="../assets/lyrics14.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 14</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt15"><div class="fx-preview"><img src="../assets/lyrics15.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 15</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt16"><div class="fx-preview"><img src="../assets/lyrics16.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 16</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt17"><div class="fx-preview"><img src="../assets/lyrics17.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 17</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt18"><div class="fx-preview"><img src="../assets/lyrics18.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 18</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt19"><div class="fx-preview"><img src="../assets/lyrics19.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 19</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt20"><div class="fx-preview"><img src="../assets/lyrics20.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 20</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt21"><div class="fx-preview"><img src="../assets/lyrics21.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 21</div></div></div>
+  <div class="fx-card-wrap"><div class="fx-card" data-fx="txt22"><div class="fx-preview"><img src="../assets/lyrics22.gif" class="fx-gif"></div><div class="fx-label">TXT Animation 22</div></div></div>
+</div>
+
+            <div class="go-top"><button id="goTopBtn">↑ Back to top</button></div>
+          </div>
+        </div>
+
+        <!-- 3D VIEW -->
+        <div class="view">
+          <div class="content">
+            <div class="header">
+              <div class="logo"><img src="../assets/logo.gif" alt="TXTFX"></div>
+              <div class="tabs">
+                <button class="tab" id="tabTXT2">TXTFX</button>
+                <button class="tab active" id="tab3D2">3D TRACKING</button>
+                <span class="tab-underline"></span>
+              </div>
+            </div>
+            <div class="tracking-panel">
+              <button class="track-btn primary" id="addTrackerBtn">Add 3D Camera Tracker</button>
+<div class="tracking-instructions">
+    <div><span>1</span> <b>Click the button above</b> to add the tracker</div>
+    <div><span>2</span> Pick a point → Right-click → Create solid + camera</div>
+    <div><span>3</span> Apply a TXT animation</div>
+    <div><span>4</span> <b>Select the tracking solid</b> in the timeline</div>
+    <div><span>5</span> Click the button below to lock text to the track</div>
+</div>
+              <button class="track-btn secondary" id="buildFromSolidBtn">Build From Tracking Point</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FLOATING INPUT -->
+    <div class="floating-input">
+      <input type="text" id="lyricsInput" placeholder="ADD TEXT. SEPARATE WORDS WITH ," />
+    </div>
+    <div id="successToast" class="success-toast">Preset applied!</div>
+  </div>
+
+  <script src="../js/main.js"></script>
+</body>
+</html>

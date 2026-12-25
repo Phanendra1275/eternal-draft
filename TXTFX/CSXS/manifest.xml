@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<ExtensionManifest Version="6.0"
+  ExtensionBundleId="com.txtfx.panel"
+  ExtensionBundleName="TXTFX"
+  ExtensionBundleVersion="1.0">
+
+  <ExtensionBundleDescription>
+    TXTFX — Text Effects Panel for After Effects
+  </ExtensionBundleDescription>
+
+  <ExtensionList>
+    <Extension Id="com.txtfx.panel.main" Version="1.0.0"/>
+  </ExtensionList>
+
+  <ExecutionEnvironment>
+    <HostList>
+      <Host Name="AEFT" Version="13.0" VersionMax="24.0"/>
+    </HostList>
+    <LocaleList>
+      <Locale Code="All"/>
+    </LocaleList>
+    <RequiredRuntimeList>
+      <RequiredRuntime Name="CSXS" Version="6.0"/>
+    </RequiredRuntimeList>
+  </ExecutionEnvironment>
+
+  <DispatchInfoList>
+    <Extension Id="com.txtfx.panel.main">
+      <DispatchInfo>
+
+        <Resources>
+          <MainPath>./html/index.html</MainPath>
+<ScriptPath>./js/jsx/applyTextFX.jsx</ScriptPath>
+          <CEFCommandLine>
+            <Parameter>--enable-nodejs</Parameter>
+          </CEFCommandLine>
+        </Resources>
+
+        <Lifecycle>
+          <AutoVisible>true</AutoVisible>
+        </Lifecycle>
+
+        <UI>
+          <Type>Panel</Type>
+          <Menu>TXTFX</Menu>
+          <Geometry>
+            <Size>
+              <Width>320</Width>
+              <Height>400</Height>
+            </Size>
+          </Geometry>
+        </UI>
+
+      </DispatchInfo>
+    </Extension>
+  </DispatchInfoList>
+</ExtensionManifest>

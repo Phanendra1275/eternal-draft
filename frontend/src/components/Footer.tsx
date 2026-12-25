@@ -1,0 +1,89 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { Lock } from "lucide-react";
+import { useLockedNotice } from "@/components/LockedBetaToast";
+
+export const Footer: React.FC = () => {
+  const { notifyLocked, toastNode } = useLockedNotice();
+
+  return (
+    <>
+      <footer className="mt-24 border-t border-white/10 pt-16 pb-8 text-zinc-100">
+        {/* Row 1: Brand + Nav Links */}
+        <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 mb-12">
+          <div>
+            <Link href="/" className="flex items-center gap-2 font-bold text-sm tracking-tight">
+              <img
+                src="/eternal-draft-icon.png"
+                alt="Eternal Draft"
+                className="w-5 h-5 rounded-[5px] object-cover shrink-0"
+              />
+              <span>
+                eternal<span className="text-[#49B0EA]">Draft</span>
+              </span>
+              <span className="font-mono-label text-[9px] font-bold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-md border border-emerald-500/40 bg-emerald-500/15 text-emerald-400 leading-none">
+                BETA
+              </span>
+            </Link>
+            <p className="text-xs mt-2.5 text-zinc-500">
+              Built to save editor&apos;s time.
+            </p>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-7 text-xs font-medium text-zinc-400">
+            <Link href="/#languages" className="hover:text-[#49B0EA] transition">
+              Languages
+            </Link>
+            <button
+              type="button"
+              onClick={() => notifyLocked("Pricing")}
+              title="Locked during Public Beta"
+              className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-300 cursor-not-allowed transition"
+            >
+              <span>Pricing</span>
+              <Lock className="w-3 h-3 opacity-80" />
+            </button>
+            <button
+              type="button"
+              onClick={() => notifyLocked("Creator Program")}
+              title="Locked during Public Beta"
+              className="inline-flex items-center gap-1 text-zinc-500 hover:text-zinc-300 cursor-not-allowed transition"
+            >
+              <span>Creators</span>
+              <Lock className="w-3 h-3 opacity-80" />
+            </button>
+            <Link href="/changelog" className="hover:text-[#49B0EA] transition">
+              Version log
+            </Link>
+            <a href="#" className="hover:text-[#49B0EA] transition">
+              Instagram
+            </a>
+            <Link href="/terms" className="hover:text-[#49B0EA] transition">
+              Terms
+            </Link>
+            <Link href="/privacy" className="hover:text-[#49B0EA] transition">
+              Privacy
+            </Link>
+          </nav>
+        </div>
+
+        {/* Row 2: Monospace Sub-Footer */}
+        <div className="max-w-6xl mx-auto px-6 mb-14 flex flex-col sm:flex-row items-center justify-between gap-2 font-mono-label text-[11px] uppercase tracking-[0.12em] text-[#71717A]">
+          <span>© 2026 ETERNALDRAFT</span>
+          <span>BUILT WITH LOVE BY ETERNAL DRAFT STUDIO</span>
+        </div>
+
+        {/* Row 3: Oversized Full-Width Wordmark */}
+        <div className="w-full overflow-hidden select-none text-center">
+          <div className="text-[15vw] font-extrabold tracking-[-0.04em] leading-[0.85] whitespace-nowrap">
+            <span className="text-white">eternal</span>
+            <span className="text-[#49B0EA]">Draft</span>
+          </div>
+        </div>
+      </footer>
+      {toastNode}
+    </>
+  );
+};

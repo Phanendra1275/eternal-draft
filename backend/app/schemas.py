@@ -1,0 +1,127 @@
+from typing import Literal, Optional
+from pydantic import BaseModel, Field
+
+
+class WordItem(BaseModel):
+    id: str
+    text: str
+    originalText: str
+    start: float
+    end: float
+    isFiller: bool = False
+    isCut: bool = False
+    cutReason: Optional[str] = None  # "filler" | "repeat" | "manual" | None
+
+
+class SilenceItem(BaseModel):
+    id: str
+    start: float
+    end: float
+    isCut: bool = True
+
+
+class MediaTransform(BaseModel):
+    scale: float = 100.0
+    width: float = 100.0
+    height: float = 100.0
+    x: float = 0.0
+    y: float = 0.0
+    rotate: float = 0.0
+    opacity: float = 100.0
+    cropTop: float = 0.0
+    cropRight: float = 0.0
+    cropBottom: float = 0.0
+    cropLeft: float = 0.0
+    fitMode: Literal["contain", "cover"] = "contain"
+
+
+class StyleConfig(BaseModel):
+    templateId: str = "txt1"
+    fontFamily: str = "Poppins"
+    fontSize: int = 48
+    textColor: str = "#FFFFFF"
+    highlightColor: str = "#FACC15"
+    bgColor: str = "transparent"
+    bgOpacity: float = 0.0
+    strokeWidth: int = 2
+    strokeColor: str = "#000000"
+    shadowBlur: int = 10
+    wordsPerLine: int = 3
+    xPosition: float = 0.0
+    yPosition: int = 68
+    textTransform: Literal["uppercase", "lowercase", "none"] = "uppercase"
+    aspectRatio: Literal["9:16", "4:5", "1:1", "16:9", "original"] = "9:16"
+    canvasBg: str = "#0b0b0d"
+    animationSpeed: float = 1.0
+    intensity: float = 1.0
+    glowIntensity: int = 16
+    mediaTransform: Optional[MediaTransform] = None
+
+
+class ProjectData(BaseModel):
+    projectId: str
+    title: str = "Untitled Project"
+    mediaType: Literal["video", "audio"]
+    mediaUrl: str
+    duration: float
+    language: str
+    scriptMode: Literal["original", "romanized", "translated"] = "romanized"
+    targetLanguage: Optional[str] = None
+    words: list[WordItem] = Field(default_factory=list)
+    silences: list[SilenceItem] = Field(default_factory=list)
+    styleConfig: StyleConfig = Field(default_factory=StyleConfig)
+
+
+class ProjectUpdatePayload(BaseModel):
+    title: Optional[str] = None
+    words: Optional[list[WordItem]] = None
+    silences: Optional[list[SilenceItem]] = None
+    styleConfig: Optional[StyleConfig] = None
+
+
+class JobStatusResponse(BaseModel):
+    projectId: str
+    status: Literal["queued", "processing", "ready", "failed"]
+    step: str
+    progress: int
+    error: Optional[str] = None
+
+
+class ExportVideoRequest(BaseModel):
+    words: Optional[list[WordItem]] = None
+    silences: Optional[list[SilenceItem]] = None
+    styleConfig: Optional[StyleConfig] = None
+    applyAutoTrim: bool = True
+    aspectRatio: Literal["9:16", "4:5", "1:1", "16:9", "original"] = "9:16"
+    canvasBg: str = "#0b0b0d"
+    renderMode: Literal["remotion", "fast_ass"] = "remotion"
+    resolution: Literal["1080p", "2k", "4k"] = "1080p"
+    enhanceColors: bool = True
+
+
+class ExportResponse(BaseModel):
+    exportUrl: str
+    filename: str
+    durationAfterTrim: float
+
+
+class ExportStartResponse(BaseModel):
+    jobId: str
+
+
+class ExportStatusResponse(BaseModel):
+    jobId: str
+    status: Literal["rendering", "compositing", "completed", "cancelled", "failed"]
+    currentFrame: int = 0
+    totalFrames: int = 0
+    percent: int = 0
+    renderFps: int = 0
+    etaSeconds: int = 0
+    width: int = 0
+    height: int = 0
+    durationSeconds: float = 0.0
+    fileSizeBytes: int = 0
+    elapsedSeconds: float = 0.0
+    downloadUrl: Optional[str] = None
+    filename: Optional[str] = None
+    error: Optional[str] = None

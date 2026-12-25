@@ -1,0 +1,7 @@
+ffmpeg
+chromium
+nodejs
+npm
+fonts-noto-core
+fonts-noto-extra
+fonts-lohit-telu

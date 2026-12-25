@@ -1,0 +1,56 @@
+FROM python:3.11-slim
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
+    REMOTION_CHROME_EXECUTABLE=/usr/bin/chromium \
+    REMOTION_CONCURRENCY=1 \
+    STORAGE_DIR=/tmp/eternaldraft \
+    PORT=7860
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ffmpeg \
+    curl \
+    gnupg \
+    ca-certificates \
+    chromium \
+    libnss3 \
+    libatk1.0-0 \
+    libatk-bridge2.0-0 \
+    libcups2 \
+    libdrm2 \
+    libxkbcommon0 \
+    libxcomposite1 \
+    libxdamage1 \
+    libxrandr2 \
+    libgbm1 \
+    libasound2 \
+    fonts-noto-core \
+    fonts-noto-extra \
+    fonts-lohit-telu \
+  && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+  && apt-get install -y --no-install-recommends nodejs \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install frontend Node dependencies required for @remotion/renderer and Remotion compositions
+COPY frontend/package*.json ./frontend/
+RUN cd /app/frontend && npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+COPY frontend ./frontend
+
+# Install backend Python dependencies
+COPY backend/requirements.txt ./backend/
+RUN pip install --no-cache-dir -r /app/backend/requirements.txt
+COPY backend ./backend
+
+# Ensure writable temp storage exists for uploads, exports, and scratch files
+RUN mkdir -p /tmp/eternaldraft/uploads /tmp/eternaldraft/exports /tmp/eternaldraft/temp \
+  && chmod -R 777 /tmp/eternaldraft
+
+WORKDIR /app/backend
+
+EXPOSE 7860
+
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "7860"]

@@ -1,0 +1,177 @@
+export interface TeluguFontMeta {
+  name: string;
+  category: "display" | "serif" | "script";
+  cssVar?: string;
+}
+
+export const TELUGU_FONTS: TeluguFontMeta[] = [
+  // Bold / Display / Sans
+  { name: "Noto Sans Telugu", category: "display", cssVar: "--font-telugu-noto-sans" },
+  { name: "Anek Telugu", category: "display", cssVar: "--font-telugu-anek" },
+  { name: "Mandali", category: "display", cssVar: "--font-telugu-mandali" },
+  { name: "Ramabhadra", category: "display", cssVar: "--font-telugu-ramabhadra" },
+  { name: "NTR", category: "display", cssVar: "--font-telugu-ntr" },
+  { name: "Tenali Ramakrishna", category: "display", cssVar: "--font-telugu-tenali" },
+  { name: "Hind Guntur", category: "display", cssVar: "--font-telugu-hind-guntur" },
+  { name: "Chathura", category: "display", cssVar: "--font-telugu-chathura" },
+  // Serif / Traditional / Editorial
+  { name: "Noto Serif Telugu", category: "serif", cssVar: "--font-telugu-noto-serif" },
+  { name: "Tiro Telugu", category: "serif", cssVar: "--font-telugu-tiro" },
+  { name: "Suranna", category: "serif", cssVar: "--font-telugu-suranna" },
+  { name: "Peddana", category: "serif", cssVar: "--font-telugu-peddana" },
+  { name: "Gidugu", category: "serif", cssVar: "--font-telugu-gidugu" },
+  { name: "Ramaraja", category: "serif", cssVar: "--font-telugu-ramaraja" },
+  { name: "Timmana", category: "serif", cssVar: "--font-telugu-timmana" },
+  { name: "Sree Krushnadevaraya", category: "serif", cssVar: "--font-telugu-sree" },
+  { name: "Gurajada", category: "serif", cssVar: "--font-telugu-gurajada" },
+  { name: "Lakki Reddy", category: "serif", cssVar: "--font-telugu-lakki" },
+  { name: "Mallanna", category: "serif", cssVar: "--font-telugu-mallanna" },
+  { name: "Dhurjati", category: "serif", cssVar: "--font-telugu-dhurjati" },
+  { name: "Ravi Prakash", category: "serif", cssVar: "--font-telugu-ravi" },
+  { name: "Suravaram", category: "serif", cssVar: "--font-telugu-suravaram" },
+  // Decorative / Handwritten
+  { name: "Ponnala", category: "script", cssVar: "--font-telugu-ponnala" },
+  { name: "Akaya Telivigala", category: "script", cssVar: "--font-telugu-akaya" },
+  { name: "Sirivennela", category: "script" },
+];
+
+export const TELUGU_FONT_MAP = new Map<string, TeluguFontMeta>(
+  TELUGU_FONTS.map((f) => [f.name, f])
+);
+
+export const DISPLAY_FONTS: string[] = [
+  "Poppins",
+  "Montserrat",
+  "Bebas Neue",
+  "Syne",
+  "Space Grotesk",
+  "Inter",
+  "Oswald",
+  "Anton",
+  "Archivo Black",
+  "Bangers",
+  "Rubik",
+  "DM Sans",
+  "Plus Jakarta Sans",
+  "Outfit",
+  "Sora",
+  "Manrope",
+  "Urbanist",
+  "Lexend",
+  "Kanit",
+  "Barlow Condensed",
+  "Teko",
+  "Righteous",
+  "JetBrains Mono",
+  "Fira Code",
+  "Space Mono",
+  "IBM Plex Mono",
+  "Bricolage Grotesque",
+  "Chivo",
+  "Work Sans",
+  "Nunito",
+  "Quicksand",
+  "Raleway",
+  "Titillium Web",
+  "Fjalla One",
+  "Staatliches",
+  "Russo One",
+];
+
+export const SCRIPT_FONTS: string[] = [
+  "Caveat",
+  "Permanent Marker",
+  "Pacifico",
+  "Lobster",
+  "Dancing Script",
+  "Satisfy",
+  "Shadows Into Light",
+  "Indie Flower",
+  "Architects Daughter",
+  "Kalam",
+  "Pinyon Script",
+  "Great Vibes",
+  "Alex Brush",
+];
+
+export const SERIF_FONTS: string[] = [
+  "Playfair Display",
+  "Cinzel",
+  "Cormorant Garamond",
+  "Instrument Serif",
+  "Fraunces",
+  "Lora",
+  "Merriweather",
+  "PT Serif",
+];
+
+export const CREATOR_FONTS: string[] = [
+  ...TELUGU_FONTS.map((f) => f.name),
+  ...DISPLAY_FONTS,
+  ...SCRIPT_FONTS,
+  ...SERIF_FONTS,
+];
+
+const TELUGU_REGEX = /[\u0C00-\u0C7F]/;
+
+export function hasTeluguScript(text: string): boolean {
+  return TELUGU_REGEX.test(text);
+}
+
+export function isTeluguFont(fontName?: string): boolean {
+  return Boolean(fontName && TELUGU_FONT_MAP.has(fontName));
+}
+
+export function getFontCssStack(fontName: string): string {
+  const meta = TELUGU_FONT_MAP.get(fontName);
+  if (meta) {
+    const fallback = meta.category === "serif" ? "serif" : meta.category === "script" ? "cursive" : "sans-serif";
+    return meta.cssVar
+      ? `var(${meta.cssVar}), "${meta.name}", "Noto Sans Telugu", ${fallback}`
+      : `"${meta.name}", "Noto Sans Telugu", ${fallback}`;
+  }
+  return `"${fontName}", sans-serif`;
+}
+
+export function resolveTeluguAwareFont(
+  selectedFont: string | undefined,
+  role: "display" | "serif" | "script",
+  isTelugu: boolean
+): string | null {
+  if (!isTelugu) return null;
+  if (selectedFont && TELUGU_FONT_MAP.has(selectedFont)) {
+    return getFontCssStack(selectedFont);
+  }
+  if (role === "script") {
+    return `var(--font-telugu-ponnala), "Ponnala", var(--font-telugu-akaya), "Akaya Telivigala", "Noto Sans Telugu", cursive`;
+  }
+  if (role === "serif") {
+    return `var(--font-telugu-tiro), "Tiro Telugu", var(--font-telugu-noto-serif), "Noto Serif Telugu", serif`;
+  }
+  return `var(--font-telugu-ramabhadra), "Ramabhadra", var(--font-telugu-anek), "Anek Telugu", var(--font-telugu-noto-sans), "Noto Sans Telugu", sans-serif`;
+}
+
+const loadedFonts = new Set<string>([
+  "Inter",
+  "Poppins",
+  "Montserrat",
+  "Bebas Neue",
+  "Syne",
+  "Space Grotesk",
+  "Caveat",
+  "Playfair Display",
+  ...TELUGU_FONTS.map((f) => f.name),
+]);
+
+export function loadGoogleFont(fontFamily: string): void {
+  if (typeof document === "undefined" || !fontFamily || loadedFonts.has(fontFamily)) {
+    return;
+  }
+  loadedFonts.add(fontFamily);
+  const encoded = encodeURIComponent(fontFamily).replace(/%20/g, "+");
+  const href = `https://fonts.googleapis.com/css2?family=${encoded}:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600;1,700&display=swap`;
+  const link = document.createElement("link");
+  link.rel = "stylesheet";
+  link.href = href;
+  document.head.appendChild(link);
+}
