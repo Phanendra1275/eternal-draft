@@ -1,3 +1,4 @@
+import { ArrayBufferTarget, Muxer } from "mp4-muxer";
 import { AspectRatio, ExportResolution, SilenceItem, StyleConfig, WordItem } from "./types";
 
 function formatSrtTime(sec: number): string {
@@ -21,19 +22,29 @@ function applyTextTransform(text: string, transform: StyleConfig["textTransform"
   return text;
 }
 
-function mergeCutIntervals(
+function sanitizeFilename(title: string): string {
+  return (
+    (title || "video")
+      .replace(/[^a-zA-Z0-9\-_ ]+/g, "_")
+      .trim()
+      .replace(/\s+/g, "-") || "video"
+  );
+}
+
+function mergeKeepSegments(
   words: WordItem[],
   silences: SilenceItem[],
   duration: number,
   applyAutoTrim: boolean
 ): Array<[number, number]> {
-  if (!applyAutoTrim) return duration > 0 ? [[0, duration]] : [];
+  const safeDur = Math.max(0.2, duration || 0.2);
+  if (!applyAutoTrim) return [[0, safeDur]];
   const cuts: Array<[number, number]> = [];
   for (const w of words) {
-    if (w.isCut && w.end > w.start) cuts.push([Math.max(0, w.start), Math.min(duration, w.end)]);
+    if (w.isCut && w.end > w.start) cuts.push([Math.max(0, w.start), Math.min(safeDur, w.end)]);
   }
   for (const s of silences) {
-    if (s.isCut && s.end > s.start) cuts.push([Math.max(0, s.start), Math.min(duration, s.end)]);
+    if (s.isCut && s.end > s.start) cuts.push([Math.max(0, s.start), Math.min(safeDur, s.end)]);
   }
   cuts.sort((a, b) => a[0] - b[0]);
   const merged: Array<[number, number]> = [];
@@ -50,11 +61,11 @@ function mergeCutIntervals(
     if (cs - cursor >= 0.05) keeps.push([cursor, cs]);
     cursor = Math.max(cursor, ce);
   }
-  if (duration - cursor >= 0.05) keeps.push([cursor, duration]);
-  return keeps.length ? keeps : [[0, duration]];
+  if (safeDur - cursor >= 0.05) keeps.push([cursor, safeDur]);
+  return keeps.length ? keeps : [[0, safeDur]];
 }
 
-function mapTime(t: number, keeps: Array<[number, number]>): number {
+function mapSourceToTrimmed(t: number, keeps: Array<[number, number]>): number {
   let offset = 0;
   for (const [s, e] of keeps) {
     if (t < s) return offset;
@@ -64,18 +75,30 @@ function mapTime(t: number, keeps: Array<[number, number]>): number {
   return offset;
 }
 
+function mapTrimmedToSource(t: number, keeps: Array<[number, number]>): number {
+  let acc = 0;
+  for (const [s, e] of keeps) {
+    const len = e - s;
+    if (t <= acc + len) {
+      return s + Math.max(0, t - acc);
+    }
+    acc += len;
+  }
+  return keeps.length ? keeps[keeps.length - 1][1] : t;
+}
+
 function getRemappedWords(
   words: WordItem[],
   silences: SilenceItem[],
   duration: number,
   applyAutoTrim: boolean
 ): WordItem[] {
-  const keeps = mergeCutIntervals(words, silences, duration, applyAutoTrim);
+  const keeps = mergeKeepSegments(words, silences, duration, applyAutoTrim);
   return words
     .filter((w) => !w.isCut)
     .map((w) => {
-      const ns = applyAutoTrim ? mapTime(w.start, keeps) : w.start;
-      const ne = applyAutoTrim ? mapTime(w.end, keeps) : w.end;
+      const ns = applyAutoTrim ? mapSourceToTrimmed(w.start, keeps) : w.start;
+      const ne = applyAutoTrim ? mapSourceToTrimmed(w.end, keeps) : w.end;
       return { ...w, start: ns, end: Math.max(ns + 0.05, ne) };
     })
     .filter((w) => w.end > w.start);
@@ -123,7 +146,11 @@ export function buildVttContent(
   return blocks.join("\n");
 }
 
-export function downloadTextFile(content: string, filename: string, mime = "text/plain;charset=utf-8"): void {
+export function downloadTextFile(
+  content: string,
+  filename: string,
+  mime = "text/plain;charset=utf-8"
+): void {
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -135,7 +162,12 @@ export function downloadTextFile(content: string, filename: string, mime = "text
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function getCanvasDims(ratio: AspectRatio, resolution: ExportResolution): { width: number; height: number } {
+function getCanvasDims(
+  ratio: AspectRatio,
+  resolution: ExportResolution,
+  sourceW = 1080,
+  sourceH = 1920
+): { width: number; height: number } {
   const mult = resolution === "4k" ? 2 : resolution === "2k" ? 4 / 3 : 1;
   const base =
     ratio === "16:9"
@@ -144,47 +176,106 @@ function getCanvasDims(ratio: AspectRatio, resolution: ExportResolution): { widt
         ? { w: 1080, h: 1080 }
         : ratio === "4:5"
           ? { w: 1080, h: 1350 }
-          : { w: 1080, h: 1920 };
+          : ratio === "original" && sourceW > 0 && sourceH > 0
+            ? { w: sourceW, h: sourceH }
+            : { w: 1080, h: 1920 };
   return {
-    width: Math.max(2, Math.round((base.w * mult) / 2) * 2),
-    height: Math.max(2, Math.round((base.h * mult) / 2) * 2),
+    width: Math.max(2, Math.round(base.w * mult) & ~1),
+    height: Math.max(2, Math.round(base.h * mult) & ~1),
   };
 }
 
-function pickRecorderMime(): { mimeType: string; ext: "mp4" | "webm" } {
-  const candidates: Array<{ mimeType: string; ext: "mp4" | "webm" }> = [
-    { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4" },
-    { mimeType: "video/mp4", ext: "mp4" },
-    { mimeType: "video/webm;codecs=vp9,opus", ext: "webm" },
-    { mimeType: "video/webm;codecs=vp8,opus", ext: "webm" },
-    { mimeType: "video/webm", ext: "webm" },
-  ];
-  for (const c of candidates) {
-    if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(c.mimeType)) {
-      return c;
-    }
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function drawVideoFrameWithTransform(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  mediaEl: HTMLVideoElement | null,
+  canvasBg: string,
+  style: StyleConfig
+) {
+  ctx.fillStyle = canvasBg || "#0b0b0d";
+  ctx.fillRect(0, 0, width, height);
+
+  if (!mediaEl || mediaEl.videoWidth <= 0 || mediaEl.videoHeight <= 0) return;
+
+  const mt = style.mediaTransform;
+  const cTop = Math.max(0, Math.min(48, mt?.cropTop ?? 0)) / 100;
+  const cRight = Math.max(0, Math.min(48, mt?.cropRight ?? 0)) / 100;
+  const cBottom = Math.max(0, Math.min(48, mt?.cropBottom ?? 0)) / 100;
+  const cLeft = Math.max(0, Math.min(48, mt?.cropLeft ?? 0)) / 100;
+
+  const sx = mediaEl.videoWidth * cLeft;
+  const sy = mediaEl.videoHeight * cTop;
+  const sw = Math.max(2, mediaEl.videoWidth * Math.max(0.05, 1 - cLeft - cRight));
+  const sh = Math.max(2, mediaEl.videoHeight * Math.max(0.05, 1 - cTop - cBottom));
+
+  const scaleVal = (mt?.scale ?? 100) / 100;
+  const wMul = (mt?.width ?? 100) / 100;
+  const hMul = (mt?.height ?? 100) / 100;
+  const fitCover = mt?.fitMode === "cover";
+  const srcAR = sw / sh;
+  const dstAR = width / height;
+
+  let drawW = width;
+  let drawH = height;
+  if (fitCover ? srcAR > dstAR : srcAR < dstAR) {
+    drawH = height;
+    drawW = height * srcAR;
+  } else {
+    drawW = width;
+    drawH = width / srcAR;
   }
-  return { mimeType: "video/webm", ext: "webm" };
+  drawW *= scaleVal * wMul;
+  drawH *= scaleVal * hMul;
+  const dx = ((mt?.x ?? 0) / 1080) * width;
+  const dy = ((mt?.y ?? 0) / 1080) * width;
+
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, (mt?.opacity ?? 100) / 100));
+  ctx.translate(width / 2 + dx, height / 2 + dy);
+  ctx.rotate(((mt?.rotate ?? 0) * Math.PI) / 180);
+  ctx.drawImage(mediaEl, sx, sy, sw, sh, -drawW / 2, -drawH / 2, drawW, drawH);
+  ctx.restore();
 }
 
 function drawCaptionOverlay(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  currentTime: number,
+  trimmedTime: number,
   words: WordItem[],
   style: StyleConfig
 ) {
   const perLine = Math.max(1, Math.min(5, style.wordsPerLine || 3));
   let activeLine: WordItem[] | null = null;
+  let activeGroupIndex = 0;
   let activeWordIdx = -1;
 
-  for (let i = 0; i < words.length; i += perLine) {
+  for (let i = 0, g = 0; i < words.length; i += perLine, g++) {
     const chunk = words.slice(i, i + perLine);
     if (!chunk.length) continue;
-    if (currentTime >= chunk[0].start && currentTime <= chunk[chunk.length - 1].end + 0.12) {
+    if (trimmedTime >= chunk[0].start && trimmedTime <= chunk[chunk.length - 1].end + 0.14) {
       activeLine = chunk;
-      activeWordIdx = chunk.findIndex((w) => currentTime >= w.start && currentTime < w.end);
+      activeGroupIndex = g;
+      activeWordIdx = chunk.findIndex((w) => trimmedTime >= w.start && trimmedTime < w.end);
       if (activeWordIdx === -1) activeWordIdx = chunk.length - 1;
       break;
     }
@@ -193,25 +284,119 @@ function drawCaptionOverlay(
 
   const scaleFactor = width / 1080;
   const hasTelugu = activeLine.some((w) => /[\u0C00-\u0C7F]/.test(w.text));
-  const fontSize = Math.round((style.fontSize || 48) * scaleFactor * 1.15);
-  const fontStack = hasTelugu
-    ? `"${style.fontFamily}", "Noto Sans Telugu", "Anek Telugu", sans-serif`
-    : `"${style.fontFamily}", "Poppins", "Inter", sans-serif`;
+  let fontSize = Math.round((style.fontSize || 48) * scaleFactor * 1.18);
+  const maxBoxWidth = width * 0.84;
+
+  const baseFamily = hasTelugu
+    ? `"${style.fontFamily}", "Noto Sans Telugu", "Anek Telugu", "Ramabhadra", sans-serif`
+    : `"${style.fontFamily}", "Poppins", "Montserrat", "Inter", sans-serif`;
+
+  const centerX = ((50 + (style.xPosition ?? 0)) / 100) * width;
+  const centerY = (style.yPosition / 100) * height;
+  const isMotionOrbit = style.templateId === "motion-orbit";
+  const isTxtfx = style.templateId.startsWith("txt") || isMotionOrbit;
+  const glowRadius = Math.max(8, (style.glowIntensity ?? 16) * scaleFactor);
 
   ctx.save();
-  ctx.font = `800 ${fontSize}px ${fontStack}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
 
-  const centerX = ((50 + (style.xPosition ?? 0)) / 100) * width;
-  const centerY = (style.yPosition / 100) * height;
-  const stacked =
-    (style.templateId.startsWith("txt") || style.templateId === "motion-orbit") &&
-    activeLine.length > 1;
-  const lineHeight = fontSize * (hasTelugu ? 1.32 : 1.18);
+  if (isMotionOrbit) {
+    const beat = activeGroupIndex % 3;
+    ctx.font = `900 ${fontSize}px ${hasTelugu ? baseFamily : `"Fredoka", "Anton", ${baseFamily}`}`;
+    const lineH = fontSize * (hasTelugu ? 1.32 : 1.12);
+    const startY = centerY - ((activeLine.length - 1) * lineH) / 2;
 
-  if (stacked) {
+    if (beat === 0) {
+      // Beat A: Yellow orbital ellipse behind Lime / White / Violet stack
+      ctx.save();
+      ctx.translate(centerX, centerY);
+      ctx.rotate(-0.18);
+      ctx.strokeStyle = "#FACC15";
+      ctx.lineWidth = Math.max(3, 4 * scaleFactor);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, maxBoxWidth * 0.48, Math.max(fontSize * 1.6, lineH * activeLine.length * 0.56), 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    } else if (beat === 1) {
+      // Beat B: Purple zigzag underline beneath bright yellow script line
+      ctx.save();
+      ctx.strokeStyle = "#9333EA";
+      ctx.lineWidth = Math.max(5, 6 * scaleFactor);
+      ctx.lineCap = "round";
+      const zigY = centerY + (activeLine.length * lineH) * 0.42;
+      const zigW = maxBoxWidth * 0.5;
+      ctx.beginPath();
+      for (let i = 0; i <= 8; i++) {
+        const zx = centerX - zigW / 2 + (zigW / 8) * i;
+        const zy = zigY + (i % 2 === 0 ? -6 : 6) * scaleFactor;
+        if (i === 0) ctx.moveTo(zx, zy);
+        else ctx.lineTo(zx, zy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    activeLine.forEach((w, idx) => {
+      const txt = applyTextTransform(w.text, style.textTransform);
+      const isAct = idx === activeWordIdx;
+      const y = startY + idx * lineH;
+      const fill =
+        beat === 0
+          ? idx === 0
+            ? "#A3E635"
+            : idx === activeLine!.length - 1
+              ? "#8B5CF6"
+              : "#FFFFFF"
+          : beat === 1
+            ? idx === 0
+              ? "#A3E635"
+              : "#FDE047"
+            : "#FFFFFF";
+
+      ctx.save();
+      if (beat === 2 && idx === activeLine!.length - 1) {
+        const mW = Math.min(maxBoxWidth, ctx.measureText(txt).width + 52 * scaleFactor);
+        const mH = fontSize * 1.38;
+        ctx.fillStyle = "#D946EF";
+        ctx.shadowColor = "rgba(217,70,239,0.55)";
+        ctx.shadowBlur = glowRadius;
+        drawRoundedRect(ctx, centerX - mW / 2, y - mH / 2, mW, mH, mH / 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      } else if (isAct) {
+        ctx.translate(centerX, y);
+        ctx.scale(1.07, 1.07);
+        ctx.translate(-centerX, -y);
+      }
+      ctx.lineWidth = Math.max(4, 6 * scaleFactor);
+      ctx.strokeStyle = "#0A0A0A";
+      ctx.strokeText(txt, centerX, y);
+      ctx.shadowColor = isAct ? fill : "rgba(0,0,0,0.6)";
+      ctx.shadowBlur = isAct ? glowRadius : 6 * scaleFactor;
+      ctx.fillStyle = fill;
+      ctx.fillText(txt, centerX, y);
+      ctx.restore();
+    });
+    ctx.restore();
+    return;
+  }
+
+  // Standard & TXTFX styled captions with dynamic width auto-fit & glow
+  ctx.font = `800 ${fontSize}px ${baseFamily}`;
+  const longest = activeLine.reduce((maxW, w) => {
+    const tw = ctx.measureText(applyTextTransform(w.text, style.textTransform)).width;
+    return Math.max(maxW, tw);
+  }, 0);
+  if (isTxtfx && longest > maxBoxWidth) {
+    fontSize = Math.max(Math.round(24 * scaleFactor), Math.floor(fontSize * (maxBoxWidth / longest)));
+    ctx.font = `800 ${fontSize}px ${baseFamily}`;
+  }
+
+  const lineHeight = fontSize * (hasTelugu ? 1.34 : 1.18);
+
+  if (isTxtfx && activeLine.length > 1) {
     const startY = centerY - ((activeLine.length - 1) * lineHeight) / 2;
     activeLine.forEach((w, idx) => {
       const txt = applyTextTransform(w.text, style.textTransform);
@@ -223,47 +408,77 @@ function drawCaptionOverlay(
         ctx.scale(1.08, 1.08);
         ctx.translate(-centerX, -y);
       }
-      ctx.shadowColor = isAct ? style.highlightColor : "rgba(0,0,0,0.85)";
-      ctx.shadowBlur = isAct ? Math.max(8, (style.glowIntensity ?? 16) * scaleFactor) : 8 * scaleFactor;
-      ctx.lineWidth = Math.max(3, (style.strokeWidth || 2) * 2.2 * scaleFactor);
+      if (style.bgColor && style.bgColor !== "transparent" && style.bgOpacity > 0.05) {
+        const bw = ctx.measureText(txt).width + 32 * scaleFactor;
+        const bh = fontSize * 1.28;
+        ctx.globalAlpha = style.bgOpacity;
+        ctx.fillStyle = style.bgColor;
+        drawRoundedRect(ctx, centerX - bw / 2, y - bh / 2, bw, bh, 12 * scaleFactor);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      ctx.lineWidth = Math.max(3, (style.strokeWidth || 2) * 2.4 * scaleFactor);
       ctx.strokeStyle = style.strokeColor || "#000000";
       ctx.strokeText(txt, centerX, y);
+      // Outer bloom glow + crisp core
+      ctx.shadowColor = isAct ? style.highlightColor : "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = isAct ? glowRadius * 1.1 : 8 * scaleFactor;
       ctx.fillStyle = isAct ? style.highlightColor : style.textColor;
       ctx.fillText(txt, centerX, y);
+      if (isAct) {
+        ctx.shadowBlur = 0;
+        ctx.fillText(txt, centerX, y);
+      }
       ctx.restore();
     });
   } else {
     const rendered = activeLine.map((w) => applyTextTransform(w.text, style.textTransform));
     const spaceW = ctx.measureText(" ").width * 1.15;
+    let totalW = rendered.reduce((sum, t) => sum + ctx.measureText(t).width, 0) + spaceW * (rendered.length - 1);
+    if (totalW > maxBoxWidth) {
+      fontSize = Math.max(Math.round(22 * scaleFactor), Math.floor(fontSize * (maxBoxWidth / totalW)));
+      ctx.font = `800 ${fontSize}px ${baseFamily}`;
+      totalW = rendered.reduce((sum, t) => sum + ctx.measureText(t).width, 0) + spaceW * (rendered.length - 1);
+    }
     const widths = rendered.map((t) => ctx.measureText(t).width);
-    const totalW = widths.reduce((a, b) => a + b, 0) + spaceW * (rendered.length - 1);
-    let x = centerX - totalW / 2;
-
+    const spW = ctx.measureText(" ").width * 1.15;
+    const sumW = widths.reduce((a, b) => a + b, 0) + spW * Math.max(0, rendered.length - 1);
+    if (style.bgColor && style.bgColor !== "transparent" && style.bgOpacity > 0.05) {
+      const bw = sumW + 38 * scaleFactor;
+      const bh = fontSize * 1.38;
+      ctx.save();
+      ctx.globalAlpha = style.bgOpacity;
+      ctx.fillStyle = style.bgColor;
+      drawRoundedRect(ctx, centerX - bw / 2, centerY - bh / 2, bw, bh, 14 * scaleFactor);
+      ctx.fill();
+      ctx.restore();
+    }
+    let x = centerX - sumW / 2;
     rendered.forEach((txt, idx) => {
       const isAct = idx === activeWordIdx;
       const midX = x + widths[idx] / 2;
       ctx.save();
       if (isAct) {
         ctx.translate(midX, centerY);
-        ctx.scale(1.08, 1.08);
+        ctx.scale(1.07, 1.07);
         ctx.translate(-midX, -centerY);
       }
-      ctx.shadowColor = isAct ? style.highlightColor : "rgba(0,0,0,0.85)";
-      ctx.shadowBlur = isAct ? Math.max(8, (style.glowIntensity ?? 16) * scaleFactor) : 8 * scaleFactor;
       ctx.lineWidth = Math.max(3, (style.strokeWidth || 2) * 2.2 * scaleFactor);
       ctx.strokeStyle = style.strokeColor || "#000000";
       ctx.strokeText(txt, midX, centerY);
+      ctx.shadowColor = isAct ? style.highlightColor : "rgba(0,0,0,0.85)";
+      ctx.shadowBlur = isAct ? glowRadius : 8 * scaleFactor;
       ctx.fillStyle = isAct ? style.highlightColor : style.textColor;
       ctx.fillText(txt, midX, centerY);
       ctx.restore();
-      x += widths[idx] + spaceW;
+      x += widths[idx] + spW;
     });
   }
   ctx.restore();
 }
 
 export interface BrowserExportOptions {
-  mediaSource: File | string;
+  mediaSource: File | Blob | string;
   mediaType: "video" | "audio";
   duration: number;
   title: string;
@@ -292,166 +507,326 @@ export interface BrowserExportResult {
   durationSeconds: number;
   fileSizeBytes: number;
   elapsedSeconds: number;
+  engine: "webcodecs" | "mediarecorder";
 }
 
-export async function exportVideoInBrowser(
-  opts: BrowserExportOptions
-): Promise<BrowserExportResult> {
-  const t0 = performance.now();
-  const fps = 30;
-  // Cap browser-fallback canvas at 1080p dimensions so MediaRecorder stays silky and crash-free
-  const safeRes: ExportResolution = opts.resolution === "4k" ? "1080p" : opts.resolution;
-  const { width, height } = getCanvasDims(opts.aspectRatio, safeRes);
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Browser canvas rendering is unavailable.");
-
-  const srcUrl =
-    opts.mediaSource instanceof File ? URL.createObjectURL(opts.mediaSource) : opts.mediaSource;
-  const createdObjectUrl = opts.mediaSource instanceof File;
-
-  const mediaEl = document.createElement(opts.mediaType === "audio" ? "audio" : "video");
-  mediaEl.crossOrigin = "anonymous";
-  if (mediaEl instanceof HTMLVideoElement) {
-    mediaEl.playsInline = true;
+async function selectVideoEncoderConfig(
+  width: number,
+  height: number,
+  fps: number,
+  bitrate: number
+): Promise<VideoEncoderConfig | null> {
+  if (typeof VideoEncoder === "undefined") return null;
+  const codecs = ["avc1.640028", "avc1.640033", "avc1.4d002a", "avc1.42001f"];
+  const hwModes: HardwareAcceleration[] = ["prefer-hardware", "no-preference"];
+  for (const codec of codecs) {
+    for (const hardwareAcceleration of hwModes) {
+      const cfg: VideoEncoderConfig = {
+        codec,
+        width,
+        height,
+        bitrate,
+        framerate: fps,
+        hardwareAcceleration,
+        avc: { format: "avc" },
+      };
+      try {
+        const res = await VideoEncoder.isConfigSupported(cfg);
+        if (res.supported) return res.config || cfg;
+      } catch {
+        // Try next codec candidate
+      }
+    }
   }
-  mediaEl.src = srcUrl;
-  mediaEl.muted = false;
+  return null;
+}
 
-  await new Promise<void>((resolve, reject) => {
-    const onOk = () => resolve();
-    const onErr = () => reject(new Error("Could not load media in browser for local export."));
-    mediaEl.addEventListener("loadedmetadata", onOk, { once: true });
-    mediaEl.addEventListener("error", onErr, { once: true });
-    mediaEl.load();
-  });
+async function selectAudioEncoderConfig(
+  sampleRate: number,
+  numberOfChannels: number
+): Promise<{ codec: "aac" | "opus"; config: AudioEncoderConfig } | null> {
+  if (typeof AudioEncoder === "undefined") return null;
+  const candidates: Array<{ codec: "aac" | "opus"; mime: string }> = [
+    { codec: "aac", mime: "mp4a.40.2" },
+    { codec: "opus", mime: "opus" },
+  ];
+  for (const c of candidates) {
+    const config: AudioEncoderConfig = {
+      codec: c.mime,
+      sampleRate,
+      numberOfChannels,
+      bitrate: 128_000,
+    };
+    try {
+      const res = await AudioEncoder.isConfigSupported(config);
+      if (res.supported) return { codec: c.codec, config: res.config || config };
+    } catch {
+      // Try next codec candidate
+    }
+  }
+  return null;
+}
 
-  const mediaDuration = Number.isFinite(mediaEl.duration) && mediaEl.duration > 0 ? mediaEl.duration : opts.duration;
-  const activeWords = opts.words.filter((w) => !w.isCut);
-  const totalFrames = Math.max(fps, Math.round(mediaDuration * fps));
-
-  const stream = canvas.captureStream(fps);
-  let audioCtx: AudioContext | null = null;
+async function decodeAudioForWebCodecs(
+  blob: Blob
+): Promise<AudioBuffer | null> {
   try {
     const AudioCtx =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (AudioCtx) {
-      audioCtx = new AudioCtx();
-      const source = audioCtx.createMediaElementSource(mediaEl);
-      const dest = audioCtx.createMediaStreamDestination();
-      source.connect(dest);
-      // Do not connect to speakers during render so export stays silent
-      dest.stream.getAudioTracks().forEach((track) => stream.addTrack(track));
+    if (!AudioCtx) return null;
+    const arr = await blob.arrayBuffer();
+    const ctx = new AudioCtx();
+    try {
+      const buf = await ctx.decodeAudioData(arr);
+      return buf;
+    } finally {
+      ctx.close().catch(() => {});
     }
   } catch {
-    // Proceed with video-only if audio graph is blocked by CORS
+    return null;
   }
+}
 
-  const { mimeType, ext } = pickRecorderMime();
-  const recorder = new MediaRecorder(stream, {
-    mimeType,
-    videoBitsPerSecond: 6_000_000,
-    audioBitsPerSecond: 192_000,
-  });
-  const chunks: BlobPart[] = [];
-  recorder.ondataavailable = (ev) => {
-    if (ev.data && ev.data.size > 0) chunks.push(ev.data);
-  };
-
-  const mt = opts.style.mediaTransform;
-  const drawFrame = () => {
-    ctx.fillStyle = opts.canvasBg || "#0b0b0d";
-    ctx.fillRect(0, 0, width, height);
-
-    if (opts.mediaType === "video" && mediaEl instanceof HTMLVideoElement && mediaEl.videoWidth > 0) {
-      ctx.save();
-      const scaleVal = (mt?.scale ?? 100) / 100;
-      const wMul = (mt?.width ?? 100) / 100;
-      const hMul = (mt?.height ?? 100) / 100;
-      const fitCover = mt?.fitMode === "cover";
-      const srcAR = mediaEl.videoWidth / mediaEl.videoHeight;
-      const dstAR = width / height;
-      let drawW = width;
-      let drawH = height;
-      if (fitCover ? srcAR > dstAR : srcAR < dstAR) {
-        drawH = height;
-        drawW = height * srcAR;
-      } else {
-        drawW = width;
-        drawH = width / srcAR;
-      }
-      drawW *= scaleVal * wMul;
-      drawH *= scaleVal * hMul;
-      const dx = ((mt?.x ?? 0) / 1080) * width;
-      const dy = ((mt?.y ?? 0) / 1080) * width;
-      ctx.globalAlpha = (mt?.opacity ?? 100) / 100;
-      ctx.translate(width / 2 + dx, height / 2 + dy);
-      ctx.rotate(((mt?.rotate ?? 0) * Math.PI) / 180);
-      ctx.drawImage(mediaEl, -drawW / 2, -drawH / 2, drawW, drawH);
-      ctx.restore();
+async function waitForSeek(video: HTMLVideoElement, targetSec: number): Promise<void> {
+  const clamped = Math.max(0, Math.min(Math.max(0, (video.duration || targetSec) - 0.01), targetSec));
+  if (Math.abs(video.currentTime - clamped) < 0.008 && video.readyState >= 2) {
+    return;
+  }
+  await new Promise<void>((resolve) => {
+    const timer = window.setTimeout(resolve, 900);
+    const onDone = () => {
+      window.clearTimeout(timer);
+      resolve();
+    };
+    video.addEventListener("seeked", onDone, { once: true });
+    try {
+      video.currentTime = clamped;
+    } catch {
+      window.clearTimeout(timer);
+      resolve();
     }
-
-    drawCaptionOverlay(ctx, width, height, mediaEl.currentTime, activeWords, opts.style);
-  };
-
-  let rafId = 0;
-  let stopped = false;
-
-  const donePromise = new Promise<Blob>((resolve, reject) => {
-    recorder.onstop = () => resolve(new Blob(chunks, { type: mimeType }));
-    recorder.onerror = () => reject(new Error("Browser MediaRecorder failed."));
   });
+}
 
-  const onAbort = () => {
-    stopped = true;
-    cancelAnimationFrame(rafId);
-    mediaEl.pause();
-    if (recorder.state !== "inactive") recorder.stop();
-  };
-  opts.signal?.addEventListener("abort", onAbort, { once: true });
-
-  recorder.start(250);
-  await mediaEl.play().catch(() => {});
-
-  const tick = () => {
-    if (stopped) return;
-    if (mediaEl.ended || mediaEl.currentTime >= mediaDuration - 0.04) {
-      drawFrame();
-      stopped = true;
-      mediaEl.pause();
-      if (recorder.state !== "inactive") recorder.stop();
-      return;
-    }
-    drawFrame();
-    const prog = Math.max(0, Math.min(0.99, mediaEl.currentTime / mediaDuration));
-    const curFrame = Math.round(prog * totalFrames);
-    const elapsedSec = Math.max(0.1, (performance.now() - t0) / 1000);
-    opts.onProgress({
-      currentFrame: curFrame,
-      totalFrames,
-      percent: Math.round(prog * 99),
-      renderFps: Math.round(curFrame / elapsedSec),
-      etaSeconds: prog > 0.02 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
-    });
-    rafId = requestAnimationFrame(tick);
-  };
-  rafId = requestAnimationFrame(tick);
+/**
+ * TIER 1: Hardware-accelerated WebCodecs + mp4-muxer -> real H.264 .mp4 faster than real time.
+ */
+async function exportWithWebCodecs(
+  opts: BrowserExportOptions,
+  sourceBlob: Blob
+): Promise<BrowserExportResult> {
+  const t0 = performance.now();
+  const fps = 30;
+  const srcUrl = URL.createObjectURL(sourceBlob);
+  let videoEl: HTMLVideoElement | null = null;
 
   try {
-    const blob = await donePromise;
-    if (opts.signal?.aborted) {
-      throw new DOMException("Export cancelled", "AbortError");
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      await document.fonts.ready.catch(() => {});
     }
-    const cleanTitle =
-      (opts.title || "video")
-        .replace(/[^a-zA-Z0-9\-_ ]+/g, "_")
-        .trim()
-        .replace(/\s+/g, "-") || "video";
-    const filename = `${cleanTitle}-eternalDraft.${ext}`;
-    const downloadUrl = URL.createObjectURL(blob);
+
+    let sourceW = 1080;
+    let sourceH = 1920;
+    let sourceDur = Math.max(0.5, opts.duration || 0.5);
+
+    if (opts.mediaType === "video") {
+      videoEl = document.createElement("video");
+      videoEl.muted = true;
+      videoEl.playsInline = true;
+      videoEl.preload = "auto";
+      videoEl.src = srcUrl;
+      await new Promise<void>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error("Video metadata timeout")), 8000);
+        videoEl!.addEventListener(
+          "loadedmetadata",
+          () => {
+            window.clearTimeout(timer);
+            resolve();
+          },
+          { once: true }
+        );
+        videoEl!.addEventListener(
+          "error",
+          () => {
+            window.clearTimeout(timer);
+            reject(new Error("Failed to decode video metadata"));
+          },
+          { once: true }
+        );
+        videoEl!.load();
+      });
+      sourceW = videoEl.videoWidth || 1080;
+      sourceH = videoEl.videoHeight || 1920;
+      if (Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
+        sourceDur = videoEl.duration;
+      }
+    }
+
+    // Clamp 4K gracefully to 1080p if Level 4.0 encoder rejects higher resolution
+    const preferredRes: ExportResolution = opts.resolution === "4k" ? "2k" : opts.resolution;
+    let dims = getCanvasDims(opts.aspectRatio, preferredRes, sourceW, sourceH);
+    const bitrate = preferredRes === "2k" ? 9_000_000 : 6_000_000;
+    let videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, bitrate);
+    if (!videoConfig && preferredRes !== "1080p") {
+      dims = getCanvasDims(opts.aspectRatio, "1080p", sourceW, sourceH);
+      videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, 6_000_000);
+    }
+    if (!videoConfig) {
+      throw new Error("WebCodecs H.264 encoder unavailable");
+    }
+
+    const { width, height } = dims;
+    const keeps = mergeKeepSegments(opts.words, opts.silences, sourceDur, opts.applyAutoTrim);
+    const trimmedDuration = Math.max(0.2, keeps.reduce((sum, [s, e]) => sum + (e - s), 0));
+    const remappedWords = getRemappedWords(opts.words, opts.silences, sourceDur, opts.applyAutoTrim);
+    const totalFrames = Math.max(1, Math.round(trimmedDuration * fps));
+    const frameDurUs = Math.round(1_000_000 / fps);
+
+    // Optional decoded audio track
+    const audioBuffer = await decodeAudioForWebCodecs(sourceBlob);
+    const audioSel =
+      audioBuffer && audioBuffer.length > 0
+        ? await selectAudioEncoderConfig(audioBuffer.sampleRate, Math.min(2, audioBuffer.numberOfChannels))
+        : null;
+
+    const target = new ArrayBufferTarget();
+    const muxer = new Muxer({
+      target,
+      video: {
+        codec: "avc",
+        width,
+        height,
+        frameRate: fps,
+      },
+      ...(audioSel && audioBuffer
+        ? {
+            audio: {
+              codec: audioSel.codec,
+              numberOfChannels: Math.min(2, audioBuffer.numberOfChannels),
+              sampleRate: audioBuffer.sampleRate,
+            },
+          }
+        : {}),
+      fastStart: "in-memory",
+    });
+
+    let videoEncodeError: Error | null = null;
+    const videoEncoder = new VideoEncoder({
+      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      error: (err) => {
+        videoEncodeError = err instanceof Error ? err : new Error(String(err));
+      },
+    });
+    videoEncoder.configure(videoConfig);
+
+    let audioEncoder: AudioEncoder | null = null;
+    if (audioSel && audioBuffer) {
+      audioEncoder = new AudioEncoder({
+        output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+        error: () => {
+          // Keep exporting crisp video even if an audio chunk errors
+        },
+      });
+      audioEncoder.configure(audioSel.config);
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("2D canvas context unavailable");
+
+    for (let i = 0; i < totalFrames; i++) {
+      if (opts.signal?.aborted) {
+        videoEncoder.close();
+        audioEncoder?.close();
+        throw new DOMException("Export cancelled", "AbortError");
+      }
+      if (videoEncodeError) throw videoEncodeError;
+
+      const outTime = i / fps;
+      if (videoEl) {
+        const srcTime = mapTrimmedToSource(outTime, keeps);
+        await waitForSeek(videoEl, srcTime);
+      }
+
+      drawVideoFrameWithTransform(ctx, width, height, videoEl, opts.canvasBg, opts.style);
+      drawCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+
+      const frame = new VideoFrame(canvas, {
+        timestamp: i * frameDurUs,
+        duration: frameDurUs,
+      });
+      videoEncoder.encode(frame, { keyFrame: i % 60 === 0 });
+      frame.close();
+
+      // Simple backpressure guard so GPU queue never balloons
+      while (videoEncoder.encodeQueueSize > 8) {
+        await new Promise((r) => setTimeout(r, 8));
+      }
+
+      if (i % 2 === 0 || i === totalFrames - 1) {
+        const prog = (i + 1) / totalFrames;
+        const elapsedSec = Math.max(0.1, (performance.now() - t0) / 1000);
+        opts.onProgress({
+          currentFrame: i + 1,
+          totalFrames,
+          percent: Math.min(97, Math.round(prog * 96)),
+          renderFps: Math.round((i + 1) / elapsedSec),
+          etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+        });
+      }
+    }
+
+    // Encode trimmed audio segments in planar f32 chunks matching keepSegments
+    if (audioEncoder && audioBuffer) {
+      try {
+        const channels = Math.min(2, audioBuffer.numberOfChannels);
+        const sr = audioBuffer.sampleRate;
+        const chunkFrames = 1024;
+        let outSampleCursor = 0;
+
+        for (const [segStart, segEnd] of keeps) {
+          const s0 = Math.max(0, Math.floor(segStart * sr));
+          const s1 = Math.min(audioBuffer.length, Math.floor(segEnd * sr));
+          for (let pos = s0; pos < s1; pos += chunkFrames) {
+            if (opts.signal?.aborted) break;
+            const len = Math.min(chunkFrames, s1 - pos);
+            const planar = new Float32Array(len * channels);
+            for (let ch = 0; ch < channels; ch++) {
+              const chData = audioBuffer.getChannelData(ch);
+              planar.set(chData.subarray(pos, pos + len), ch * len);
+            }
+            const audioData = new AudioData({
+              format: "f32-planar",
+              sampleRate: sr,
+              numberOfFrames: len,
+              numberOfChannels: channels,
+              timestamp: Math.round((outSampleCursor / sr) * 1_000_000),
+              data: planar,
+            });
+            audioEncoder.encode(audioData);
+            audioData.close();
+            outSampleCursor += len;
+          }
+        }
+        await audioEncoder.flush();
+      } catch {
+        // Video-only still succeeds cleanly if audio flush fails
+      } finally {
+        audioEncoder.close();
+      }
+    }
+
+    await videoEncoder.flush();
+    videoEncoder.close();
+    muxer.finalize();
+
+    const mp4Blob = new Blob([target.buffer], { type: "video/mp4" });
+    const filename = `${sanitizeFilename(opts.title)}-eternalDraft.mp4`;
+    const downloadUrl = URL.createObjectURL(mp4Blob);
+
     opts.onProgress({
       currentFrame: totalFrames,
       totalFrames,
@@ -459,21 +834,304 @@ export async function exportVideoInBrowser(
       renderFps: Math.round(totalFrames / Math.max(0.1, (performance.now() - t0) / 1000)),
       etaSeconds: 0,
     });
+
     return {
       downloadUrl,
       filename,
       width,
       height,
-      durationSeconds: mediaDuration,
-      fileSizeBytes: blob.size,
+      durationSeconds: trimmedDuration,
+      fileSizeBytes: mp4Blob.size,
       elapsedSeconds: (performance.now() - t0) / 1000,
+      engine: "webcodecs",
     };
   } finally {
-    opts.signal?.removeEventListener("abort", onAbort);
+    if (videoEl) {
+      videoEl.src = "";
+      videoEl.load();
+    }
+    URL.revokeObjectURL(srcUrl);
+  }
+}
+
+function pickRecorderMime(): { mimeType: string; ext: "mp4" | "webm" } {
+  const candidates: Array<{ mimeType: string; ext: "mp4" | "webm" }> = [
+    { mimeType: "video/mp4;codecs=avc1.42E01E,mp4a.40.2", ext: "mp4" },
+    { mimeType: "video/mp4;codecs=avc1", ext: "mp4" },
+    { mimeType: "video/mp4", ext: "mp4" },
+    { mimeType: "video/webm;codecs=vp9,opus", ext: "webm" },
+    { mimeType: "video/webm;codecs=vp8,opus", ext: "webm" },
+    { mimeType: "video/webm", ext: "webm" },
+  ];
+  for (const c of candidates) {
+    try {
+      if (typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(c.mimeType)) {
+        return c;
+      }
+    } catch {
+      // Continue checking
+    }
+  }
+  return { mimeType: "video/webm", ext: "webm" };
+}
+
+/**
+ * TIER 2: Universal safe MediaRecorder fallback (fresh offscreen video/audio stream).
+ */
+async function exportWithMediaRecorder(
+  opts: BrowserExportOptions,
+  sourceBlob: Blob
+): Promise<BrowserExportResult> {
+  const t0 = performance.now();
+  const fps = 30;
+  const safeRes: ExportResolution = opts.resolution === "4k" ? "1080p" : opts.resolution;
+  const srcUrl = URL.createObjectURL(sourceBlob);
+
+  const mediaEl = document.createElement(opts.mediaType === "audio" ? "audio" : "video");
+  if (mediaEl instanceof HTMLVideoElement) {
+    mediaEl.playsInline = true;
+  }
+  mediaEl.preload = "auto";
+  mediaEl.src = srcUrl;
+  mediaEl.muted = false;
+
+  let audioCtx: AudioContext | null = null;
+  let stream: MediaStream | null = null;
+  let rafId = 0;
+
+  try {
+    if (typeof document !== "undefined" && document.fonts?.ready) {
+      await document.fonts.ready.catch(() => {});
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const timer = window.setTimeout(() => reject(new Error("Could not load media metadata")), 8000);
+      mediaEl.addEventListener(
+        "loadedmetadata",
+        () => {
+          window.clearTimeout(timer);
+          resolve();
+        },
+        { once: true }
+      );
+      mediaEl.addEventListener(
+        "error",
+        () => {
+          window.clearTimeout(timer);
+          reject(new Error("Could not decode media in browser"));
+        },
+        { once: true }
+      );
+      mediaEl.load();
+    });
+
+    const sourceW = mediaEl instanceof HTMLVideoElement ? mediaEl.videoWidth || 1080 : 1080;
+    const sourceH = mediaEl instanceof HTMLVideoElement ? mediaEl.videoHeight || 1920 : 1920;
+    const { width, height } = getCanvasDims(opts.aspectRatio, safeRes, sourceW, sourceH);
+    const sourceDur =
+      Number.isFinite(mediaEl.duration) && mediaEl.duration > 0
+        ? mediaEl.duration
+        : Math.max(0.5, opts.duration || 0.5);
+
+    const keeps = mergeKeepSegments(opts.words, opts.silences, sourceDur, opts.applyAutoTrim);
+    const trimmedDuration = Math.max(0.2, keeps.reduce((sum, [s, e]) => sum + (e - s), 0));
+    const remappedWords = getRemappedWords(opts.words, opts.silences, sourceDur, opts.applyAutoTrim);
+    const totalFrames = Math.max(1, Math.round(trimmedDuration * fps));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Browser canvas rendering unavailable");
+
+    stream = canvas.captureStream(fps);
+
+    // Optional audio track (safely wrapped so silent videos or Safari limits never crash recording)
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+        const source = audioCtx.createMediaElementSource(mediaEl);
+        const dest = audioCtx.createMediaStreamDestination();
+        source.connect(dest);
+        dest.stream.getAudioTracks().forEach((track) => stream!.addTrack(track));
+      }
+    } catch {
+      // Proceed silently with video track only
+    }
+
+    const { mimeType, ext } = pickRecorderMime();
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, {
+        mimeType,
+        videoBitsPerSecond: 5_500_000,
+        audioBitsPerSecond: 192_000,
+      });
+    } catch {
+      recorder = new MediaRecorder(stream);
+    }
+
+    const chunks: BlobPart[] = [];
+    recorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) chunks.push(ev.data);
+    };
+
+    const donePromise = new Promise<Blob>((resolve, reject) => {
+      recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType }));
+      recorder.onerror = () => reject(new Error("MediaRecorder failed during recording"));
+    });
+
+    let stopped = false;
+    const onAbort = () => {
+      stopped = true;
+      cancelAnimationFrame(rafId);
+      mediaEl.pause();
+      if (recorder.state !== "inactive") recorder.stop();
+    };
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
+
+    let segIdx = 0;
+    const drawTick = () => {
+      if (stopped) return;
+      if (segIdx < keeps.length) {
+        const [ss, se] = keeps[segIdx];
+        if (mediaEl.currentTime < ss - 0.04) {
+          mediaEl.currentTime = ss;
+        } else if (mediaEl.currentTime >= se - 0.02) {
+          segIdx++;
+          if (segIdx < keeps.length) {
+            mediaEl.currentTime = keeps[segIdx][0];
+          } else {
+            stopped = true;
+            mediaEl.pause();
+            if (recorder.state !== "inactive") recorder.stop();
+            return;
+          }
+        }
+      }
+      if (mediaEl.ended || mediaEl.currentTime >= sourceDur - 0.04) {
+        drawVideoFrameWithTransform(
+          ctx,
+          width,
+          height,
+          mediaEl instanceof HTMLVideoElement ? mediaEl : null,
+          opts.canvasBg,
+          opts.style
+        );
+        drawCaptionOverlay(
+          ctx,
+          width,
+          height,
+          mapSourceToTrimmed(mediaEl.currentTime, keeps),
+          remappedWords,
+          opts.style
+        );
+        stopped = true;
+        mediaEl.pause();
+        if (recorder.state !== "inactive") recorder.stop();
+        return;
+      }
+
+      const trimmedT = mapSourceToTrimmed(mediaEl.currentTime, keeps);
+      drawVideoFrameWithTransform(
+        ctx,
+        width,
+        height,
+        mediaEl instanceof HTMLVideoElement ? mediaEl : null,
+        opts.canvasBg,
+        opts.style
+      );
+      drawCaptionOverlay(ctx, width, height, trimmedT, remappedWords, opts.style);
+
+      const prog = Math.max(0, Math.min(0.99, trimmedT / trimmedDuration));
+      const curFrame = Math.round(prog * totalFrames);
+      const elapsedSec = Math.max(0.1, (performance.now() - t0) / 1000);
+      opts.onProgress({
+        currentFrame: curFrame,
+        totalFrames,
+        percent: Math.round(prog * 99),
+        renderFps: Math.round(curFrame / elapsedSec),
+        etaSeconds: prog > 0.02 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+      });
+
+      rafId = requestAnimationFrame(drawTick);
+    };
+
+    if (keeps.length > 0 && keeps[0][0] > 0.05) {
+      mediaEl.currentTime = keeps[0][0];
+    }
+    recorder.start(250);
+    await mediaEl.play().catch(() => {});
+    rafId = requestAnimationFrame(drawTick);
+
+    try {
+      const outBlob = await donePromise;
+      if (opts.signal?.aborted) {
+        throw new DOMException("Export cancelled", "AbortError");
+      }
+      const finalExt = outBlob.type.includes("mp4") ? "mp4" : ext;
+      const filename = `${sanitizeFilename(opts.title)}-eternalDraft.${finalExt}`;
+      const downloadUrl = URL.createObjectURL(outBlob);
+      opts.onProgress({
+        currentFrame: totalFrames,
+        totalFrames,
+        percent: 100,
+        renderFps: Math.round(totalFrames / Math.max(0.1, (performance.now() - t0) / 1000)),
+        etaSeconds: 0,
+      });
+      return {
+        downloadUrl,
+        filename,
+        width,
+        height,
+        durationSeconds: trimmedDuration,
+        fileSizeBytes: outBlob.size,
+        elapsedSeconds: (performance.now() - t0) / 1000,
+        engine: "mediarecorder",
+      };
+    } finally {
+      opts.signal?.removeEventListener("abort", onAbort);
+    }
+  } finally {
     cancelAnimationFrame(rafId);
     mediaEl.pause();
-    stream.getTracks().forEach((t) => t.stop());
+    mediaEl.src = "";
+    mediaEl.load();
+    stream?.getTracks().forEach((t) => t.stop());
     if (audioCtx) audioCtx.close().catch(() => {});
-    if (createdObjectUrl) URL.revokeObjectURL(srcUrl);
+    URL.revokeObjectURL(srcUrl);
+  }
+}
+
+/**
+ * Standalone two-tier in-browser MP4 exporter:
+ * - Tier 1: Hardware-accelerated WebCodecs + mp4-muxer (produces real H.264 .mp4 faster than real time)
+ * - Tier 2: Universal MediaRecorder fallback when WebCodecs is unavailable or rejects codec config
+ */
+export async function exportVideoInBrowser(
+  opts: BrowserExportOptions
+): Promise<BrowserExportResult> {
+  // Always normalize to a local Blob so the canvas is never tainted across origins
+  let sourceBlob: Blob;
+  if (opts.mediaSource instanceof Blob) {
+    sourceBlob = opts.mediaSource;
+  } else {
+    const res = await fetch(opts.mediaSource, { mode: "cors" });
+    if (!res.ok) {
+      throw new Error(`Could not load media for browser export (HTTP ${res.status})`);
+    }
+    sourceBlob = await res.blob();
+  }
+
+  try {
+    return await exportWithWebCodecs(opts, sourceBlob);
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    return await exportWithMediaRecorder(opts, sourceBlob);
   }
 }

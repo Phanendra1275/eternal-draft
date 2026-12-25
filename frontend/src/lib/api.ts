@@ -263,15 +263,22 @@ export async function startExportVideo(
     enhanceColors: boolean;
   }
 ): Promise<ExportStartResponse> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}/export/start`), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    throw await parseError(res, "Export failed");
+  const timeoutCtrl = new AbortController();
+  const timer = window.setTimeout(() => timeoutCtrl.abort(), 3500);
+  try {
+    const res = await fetch(apiUrl(`/api/projects/${projectId}/export/start`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      signal: timeoutCtrl.signal,
+    });
+    if (!res.ok) {
+      throw await parseError(res, "Export failed");
+    }
+    return res.json();
+  } finally {
+    window.clearTimeout(timer);
   }
-  return res.json();
 }
 
 export async function fetchExportStatus(jobId: string): Promise<ExportStatusResponse> {

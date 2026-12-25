@@ -37,8 +37,8 @@ import {
   startExportVideo,
   startExportWithMedia,
 } from "@/lib/api";
-import { apiUrl } from "@/lib/config";
-import { getCachedProjectMedia } from "@/lib/mediaCache";
+import { apiUrl, hasLiveBackend } from "@/lib/config";
+import { resolveExportMediaSource } from "@/lib/mediaStore";
 import {
   buildSrtContent,
   downloadTextFile,
@@ -582,7 +582,11 @@ export default function EditorPage({
     const ctrl = new AbortController();
     browserExportAbortRef.current = ctrl;
     setExportError(null);
-    setExportFallbackNote(`Using fast in-browser exporter (${reason.slice(0, 80)})`);
+    setExportFallbackNote(
+      reason === "LOCAL_STANDALONE"
+        ? "Exporting locally in browser (H.264 MP4)"
+        : `Using in-browser MP4 exporter (${reason.slice(0, 80)})`
+    );
     setIsExporting(true);
     setExportStatus({
       jobId: "browser",
@@ -599,8 +603,7 @@ export default function EditorPage({
       elapsedSeconds: 0,
     });
     try {
-      const cached = await getCachedProjectMedia(projectId);
-      const mediaSource: File | string = cached || project.mediaUrl;
+      const mediaSource = await resolveExportMediaSource(projectId, project.mediaUrl);
       const result = await exportVideoInBrowser({
         mediaSource,
         mediaType: project.mediaType,
@@ -620,6 +623,11 @@ export default function EditorPage({
           );
         },
       });
+      setExportFallbackNote(
+        result.engine === "webcodecs"
+          ? "Hardware H.264 MP4 rendered in browser"
+          : "Rendered locally in browser"
+      );
       setIsExporting(false);
       setExportStatus({
         jobId: "browser",
@@ -679,6 +687,13 @@ export default function EditorPage({
     setIsExporting(true);
     setExportError(null);
     setExportFallbackNote(null);
+
+    // Serverless Vercel fast path: skip /api/export completely when no live backend exists!
+    if (!hasLiveBackend()) {
+      await runBrowserExportFallback("LOCAL_STANDALONE");
+      return;
+    }
+
     setExportStatus({
       jobId: "pending",
       status: "rendering",
@@ -714,34 +729,33 @@ export default function EditorPage({
         err instanceof ApiError &&
         (err.status === 410 || err.status === 404 || err.code === "MEDIA_EXPIRED")
       ) {
-        const cachedFile = await getCachedProjectMedia(projectId);
-        if (cachedFile) {
-          try {
-            setExportFallbackNote("Re-syncing cached media directly with server...");
-            const { jobId } = await startExportWithMedia(
-              cachedFile,
-              {
-                projectId,
-                title: project.title,
-                duration: project.duration,
-                mediaType: project.mediaType,
-              },
-              exportPayload
-            );
-            setExportJobId(jobId);
-            return;
-          } catch (uploadErr: unknown) {
-            await runBrowserExportFallback(
-              uploadErr instanceof Error ? uploadErr.message : "Server re-sync unavailable"
-            );
-            return;
-          }
+        try {
+          const resolvedBlob = await resolveExportMediaSource(projectId, project.mediaUrl);
+          const uploadFile =
+            resolvedBlob instanceof File
+              ? resolvedBlob
+              : new File([resolvedBlob], `${project.title || "video"}.mp4`, {
+                  type: resolvedBlob.type || "video/mp4",
+                });
+          setExportFallbackNote("Re-syncing cached media directly with server...");
+          const { jobId } = await startExportWithMedia(
+            uploadFile,
+            {
+              projectId,
+              title: project.title,
+              duration: project.duration,
+              mediaType: project.mediaType,
+            },
+            exportPayload
+          );
+          setExportJobId(jobId);
+          return;
+        } catch (uploadErr: unknown) {
+          await runBrowserExportFallback(
+            uploadErr instanceof Error ? uploadErr.message : "Server re-sync unavailable"
+          );
+          return;
         }
-        // No cached file — try browser export from active mediaUrl directly!
-        await runBrowserExportFallback(
-          err.message || "Server media expired"
-        );
-        return;
       }
 
       // Path 2: Network offline, CORS, timeout, or 5xx -> seamless in-browser Canvas+MediaRecorder export!
