@@ -30,6 +30,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     fonts-noto-core \
     fonts-noto-extra \
     fonts-lohit-telu \
+    fontconfig \
+  && mkdir -p /usr/share/fonts/truetype/eternaldraft \
+  && curl -fsSL "https://fonts.gstatic.com/s/anton/v27/1Ptgg87LROyAm0K0.ttf" -o /usr/share/fonts/truetype/eternaldraft/Anton.ttf || true \
+  && curl -fsSL "https://fonts.gstatic.com/s/archivoblack/v23/HTxqL289NzCGg4MzN6KJ7eW6OYs.ttf" -o /usr/share/fonts/truetype/eternaldraft/ArchivoBlack.ttf || true \
+  && curl -fsSL "https://fonts.gstatic.com/s/lato/v25/S6u_w4BMUTPHjxsI3wiPHA.ttf" -o /usr/share/fonts/truetype/eternaldraft/Lato-BlackItalic.ttf || true \
+  && curl -fsSL "https://fonts.gstatic.com/s/pinyonscript/v24/6xKpdSJbL9-e9LuoeQiDRQR8aOI.ttf" -o /usr/share/fonts/truetype/eternaldraft/PinyonScript.ttf || true \
+  && curl -fsSL "https://fonts.gstatic.com/s/playfairdisplay/v40/nuFRD-vYSZviVYUb_rj3ij__anPXDTnCjmHKM4nYO7KN_k-UbtY.ttf" -o /usr/share/fonts/truetype/eternaldraft/PlayfairDisplay-BoldItalic.ttf || true \
+  && fc-cache -f || true \
   && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
   && apt-get install -y --no-install-recommends nodejs \
   && rm -rf /var/lib/apt/lists/*

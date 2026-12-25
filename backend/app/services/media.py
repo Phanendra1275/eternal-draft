@@ -539,6 +539,43 @@ def _resolve_ass_font(font_family: str, has_telugu: bool) -> str:
     return font_family or "Noto Sans"
 
 
+def _ass_escape(text: str) -> str:
+    return (text or "").replace("\\", "/").replace("{", "(").replace("}", ")")
+
+
+def _ass_fit_font_size(text: str, base_px: int, max_width: int, char_factor: float = 0.56) -> int:
+    n = max(1, len(text or ""))
+    return max(24, min(base_px, int(max_width / max(n * char_factor, 3.2))))
+
+
+# Template-faithful fallback specs mirroring TXTFX_PRESETS so even low-RAM cloud
+# containers (where headless Chromium cannot fit in 512MB) keep distinct template looks.
+_ASS_TXTFX_SPECS: dict[str, dict[str, Any]] = {
+    "txt1":  {"layout": "stack3", "main_font": "Inter",            "sec_font": "Inter",            "text": "#FFFFFF", "hero": "#00BDFF", "glow": "#00BDFF", "upper": True,  "italic_sec": False},
+    "txt2":  {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": False},
+    "txt3":  {"layout": "stack3", "main_font": "Anton",            "sec_font": "Lato",             "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": True},
+    "txt4":  {"layout": "stack3", "main_font": "Archivo Black",    "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": False},
+    "txt5":  {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FF0000", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": True},
+    "txt6":  {"layout": "stack3", "main_font": "Anton",            "sec_font": "Archivo Black",    "text": "#FFFFFF", "hero": "#2E00FF", "glow": "#2E00FF", "upper": True,  "italic_sec": False},
+    "txt7":  {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FF0000", "hero": "#FFFFFF", "glow": "#FF0000", "upper": True,  "italic_sec": True},
+    "txt8":  {"layout": "script", "main_font": "Playfair Display", "sec_font": "Pinyon Script",    "text": "#FF0000", "hero": "#A200FF", "glow": "#A200FF", "upper": True,  "italic_sec": True},
+    "txt9":  {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#387EFF", "glow": "#387EFF", "upper": True,  "italic_sec": False},
+    "txt10": {"layout": "inline", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#C000FF", "glow": "#C000FF", "upper": True,  "italic_sec": False},
+    "txt11": {"layout": "stack3", "main_font": "Playfair Display", "sec_font": "Playfair Display", "text": "#FFFFFF", "hero": "#FF0006", "glow": "#FF0006", "upper": False, "italic_sec": True},
+    "txt12": {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFD200", "hero": "#FF0000", "glow": "#FFD200", "upper": True,  "italic_sec": False},
+    "txt13": {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#01FF00", "glow": "#01FF00", "upper": True,  "italic_sec": False},
+    "txt14": {"layout": "stack3", "main_font": "Archivo Black",    "sec_font": "Archivo Black",    "text": "#FFFFFF", "hero": "#00FF36", "glow": "#FFFFFF", "upper": True,  "italic_sec": False},
+    "txt15": {"layout": "script", "main_font": "Playfair Display", "sec_font": "Pinyon Script",    "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": True},
+    "txt16": {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FFA000", "hero": "#FFFFFF", "glow": "#FFA000", "upper": True,  "italic_sec": True},
+    "txt17": {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FFFFFF", "hero": "#0067FF", "glow": "#0067FF", "upper": False, "italic_sec": True},
+    "txt18": {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#EB9AFF", "hero": "#EA00FF", "glow": "#EA00FF", "upper": True,  "italic_sec": False},
+    "txt19": {"layout": "stack3", "main_font": "Anton",            "sec_font": "Anton",            "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": False},
+    "txt20": {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": True},
+    "txt21": {"layout": "stack3", "main_font": "Inter",            "sec_font": "Lato",             "text": "#FFFFFF", "hero": "#4A35FF", "glow": "#4A35FF", "upper": True,  "italic_sec": True},
+    "txt22": {"layout": "stack3", "main_font": "Inter",            "sec_font": "Lato",             "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": True},
+}
+
+
 def generate_ass(
     words: list[WordItem],
     style: StyleConfig,
@@ -546,21 +583,40 @@ def generate_ass(
     height: int,
 ) -> str:
     has_telugu = any(_TELUGU_RE.search(w.text or "") for w in words)
-    ass_font = _resolve_ass_font(style.fontFamily, has_telugu)
-    primary_ass = _hex_to_ass_color(style.textColor, 1.0)
-    highlight_ass = _hex_to_ass_color(style.highlightColor, 1.0)
+    tpl_id = (style.templateId or "").lower()
+    spec = _ASS_TXTFX_SPECS.get(tpl_id)
+    res_scale = width / 1080.0
+    max_w = int(width * 0.84)
+
+    def pick_font(preferred: str) -> str:
+        return _resolve_ass_font(preferred, has_telugu)
+
+    main_font = pick_font(spec["main_font"] if spec else (style.fontFamily or "Poppins"))
+    sec_font = pick_font(spec["sec_font"] if spec else (style.fontFamily or "Poppins"))
+    text_hex = spec["text"] if spec else style.textColor
+    hero_hex = spec["hero"] if spec else style.highlightColor
+    glow_hex = spec["glow"] if spec else style.highlightColor
+
+    primary_ass = _hex_to_ass_color(text_hex, 1.0)
+    highlight_ass = _hex_to_ass_color(hero_hex, 1.0)
+    glow_ass = _hex_to_ass_color(glow_hex, 0.72)
     outline_ass = _hex_to_ass_color(style.strokeColor or "#000000", 1.0)
-    bg_alpha = style.bgOpacity if style.bgColor != "transparent" else 0.0
-    back_ass = _hex_to_ass_color(
-        style.bgColor if style.bgColor != "transparent" else "#000000",
-        bg_alpha,
-    )
+    shadow_ass = _hex_to_ass_color("#000000", 0.82)
+
+    bg_alpha = style.bgOpacity if (style.bgColor != "transparent" and not spec) else 0.0
+    back_ass = _hex_to_ass_color(style.bgColor if style.bgColor != "transparent" else "#000000", bg_alpha)
     border_style = 3 if bg_alpha > 0.05 else 1
-    y_px = int(round((style.yPosition / 100.0) * height))
+
     x_px = int(round(((50.0 + float(style.xPosition or 0.0)) / 100.0) * width))
-    font_size = max(28, int(round(style.fontSize * (height / 1280.0))))
-    outline_px = max(2.0, float(style.strokeWidth or 2.0))
-    shadow_px = 3 if style.glowIntensity >= 10 else 2
+    y_px = int(round((style.yPosition / 100.0) * height))
+    base_hero_px = max(44, int(round((style.fontSize or 52) * res_scale * 2.15)))
+    base_inline_px = max(34, int(round((style.fontSize or 48) * res_scale * 1.28)))
+    outline_px = round(max(1.5, float(style.strokeWidth or 2.0) * res_scale), 1)
+    glow_bord = round(max(4.0, min(14.0, (style.glowIntensity or 14) * 0.45 * res_scale)), 1)
+    glow_blur = round(max(4.0, min(14.0, (style.glowIntensity or 14) * 0.55 * res_scale)), 1)
+    shadow_px = max(2, int(round(4 * res_scale)))
+
+    italic_sec_flag = -1 if (spec and spec.get("italic_sec") and not has_telugu) else 0
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -571,35 +627,142 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{ass_font},{font_size},{primary_ass},{highlight_ass},{outline_ass},{back_ass},-1,0,0,0,100,100,0,0,{border_style},{outline_px},{shadow_px},5,48,48,24,1
+Style: Default,{main_font},{base_inline_px},{primary_ass},{highlight_ass},{outline_ass},{back_ass},-1,0,0,0,100,100,0,0,{border_style},{outline_px},{shadow_px},5,48,48,24,1
+Style: Hero,{main_font},{base_hero_px},{highlight_ass},{primary_ass},{outline_ass},{shadow_ass},-1,0,0,0,100,100,0,0,1,{max(1.0, outline_px * 0.55):.1f},{shadow_px},5,36,36,24,1
+Style: Sub,{sec_font},{max(30, int(base_hero_px * 0.58))},{primary_ass},{highlight_ass},{outline_ass},{shadow_ass},-1,{italic_sec_flag},0,0,100,100,0,0,1,{max(1.0, outline_px * 0.5):.1f},{shadow_px},5,36,36,24,1
+Style: Script,{sec_font},{max(42, int(base_hero_px * 0.92))},{highlight_ass},{primary_ass},{outline_ass},{shadow_ass},0,{italic_sec_flag},0,0,100,100,0,0,1,{max(0.8, outline_px * 0.4):.1f},{shadow_px},5,36,36,24,1
+Style: Glow,{main_font},{base_hero_px},{glow_ass},{glow_ass},{glow_ass},&HFF000000,-1,0,0,0,100,100,0,0,1,{glow_bord},0,5,36,36,24,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = group_words_into_lines(words, style.wordsPerLine)
-    is_txtfx = style.templateId.startswith("txt") or style.templateId == "motion-orbit"
-    scale_pct = int(round(100 + 16 * max(0.0, style.intensity)))
-    glow_blur = min(4.0, round(style.glowIntensity / 8.0, 1)) if style.glowIntensity >= 8 else 0.0
-    blur_tag = f"\\blur{glow_blur}" if glow_blur > 0 else ""
-
     events: list[str] = []
-    for line in lines:
+
+    def add_glow_event(layer_y: int, start_ts: str, end_ts: str, font_name: str, fs: int, color_hex: str, text: str, italic: int = 0) -> None:
+        g_col = _hex_to_ass_color(color_hex, 0.72)
+        esc = _ass_escape(text)
+        events.append(
+            f"Dialogue: 0,{start_ts},{end_ts},Glow,,0,0,0,,{{\\an5\\pos({x_px},{layer_y})\\fn{font_name}\\fs{fs}\\i{italic}\\1a&HFF&\\3c{g_col}\\3a&H60&\\bord{glow_bord}\\blur{glow_blur}\\fad(60,90)}}{esc}"
+        )
+
+    def add_crisp_event(layer: int, start_ts: str, end_ts: str, style_name: str, pos_x: int, pos_y: int, font_name: str, fs: int, color_hex: str, text: str, italic: int = 0, pop: bool = False) -> None:
+        col = _hex_to_ass_color(color_hex, 1.0)
+        esc = _ass_escape(text)
+        anim = "\\fscx88\\fscy88\\t(0,150,\\fscx100\\fscy100)" if pop else "\\fscx96\\fscy96\\t(0,120,\\fscx100\\fscy100)"
+        events.append(
+            f"Dialogue: {layer},{start_ts},{end_ts},{style_name},,0,0,0,,{{\\an5\\pos({pos_x},{pos_y})\\fn{font_name}\\fs{fs}\\i{italic}\\c{col}\\bord{max(1.0, outline_px * 0.65):.1f}\\shad{shadow_px}\\fad(50,80){anim}}}{esc}"
+        )
+
+    line_gap_mult = 1.28 if has_telugu else 0.94
+
+    for group_idx, line in enumerate(lines):
+        if not line:
+            continue
+        start_ts = _format_ts_ass(line[0].start)
+        end_ts = _format_ts_ass(line[-1].end + 0.08)
+
+        if tpl_id == "motion-orbit":
+            beat = group_idx % 3
+            ws = [_apply_transform(w.text, "uppercase") for w in line]
+            colors = (
+                ["#A3E635", "#FFFFFF", "#8B5CF6"] if beat == 0
+                else (["#A3E635", "#FDE047", "#FDE047"] if beat == 1 else ["#FFFFFF", "#FFFFFF", "#D946EF"])
+            )
+            step_y = int(round(base_hero_px * (0.95 if has_telugu else 0.72)))
+            top_y = y_px - int(((len(ws) - 1) * step_y) / 2)
+            for idx, txt in enumerate(ws):
+                c_hex = colors[min(idx, len(colors) - 1)]
+                use_script = beat == 1 and idx >= 1
+                f_name = sec_font if use_script else main_font
+                fs = _ass_fit_font_size(txt, int(base_hero_px * (0.98 if idx == len(ws) - 1 else 0.66)), max_w, 0.50 if use_script else 0.58)
+                yy = top_y + idx * step_y
+                if beat == 2 and idx == len(ws) - 1:
+                    pill_col = _hex_to_ass_color("#D946EF", 1.0)
+                    events.append(
+                        f"Dialogue: 2,{start_ts},{end_ts},Hero,,0,0,0,,{{\\an5\\pos({x_px},{yy})\\fn{main_font}\\fs{fs}\\c&H00FFFFFF&\\3c{pill_col}\\4c{pill_col}\\bord{int(14 * res_scale)}\\xbord{int(28 * res_scale)}\\ybord{int(10 * res_scale)}\\shad0\\fad(50,80)\\fscx90\\fscy90\\t(0,140,\\fscx100\\fscy100)}}{_ass_escape(txt)}"
+                    )
+                else:
+                    add_glow_event(yy, start_ts, end_ts, f_name, fs, c_hex, txt, italic=1 if use_script and not has_telugu else 0)
+                    add_crisp_event(2, start_ts, end_ts, "Hero", x_px, yy, f_name, fs, c_hex, txt, italic=1 if use_script and not has_telugu else 0, pop=(idx == len(ws) - 1))
+            continue
+
+        if spec and spec["layout"] == "script":
+            # TXTFX hero + overlapping calligraphic script (txt5, txt7, txt8, txt15, txt16, txt17, txt20)
+            if len(line) >= 3:
+                main_txt = f"{line[0].text} {line[1].text}"
+                sub_txt = line[2].text
+            elif len(line) == 2:
+                main_txt = line[0].text
+                sub_txt = line[1].text
+            else:
+                main_txt = line[0].text
+                sub_txt = ""
+            if spec["upper"]:
+                main_txt = main_txt.upper()
+            main_fs = _ass_fit_font_size(main_txt, int(base_hero_px * 1.18), max_w, 0.50)
+            main_y = y_px - (int(main_fs * 0.16) if sub_txt else 0)
+            add_glow_event(main_y, start_ts, end_ts, main_font, main_fs, spec["text"], main_txt)
+            add_crisp_event(1, start_ts, end_ts, "Hero", x_px, main_y, main_font, main_fs, spec["text"], main_txt, pop=True)
+            if sub_txt:
+                if not has_telugu and "script" in sec_font.lower():
+                    sub_txt = sub_txt.lower()
+                sub_fs = _ass_fit_font_size(sub_txt, int(base_hero_px * 0.98), max_w, 0.42 if not has_telugu else 0.55)
+                sub_y = main_y + int(main_fs * (0.68 if has_telugu else 0.48))
+                sub_italic = 0 if (not has_telugu and "script" in sec_font.lower()) else (1 if not has_telugu else 0)
+                add_glow_event(sub_y, start_ts, end_ts, sec_font, sub_fs, spec["glow"], sub_txt, italic=sub_italic)
+                add_crisp_event(2, start_ts, end_ts, "Script", x_px, sub_y, sec_font, sub_fs, spec["hero"], sub_txt, italic=sub_italic, pop=True)
+            continue
+
+        if spec and spec["layout"] == "stack3":
+            # TXTFX 3-line framing stack: w0 / w2 secondary + huge glowing center hero w1
+            w0 = line[0].text if len(line) >= 1 else ""
+            w1 = line[1].text if len(line) >= 2 else ""
+            w2 = line[2].text if len(line) >= 3 else ""
+            if spec["upper"]:
+                w0, w1, w2 = w0.upper(), w1.upper(), w2.upper()
+            elif tpl_id == "txt11":
+                w0, w1, w2 = w0.lower(), w1.upper(), w2.lower()
+
+            if len(line) == 1:
+                fs0 = _ass_fit_font_size(w0, base_hero_px, max_w, 0.54)
+                add_glow_event(y_px, start_ts, end_ts, main_font, fs0, spec["glow"], w0)
+                add_crisp_event(2, start_ts, end_ts, "Hero", x_px, y_px, main_font, fs0, spec["hero"], w0, pop=True)
+            elif len(line) == 2:
+                fs0 = _ass_fit_font_size(w0, int(base_hero_px * 0.62), max_w, 0.58)
+                fs1 = _ass_fit_font_size(w1, int(base_hero_px * 1.12), max_w, 0.52)
+                gap = int(fs1 * 0.58 * line_gap_mult)
+                add_crisp_event(1, start_ts, end_ts, "Sub", x_px, y_px - gap, sec_font, fs0, spec["text"], w0, italic=italic_sec_flag and 1 or 0)
+                add_glow_event(y_px + int(gap * 0.45), start_ts, end_ts, main_font, fs1, spec["glow"], w1)
+                add_crisp_event(2, start_ts, end_ts, "Hero", x_px, y_px + int(gap * 0.45), main_font, fs1, spec["hero"], w1, pop=True)
+            else:
+                fs0 = _ass_fit_font_size(w0, int(base_hero_px * 0.58), max_w, 0.58)
+                fs1 = _ass_fit_font_size(w1, int(base_hero_px * 1.18), max_w, 0.52)
+                fs2 = _ass_fit_font_size(w2, int(base_hero_px * 0.58), max_w, 0.58)
+                gap_top = int((fs0 * 0.48 + fs1 * 0.44) * line_gap_mult)
+                gap_bot = int((fs1 * 0.44 + fs2 * 0.48) * line_gap_mult)
+                add_crisp_event(1, start_ts, end_ts, "Sub", x_px, y_px - gap_top, sec_font, fs0, spec["text"], w0, italic=italic_sec_flag and 1 or 0)
+                add_glow_event(y_px, start_ts, end_ts, main_font, fs1, spec["glow"], w1)
+                add_crisp_event(2, start_ts, end_ts, "Hero", x_px, y_px, main_font, fs1, spec["hero"], w1, pop=True)
+                add_crisp_event(1, start_ts, end_ts, "Sub", x_px, y_px + gap_bot, sec_font, fs2, spec["text"], w2, italic=italic_sec_flag and 1 or 0)
+            continue
+
+        # Inline word-highlighted mode (txt10, standard/fluxo/promo templates)
+        scale_pct = int(round(100 + 14 * max(0.0, style.intensity or 1.0)))
         for active_idx, active_word in enumerate(line):
-            start_ts = _format_ts_ass(active_word.start)
-            end_ts = _format_ts_ass(active_word.end)
+            a_start = _format_ts_ass(active_word.start)
+            a_end = _format_ts_ass(active_word.end)
             parts: list[str] = []
             for idx, w in enumerate(line):
-                txt = _apply_transform(w.text, style.textTransform)
-                txt = txt.replace("{", "(").replace("}", ")")
+                txt = _ass_escape(_apply_transform(w.text, "uppercase" if (spec and spec["upper"]) else style.textTransform))
                 if idx == active_idx:
                     parts.append(
-                        f"{{\\c{highlight_ass}\\3c{outline_ass}\\fscx{scale_pct}\\fscy{scale_pct}{blur_tag}}}{txt}{{\\r}}"
+                        f"{{\\c{highlight_ass}\\fscx{scale_pct}\\fscy{scale_pct}\\blur{min(3.5, glow_blur):.1f}}}{txt}{{\\r}}"
                     )
                 else:
                     parts.append(txt)
-            joiner = "\\N" if is_txtfx and len(parts) > 1 else " "
-            line_text = f"{{\\pos({x_px},{y_px})}}" + joiner.join(parts)
-            events.append(f"Dialogue: 0,{start_ts},{end_ts},Default,,0,0,0,,{line_text}")
+            line_text = f"{{\\an5\\pos({x_px},{y_px})}}" + " ".join(parts)
+            events.append(f"Dialogue: 1,{a_start},{a_end},Default,,0,0,0,,{line_text}")
 
     return header + "\n".join(events) + "\n"
 
@@ -747,10 +910,16 @@ async def export_burned_mp4(
                 str(output_abs),
             ]
 
-    proc = await run_cmd(cmd, cwd=ass_path.parent)
-    if proc.returncode != 0:
-        raise RuntimeError(f"FFmpeg export failed: {proc.stderr[-1500:]}")
-    return trimmed_duration
+    try:
+        proc = await run_cmd(cmd, cwd=ass_path.parent)
+        if proc.returncode != 0:
+            raise RuntimeError(f"FFmpeg export failed: {proc.stderr[-1500:]}")
+        return trimmed_duration
+    finally:
+        try:
+            ass_path.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 async def enhance_and_scale_video(
