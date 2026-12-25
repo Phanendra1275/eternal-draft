@@ -16,6 +16,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { fetchJobStatus, fetchProject, saveProject, uploadProject } from "@/lib/api";
+import { cacheProjectMedia } from "@/lib/mediaCache";
 import { AspectRatio, ScriptMode } from "@/lib/types";
 
 const SPOKEN_LANGUAGES = [
@@ -138,6 +139,9 @@ export const UploadDropzone: React.FC = () => {
         scriptMode,
         targetLanguage: scriptMode === "translated" ? targetLanguage : undefined,
       });
+
+      // Cache original media locally in IndexedDB so cloud exports can auto re-sync after container sleep
+      cacheProjectMedia(job.projectId, selectedFile).catch(() => {});
 
       const poll = async () => {
         const status = await fetchJobStatus(job.projectId);

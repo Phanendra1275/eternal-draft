@@ -9,6 +9,8 @@ import { renderMedia, selectComposition } from "@remotion/renderer";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendRoot = path.resolve(__dirname, "..");
+const prebuiltBundleDir =
+  process.env.REMOTION_BUNDLE_DIR || path.join(frontendRoot, ".remotion-bundle");
 const bundleCacheDir = path.join(__dirname, ".bundle-cache");
 
 function latestMtimeMs(targetPath) {
@@ -24,7 +26,34 @@ function latestMtimeMs(targetPath) {
   return max;
 }
 
+async function buildBundle(outDir) {
+  console.log("[REMOTION] Building Webpack bundle ->", outDir);
+  const entryPoint = path.join(frontendRoot, "remotion", "index.ts");
+  return await bundle({
+    entryPoint,
+    outDir,
+    webpackOverride: (config) => {
+      config.resolve = config.resolve || {};
+      config.resolve.alias = {
+        ...(config.resolve.alias || {}),
+        "@": path.join(frontendRoot, "src"),
+      };
+      return config;
+    },
+  });
+}
+
 async function getServeUrl() {
+  const forceRebundle = process.env.REMOTION_REBUNDLE === "1";
+
+  // 1. Prefer pre-built Docker bundle (/app/frontend/.remotion-bundle) to save ~600MB RAM
+  const prebuiltIndex = path.join(prebuiltBundleDir, "index.html");
+  if (!forceRebundle && fs.existsSync(prebuiltIndex)) {
+    console.log("[REMOTION] Using pre-built bundle:", prebuiltBundleDir);
+    return prebuiltBundleDir;
+  }
+
+  // 2. Fallback to local dev cached bundle
   const indexHtml = path.join(bundleCacheDir, "index.html");
   const watchedDirs = [
     path.join(frontendRoot, "remotion", "Root.tsx"),
@@ -35,7 +64,6 @@ async function getServeUrl() {
     path.join(frontendRoot, "src", "templates", "promo"),
     path.join(frontendRoot, "src", "templates", "MotionOrbitTemplate.tsx"),
   ];
-  const forceRebundle = process.env.REMOTION_REBUNDLE === "1";
 
   if (!forceRebundle && fs.existsSync(indexHtml)) {
     const cacheTime = fs.statSync(indexHtml).mtimeMs;
@@ -46,20 +74,22 @@ async function getServeUrl() {
     }
   }
 
-  console.log("[REMOTION] Building Webpack bundle (cached for future exports)...");
-  const entryPoint = path.join(frontendRoot, "remotion", "index.ts");
-  return await bundle({
-    entryPoint,
-    outDir: bundleCacheDir,
-    webpackOverride: (config) => {
-      config.resolve = config.resolve || {};
-      config.resolve.alias = {
-        ...(config.resolve.alias || {}),
-        "@": path.join(frontendRoot, "src"),
-      };
-      return config;
+  return await buildBundle(bundleCacheDir);
+}
+
+function getChromiumOptions() {
+  const isLinux = process.platform === "linux";
+  return {
+    disableWebSecurity: true,
+    enableMultiProcessOnLinux: false,
+    flags: {
+      "no-sandbox": true,
+      "disable-setuid-sandbox": true,
+      "disable-dev-shm-usage": true,
+      "disable-gpu": true,
+      ...(isLinux ? { "single-process": true } : {}),
     },
-  });
+  };
 }
 
 function startMediaServer(mediaFilePath) {
@@ -114,9 +144,18 @@ function startMediaServer(mediaFilePath) {
 }
 
 async function main() {
-  const [, , propsJsonPath, outputPath, mediaFilePath] = process.argv;
+  const args = process.argv.slice(2);
+  if (args[0] === "--bundle-only") {
+    const outDir = args[1] || prebuiltBundleDir;
+    await buildBundle(outDir);
+    console.log("[REMOTION] Pre-bundle complete:", outDir);
+    return;
+  }
+
+  const [propsJsonPath, outputPath, mediaFilePath] = args;
   if (!propsJsonPath || !outputPath) {
     console.error("Usage: node remotion/render.mjs <props.json> <outputPath> [mediaFile]");
+    console.error("       node remotion/render.mjs --bundle-only [outDir]");
     process.exit(1);
   }
 
@@ -139,19 +178,20 @@ async function main() {
     const chromeExecutable =
       process.env.REMOTION_CHROME_EXECUTABLE || process.env.PUPPETEER_EXECUTABLE_PATH || undefined;
     const rawConcurrency = parseInt(process.env.REMOTION_CONCURRENCY || "", 10);
-    // Respect explicit REMOTION_CONCURRENCY (e.g. 1 on low-RAM HF Spaces),
-    // otherwise use all available local CPU cores for fast transparent vector rendering.
-    const defaultLocal = Math.max(2, os.cpus().length - 1);
+    const totalMemMb = Math.round(os.totalmem() / (1024 * 1024));
+    const isConstrainedContainer = process.platform === "linux" && totalMemMb <= 2048;
+    const defaultLocal = isConstrainedContainer ? 1 : Math.max(2, os.cpus().length - 1);
     const concurrency =
       Number.isFinite(rawConcurrency) && rawConcurrency > 0 ? rawConcurrency : defaultLocal;
+    const chromiumOptions = getChromiumOptions();
 
     const resolution = String(inputProps.resolution || "1080p").toLowerCase();
     const crf = resolution === "4k" ? 15 : resolution === "2k" ? 16 : 17;
 
     console.log(
       overlayOnly
-        ? `[REMOTION] Rendering transparent caption overlay (vp9/yuva420p/png) concurrency=${concurrency} res=${resolution} fps=${inputProps.fps || 30}`
-        : `[REMOTION] Rendering full composition concurrency=${concurrency} (res=${resolution}, fps=${inputProps.fps || 30}, crf=${crf}, bt709, yuv420p)`
+        ? `[REMOTION] Rendering transparent caption overlay (vp9/yuva420p/png) concurrency=${concurrency} mem=${totalMemMb}MB res=${resolution} fps=${inputProps.fps || 30}`
+        : `[REMOTION] Rendering full composition concurrency=${concurrency} mem=${totalMemMb}MB (res=${resolution}, fps=${inputProps.fps || 30}, crf=${crf}, bt709, yuv420p)`
     );
 
     const composition = await selectComposition({
@@ -159,6 +199,7 @@ async function main() {
       id: "FluxoCutCaption",
       inputProps,
       browserExecutable: chromeExecutable,
+      chromiumOptions,
     });
 
     console.log(
@@ -192,6 +233,8 @@ async function main() {
       inputProps,
       concurrency,
       browserExecutable: chromeExecutable,
+      chromiumOptions,
+      offthreadVideoCacheSizeInBytes: 32 * 1024 * 1024,
       onProgress: ({ progress, renderedFrames }) => {
         const now = Date.now();
         const pct = Math.min(100, Math.round(progress * 100));

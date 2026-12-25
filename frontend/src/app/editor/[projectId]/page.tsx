@@ -27,13 +27,18 @@ import {
   ZoomOut,
 } from "lucide-react";
 import {
+  ApiError,
   cancelExportVideo,
   fetchExportStatus,
   fetchProject,
   reprocessProjectLanguage,
+  resolveMediaUrl,
+  restoreProjectMedia,
   saveProject,
   startExportVideo,
 } from "@/lib/api";
+import { apiUrl } from "@/lib/config";
+import { getCachedProjectMedia } from "@/lib/mediaCache";
 import { loadGoogleFont } from "@/lib/fonts";
 import {
   AspectRatio,
@@ -546,7 +551,9 @@ export default function EditorPage({
           .trim()
           .replace(/\s+/g, "-") || "video";
       const a = document.createElement("a");
-      a.href = `/api/projects/${projectId}/export/subtitles?format=srt&applyAutoTrim=${applyAutoTrim}`;
+      a.href = apiUrl(
+        `/api/projects/${projectId}/export/subtitles?format=srt&applyAutoTrim=${applyAutoTrim}`
+      );
       a.download = `${cleanTitle}-eternalDraft.srt`;
       document.body.appendChild(a);
       a.click();
@@ -569,21 +576,55 @@ export default function EditorPage({
       fileSizeBytes: 0,
       elapsedSeconds: 0,
     });
+    const exportPayload = {
+      words: project.words,
+      silences: project.silences,
+      styleConfig: project.styleConfig,
+      applyAutoTrim,
+      aspectRatio: project.styleConfig.aspectRatio,
+      canvasBg: project.styleConfig.canvasBg,
+      renderMode,
+      resolution: exportResolution,
+      enhanceColors,
+    };
     try {
-      await handleSave(project);
-      const { jobId } = await startExportVideo(projectId, {
-        words: project.words,
-        silences: project.silences,
-        styleConfig: project.styleConfig,
-        applyAutoTrim,
-        aspectRatio: project.styleConfig.aspectRatio,
-        canvasBg: project.styleConfig.canvasBg,
-        renderMode,
-        resolution: exportResolution,
-        enhanceColors,
-      });
+      await handleSave(project).catch(() => {});
+      const { jobId } = await startExportVideo(projectId, exportPayload);
       setExportJobId(jobId);
     } catch (err: unknown) {
+      // Ephemeral container recovery: if backend slept & cleared /tmp/uploads (HTTP 410),
+      // auto re-upload cached File/Blob from IndexedDB and retry export seamlessly.
+      if (err instanceof ApiError && (err.status === 410 || err.code === "MEDIA_EXPIRED")) {
+        const cachedFile = await getCachedProjectMedia(projectId);
+        if (cachedFile) {
+          try {
+            setExportStatus((prev) =>
+              prev ? { ...prev, status: "compositing", percent: 5 } : prev
+            );
+            const restored = await restoreProjectMedia(projectId, cachedFile, project);
+            setProject((prev) => (prev ? { ...prev, mediaUrl: restored.mediaUrl } : prev));
+            const { jobId } = await startExportVideo(projectId, exportPayload);
+            setExportJobId(jobId);
+            return;
+          } catch (restoreErr: unknown) {
+            setIsExporting(false);
+            setExportStatus(null);
+            setExportError(
+              restoreErr instanceof Error
+                ? `Auto re-sync failed: ${restoreErr.message}`
+                : "Auto re-sync failed. Please re-upload your video."
+            );
+            return;
+          }
+        }
+        setIsExporting(false);
+        setExportStatus(null);
+        setExportError(
+          err.message ||
+            "Media file expired after server sleep. Please re-upload this video from Projects to export."
+        );
+        return;
+      }
       setIsExporting(false);
       setExportStatus(null);
       setExportError(err instanceof Error ? err.message : "Export failed");
@@ -769,7 +810,7 @@ export default function EditorPage({
     project.silences.filter((s) => s.isCut).reduce((sum, s) => sum + (s.end - s.start), 0) +
     project.words.filter((w) => w.isCut).reduce((sum, w) => sum + (w.end - w.start), 0);
 
-  const thumbUrl = `/uploads/thumbs/${projectId}.jpg`;
+  const thumbUrl = resolveMediaUrl(`/uploads/thumbs/${projectId}.jpg`);
 
   const playerNode = (
     <div className="flex-1 flex flex-col overflow-hidden studio-dot-grid relative">
@@ -2189,8 +2230,11 @@ export default function EditorPage({
                   </label>
 
                   {exportError && (
-                    <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-400">
-                      {exportError}
+                    <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300 space-y-1 break-words">
+                      <div className="font-semibold text-red-400">Export error</div>
+                      <div className="font-mono text-[11px] leading-relaxed select-text">
+                        {exportError}
+                      </div>
                     </div>
                   )}
 

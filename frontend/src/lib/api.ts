@@ -1,4 +1,4 @@
-import { API_BASE_URL } from "./config";
+import { apiUrl } from "./config";
 import {
   AspectRatio,
   ExportResolution,
@@ -14,25 +14,62 @@ import {
   WordItem,
 } from "./types";
 
+export class ApiError extends Error {
+  status: number;
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function parseError(res: Response, fallback: string): Promise<ApiError> {
+  try {
+    const body = await res.json();
+    const detail = body?.detail;
+    if (detail && typeof detail === "object") {
+      const msg = detail.error_message || detail.message || fallback;
+      return new ApiError(String(msg), res.status, detail.code);
+    }
+    const msg = body?.error_message || detail || body?.message || fallback;
+    return new ApiError(String(msg), res.status, body?.code);
+  } catch {
+    return new ApiError(`${fallback} (HTTP ${res.status})`, res.status);
+  }
+}
+
+export function resolveMediaUrl(path?: string | null): string {
+  if (!path) return "";
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
+    return path;
+  }
+  return apiUrl(path);
+}
+
 export async function fetchUsage(): Promise<{ minutesUsed: number; minutesLimit: number }> {
-  const res = await fetch("/api/usage");
-  if (!res.ok) throw new Error("Failed to fetch usage");
+  const res = await fetch(apiUrl("/api/usage"), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to fetch usage");
   return res.json();
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
-  const res = await fetch("/api/projects", { cache: "no-store" });
-  if (!res.ok) throw new Error("Failed to list projects");
-  return res.json();
+  const res = await fetch(apiUrl("/api/projects"), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to list projects");
+  const items: ProjectSummary[] = await res.json();
+  return items.map((item) => ({
+    ...item,
+    thumbnailUrl: item.thumbnailUrl ? resolveMediaUrl(item.thumbnailUrl) : null,
+  }));
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
-  const res = await fetch(`${API_BASE_URL}/api/projects/${projectId}`, {
+  const res = await fetch(apiUrl(`/api/projects/${projectId}`), {
     method: "DELETE",
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Failed to delete project" }));
-    throw new Error(err.detail || "Failed to delete project");
+    throw await parseError(res, "Failed to delete project");
   }
 }
 
@@ -50,27 +87,54 @@ export async function uploadProject(params: {
     formData.append("targetLanguage", params.targetLanguage);
   }
 
-  const res = await fetch(`${API_BASE_URL}/api/projects`, {
+  const res = await fetch(apiUrl("/api/projects"), {
     method: "POST",
     body: formData,
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: "Upload failed" }));
-    throw new Error(err.detail || "Upload failed");
+    throw await parseError(res, "Upload failed");
   }
   return res.json();
 }
 
+export async function restoreProjectMedia(
+  projectId: string,
+  file: File,
+  projectSnapshot?: ProjectData
+): Promise<{ ok: boolean; mediaUrl: string }> {
+  const formData = new FormData();
+  formData.append("file", file);
+  if (projectSnapshot) {
+    formData.append("dataJson", JSON.stringify(projectSnapshot));
+  }
+  const res = await fetch(apiUrl(`/api/projects/${projectId}/restore-media`), {
+    method: "POST",
+    body: formData,
+  });
+  if (!res.ok) {
+    throw await parseError(res, "Failed to re-sync media with server");
+  }
+  const data = await res.json();
+  return {
+    ok: Boolean(data.ok),
+    mediaUrl: resolveMediaUrl(data.mediaUrl),
+  };
+}
+
 export async function fetchJobStatus(projectId: string): Promise<JobStatusResponse> {
-  const res = await fetch(`/api/projects/${projectId}/status`);
-  if (!res.ok) throw new Error("Failed to poll status");
+  const res = await fetch(apiUrl(`/api/projects/${projectId}/status`), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to poll status");
   return res.json();
 }
 
 export async function fetchProject(projectId: string): Promise<ProjectData> {
-  const res = await fetch(`/api/projects/${projectId}`);
-  if (!res.ok) throw new Error("Failed to load project");
-  return res.json();
+  const res = await fetch(apiUrl(`/api/projects/${projectId}`), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to load project");
+  const data: ProjectData = await res.json();
+  return {
+    ...data,
+    mediaUrl: resolveMediaUrl(data.mediaUrl),
+  };
 }
 
 export async function saveProject(
@@ -82,13 +146,17 @@ export async function saveProject(
     styleConfig?: StyleConfig;
   }
 ): Promise<ProjectData> {
-  const res = await fetch(`/api/projects/${projectId}`, {
+  const res = await fetch(apiUrl(`/api/projects/${projectId}`), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error("Failed to save project");
-  return res.json();
+  if (!res.ok) throw await parseError(res, "Failed to save project");
+  const data: ProjectData = await res.json();
+  return {
+    ...data,
+    mediaUrl: resolveMediaUrl(data.mediaUrl),
+  };
 }
 
 export async function reprocessProjectLanguage(
@@ -98,11 +166,16 @@ export async function reprocessProjectLanguage(
 ): Promise<ProjectData> {
   const qs = new URLSearchParams({ scriptMode });
   if (targetLanguage) qs.set("targetLanguage", targetLanguage);
-  const res = await fetch(`/api/projects/${projectId}/reprocess-language?${qs.toString()}`, {
-    method: "POST",
-  });
-  if (!res.ok) throw new Error("Failed to switch language mode");
-  return res.json();
+  const res = await fetch(
+    apiUrl(`/api/projects/${projectId}/reprocess-language?${qs.toString()}`),
+    { method: "POST" }
+  );
+  if (!res.ok) throw await parseError(res, "Failed to switch language mode");
+  const data: ProjectData = await res.json();
+  return {
+    ...data,
+    mediaUrl: resolveMediaUrl(data.mediaUrl),
+  };
 }
 
 export async function exportVideo(
@@ -119,19 +192,17 @@ export async function exportVideo(
     enhanceColors: boolean;
   }
 ): Promise<ExportResponse> {
-  // Call backend directly to bypass Next.js rewrite proxy's ~30s socket timeout during Remotion renders
-  const res = await fetch(`${API_BASE_URL}/api/projects/${projectId}/export/video`, {
+  const res = await fetch(apiUrl(`/api/projects/${projectId}/export/video`), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: `Export failed (HTTP ${res.status})` }));
-    throw new Error(err.detail || "Export failed");
+    throw await parseError(res, "Export failed");
   }
   const data: ExportResponse = await res.json();
-  if (data.exportUrl && data.exportUrl.startsWith("/")) {
-    data.exportUrl = `${API_BASE_URL}${data.exportUrl}`;
+  if (data.exportUrl) {
+    data.exportUrl = resolveMediaUrl(data.exportUrl);
   }
   return data;
 }
@@ -150,32 +221,31 @@ export async function startExportVideo(
     enhanceColors: boolean;
   }
 ): Promise<ExportStartResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/projects/${projectId}/export/start`, {
+  const res = await fetch(apiUrl(`/api/projects/${projectId}/export/start`), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    const err = await res.json().catch(() => ({ detail: `Export failed (HTTP ${res.status})` }));
-    throw new Error(err.detail || "Export failed");
+    throw await parseError(res, "Export failed");
   }
   return res.json();
 }
 
 export async function fetchExportStatus(jobId: string): Promise<ExportStatusResponse> {
-  const res = await fetch(`${API_BASE_URL}/api/export/status/${jobId}`, {
+  const res = await fetch(apiUrl(`/api/export/status/${jobId}`), {
     cache: "no-store",
   });
   if (!res.ok) {
-    throw new Error(`Failed to fetch export status (HTTP ${res.status})`);
+    throw await parseError(res, "Failed to fetch export status");
   }
   const data: ExportStatusResponse = await res.json();
-  if (data.downloadUrl && data.downloadUrl.startsWith("/")) {
-    data.downloadUrl = `${API_BASE_URL}${data.downloadUrl}`;
+  if (data.downloadUrl) {
+    data.downloadUrl = resolveMediaUrl(data.downloadUrl);
   }
   return data;
 }
 
 export async function cancelExportVideo(jobId: string): Promise<void> {
-  await fetch(`${API_BASE_URL}/api/export/cancel/${jobId}`, { method: "POST" });
+  await fetch(apiUrl(`/api/export/cancel/${jobId}`), { method: "POST" });
 }

@@ -330,6 +330,66 @@ async def reprocess_language(
     return data
 
 
+@app.post("/api/projects/{project_id}/restore-media")
+async def restore_project_media(
+    project_id: str,
+    file: UploadFile = File(...),
+    dataJson: Optional[str] = Form(None),
+    db: AsyncSession = Depends(get_db),
+):
+    """Restore an uploaded media file after an ephemeral container reset."""
+    ext = Path(file.filename or ".mp4").suffix.lower()
+    if ext not in ALLOWED_VIDEO_EXTS and ext not in ALLOWED_AUDIO_EXTS:
+        ext = ".mp4"
+    media_type = "audio" if ext in ALLOWED_AUDIO_EXTS else "video"
+    safe_filename = f"{project_id}{ext}"
+    dest_path = UPLOADS_DIR / safe_filename
+    UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
+    with dest_path.open("wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
+    media_url = f"/uploads/{safe_filename}"
+    if rec:
+        rec.media_filename = safe_filename
+        rec.media_url = media_url
+        if dataJson:
+            try:
+                parsed = ProjectData.model_validate_json(dataJson)
+                parsed.mediaUrl = media_url
+                rec.data_json = parsed.model_dump_json()
+            except Exception:
+                pass
+        rec.updated_at = datetime.now(timezone.utc)
+        await db.commit()
+    elif dataJson:
+        try:
+            parsed = ProjectData.model_validate_json(dataJson)
+            parsed.mediaUrl = media_url
+            db.add(
+                ProjectRecord(
+                    id=project_id,
+                    title=parsed.title,
+                    media_type=parsed.mediaType or media_type,
+                    media_filename=safe_filename,
+                    media_url=media_url,
+                    duration=parsed.duration,
+                    language=parsed.language,
+                    script_mode=parsed.scriptMode,
+                    target_language=parsed.targetLanguage,
+                    data_json=parsed.model_dump_json(),
+                    status="ready",
+                    step="Ready",
+                    progress=100,
+                )
+            )
+            await db.commit()
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=f"Invalid project snapshot: {exc}")
+
+    return {"ok": True, "mediaUrl": media_url}
+
+
 @app.post("/api/projects/{project_id}/export/video", response_model=ExportResponse)
 async def export_video(
     project_id: str,
@@ -338,7 +398,13 @@ async def export_video(
 ):
     rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
     if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(
+            status_code=410,
+            detail={
+                "code": "MEDIA_EXPIRED",
+                "error_message": "Server storage reset after container sleep. Please re-upload your media file to export.",
+            },
+        )
     data = ProjectData.model_validate_json(rec.data_json)
 
     words = payload.words if payload.words is not None else data.words
@@ -352,6 +418,14 @@ async def export_video(
     )
 
     input_path = UPLOADS_DIR / rec.media_filename
+    if not input_path.exists() or not input_path.is_file():
+        raise HTTPException(
+            status_code=410,
+            detail={
+                "code": "MEDIA_EXPIRED",
+                "error_message": "Uploaded media file was cleared after container restart. Re-upload to continue export.",
+            },
+        )
     export_filename = f"eternaldraft-{project_id[:8]}-{uuid.uuid4().hex[:6]}.mp4"
     output_path = EXPORTS_DIR / export_filename
 
@@ -385,7 +459,7 @@ async def export_video(
                 enhance_colors=payload.enhanceColors,
             )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=str(exc))
+        raise HTTPException(status_code=500, detail={"error_message": str(exc)})
 
     return ExportResponse(
         exportUrl=f"/api/exports/{export_filename}",
@@ -503,7 +577,13 @@ async def start_export_video(
 ):
     rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
     if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+        raise HTTPException(
+            status_code=410,
+            detail={
+                "code": "MEDIA_EXPIRED",
+                "error_message": "Server storage reset after container sleep. Please re-upload your media file to export.",
+            },
+        )
     data = ProjectData.model_validate_json(rec.data_json)
 
     words = payload.words if payload.words is not None else data.words
@@ -517,6 +597,14 @@ async def start_export_video(
     )
 
     input_path = UPLOADS_DIR / rec.media_filename
+    if not input_path.exists() or not input_path.is_file():
+        raise HTTPException(
+            status_code=410,
+            detail={
+                "code": "MEDIA_EXPIRED",
+                "error_message": "Uploaded media file was cleared after container restart. Re-upload to continue export.",
+            },
+        )
     export_filename = f"eternaldraft-{project_id[:8]}-{uuid.uuid4().hex[:6]}.mp4"
     output_path = EXPORTS_DIR / export_filename
     download_name = _sanitize_download_name(data.title)

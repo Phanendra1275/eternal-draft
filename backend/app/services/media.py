@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -433,15 +434,83 @@ def _hex_to_ass_color(hex_color: str, alpha_0_to_1: float = 1.0) -> str:
     return f"&H{alpha_byte:02X}{b.upper()}{g.upper()}{r.upper()}"
 
 
+def get_container_memory_mb() -> int:
+    """Detect effective container/system RAM limit in MB (cgroup v2, cgroup v1, psutil, /proc/meminfo)."""
+    env_override = os.getenv("CONTAINER_MEMORY_MB", "").strip()
+    if env_override.isdigit():
+        return int(env_override)
+
+    limits: list[int] = []
+
+    # cgroup v2 memory limit
+    cg2 = Path("/sys/fs/cgroup/memory.max")
+    if cg2.exists():
+        try:
+            raw = cg2.read_text(encoding="utf-8").strip()
+            if raw.isdigit():
+                val = int(raw) // (1024 * 1024)
+                if 64 <= val < 1024 * 1024:
+                    limits.append(val)
+        except OSError:
+            pass
+
+    # cgroup v1 memory limit
+    cg1 = Path("/sys/fs/cgroup/memory/memory.limit_in_bytes")
+    if cg1.exists():
+        try:
+            raw = cg1.read_text(encoding="utf-8").strip()
+            if raw.isdigit():
+                val = int(raw) // (1024 * 1024)
+                if 64 <= val < 1024 * 1024:
+                    limits.append(val)
+        except OSError:
+            pass
+
+    # Optional psutil
+    try:
+        import psutil  # type: ignore[import-untyped]
+
+        limits.append(int(psutil.virtual_memory().total // (1024 * 1024)))
+    except Exception:
+        pass
+
+    # Linux /proc/meminfo fallback
+    meminfo = Path("/proc/meminfo")
+    if meminfo.exists():
+        try:
+            match = re.search(r"MemTotal:\s+(\d+)\s+kB", meminfo.read_text(encoding="utf-8"))
+            if match:
+                limits.append(int(match.group(1)) // 1024)
+        except OSError:
+            pass
+
+    return min(limits) if limits else 4096
+
+
+_TELUGU_RE = re.compile(r"[\u0C00-\u0C7F]")
+
+
+def _resolve_ass_font(font_family: str, has_telugu: bool) -> str:
+    if has_telugu:
+        # Prefer installed Linux/system Telugu font family so glyphs never render as boxes
+        telugu_preferred = ("Noto Sans Telugu", "Noto Serif Telugu", "Anek Telugu", "Ramabhadra", "Tiro Telugu")
+        if any(name.lower() in (font_family or "").lower() for name in telugu_preferred):
+            return font_family
+        return "Noto Sans Telugu"
+    return font_family or "Noto Sans"
+
+
 def generate_ass(
     words: list[WordItem],
     style: StyleConfig,
     width: int,
     height: int,
 ) -> str:
+    has_telugu = any(_TELUGU_RE.search(w.text or "") for w in words)
+    ass_font = _resolve_ass_font(style.fontFamily, has_telugu)
     primary_ass = _hex_to_ass_color(style.textColor, 1.0)
     highlight_ass = _hex_to_ass_color(style.highlightColor, 1.0)
-    outline_ass = _hex_to_ass_color(style.strokeColor, 1.0)
+    outline_ass = _hex_to_ass_color(style.strokeColor or "#000000", 1.0)
     bg_alpha = style.bgOpacity if style.bgColor != "transparent" else 0.0
     back_ass = _hex_to_ass_color(
         style.bgColor if style.bgColor != "transparent" else "#000000",
@@ -449,7 +518,10 @@ def generate_ass(
     )
     border_style = 3 if bg_alpha > 0.05 else 1
     y_px = int(round((style.yPosition / 100.0) * height))
-    font_size = max(24, int(round(style.fontSize * (height / 1280.0))))
+    x_px = int(round(((50.0 + float(style.xPosition or 0.0)) / 100.0) * width))
+    font_size = max(28, int(round(style.fontSize * (height / 1280.0))))
+    outline_px = max(2.0, float(style.strokeWidth or 2.0))
+    shadow_px = 3 if style.glowIntensity >= 10 else 2
 
     header = f"""[Script Info]
 ScriptType: v4.00+
@@ -460,15 +532,16 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{style.fontFamily},{font_size},{primary_ass},{highlight_ass},{outline_ass},{back_ass},-1,0,0,0,100,100,0,0,{border_style},{style.strokeWidth},2,5,48,48,24,1
+Style: Default,{ass_font},{font_size},{primary_ass},{highlight_ass},{outline_ass},{back_ass},-1,0,0,0,100,100,0,0,{border_style},{outline_px},{shadow_px},5,48,48,24,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     lines = group_words_into_lines(words, style.wordsPerLine)
-    is_txtfx = style.templateId.startswith("txt")
-    scale_pct = int(round(100 + 14 * max(0.0, style.intensity)))
-    blur_tag = "\\blur1.5" if style.glowIntensity >= 12 else ""
+    is_txtfx = style.templateId.startswith("txt") or style.templateId == "motion-orbit"
+    scale_pct = int(round(100 + 16 * max(0.0, style.intensity)))
+    glow_blur = min(4.0, round(style.glowIntensity / 8.0, 1)) if style.glowIntensity >= 8 else 0.0
+    blur_tag = f"\\blur{glow_blur}" if glow_blur > 0 else ""
 
     events: list[str] = []
     for line in lines:
@@ -480,11 +553,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 txt = _apply_transform(w.text, style.textTransform)
                 txt = txt.replace("{", "(").replace("}", ")")
                 if idx == active_idx:
-                    parts.append(f"{{\\c{highlight_ass}\\fscx{scale_pct}\\fscy{scale_pct}{blur_tag}}}{txt}{{\\r}}")
+                    parts.append(
+                        f"{{\\c{highlight_ass}\\3c{outline_ass}\\fscx{scale_pct}\\fscy{scale_pct}{blur_tag}}}{txt}{{\\r}}"
+                    )
                 else:
                     parts.append(txt)
             joiner = "\\N" if is_txtfx and len(parts) > 1 else " "
-            line_text = f"{{\\pos({width // 2},{y_px})}}" + joiner.join(parts)
+            line_text = f"{{\\pos({x_px},{y_px})}}" + joiner.join(parts)
             events.append(f"Dialogue: 0,{start_ts},{end_ts},Default,,0,0,0,,{line_text}")
 
     return header + "\n".join(events) + "\n"
@@ -502,6 +577,7 @@ async def export_burned_mp4(
     apply_auto_trim: bool = True,
     resolution: str = "1080p",
     enhance_colors: bool = True,
+    low_ram_mode: bool = False,
 ) -> float:
     src_probe = await probe_media(input_path) if media_type == "video" else {"width": 0, "height": 0}
     width, height = get_target_dimensions(
@@ -510,7 +586,12 @@ async def export_burned_mp4(
         int(src_probe.get("width") or 0),
         int(src_probe.get("height") or 0),
     )
-    crf = RESOLUTION_CRF.get(resolution, 17)
+    if low_ram_mode:
+        # Cap encoder footprint cleanly on 512MB-1GB containers
+        enc_args = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-threads", "2", "-pix_fmt", "yuv420p"]
+    else:
+        crf = RESOLUTION_CRF.get(resolution, 17)
+        enc_args = ["-c:v", "libx264", "-preset", "fast", "-crf", str(crf), "-pix_fmt", "yuv420p"]
     keep_segments = compute_keep_segments(duration, words, silences, apply_auto_trim)
     remapped_words = remap_words_for_export(words, keep_segments, apply_auto_trim)
     trimmed_duration = round(sum(e - s for s, e in keep_segments), 3)
@@ -519,14 +600,13 @@ async def export_burned_mp4(
     ass_content = generate_ass(remapped_words, style, width, height)
     ass_path.write_text(ass_content, encoding="utf-8")
 
-    # Escape path for ffmpeg ass filter on Windows
+    # Escape path for ffmpeg ass filter on Windows/Linux
     ass_filter_path = ass_path.as_posix().replace(":", "\\:")
 
     if media_type == "audio":
         bg_hex = style.canvasBg.lstrip("#")
         if len(bg_hex) != 6:
             bg_hex = "09090B"
-        # Trim audio segments and concat, then overlay on solid color canvas
         if len(keep_segments) == 1 and keep_segments[0][0] == 0.0 and abs(keep_segments[0][1] - duration) < 0.05:
             audio_filter = "[0:a]acopy[aout]"
         else:
@@ -552,26 +632,21 @@ async def export_burned_mp4(
             "[vout]",
             "-map",
             "[aout]",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            str(crf),
-            "-pix_fmt",
-            "yuv420p",
+            *enc_args,
             *BT709_COLOR_FLAGS,
             "-c:a",
             "aac",
             "-b:a",
-            "256k",
+            "192k" if low_ram_mode else "256k",
             "-shortest",
+            "-movflags",
+            "+faststart",
             str(output_path),
         ]
     else:
         enhance_chain = (
             ",eq=contrast=1.04:saturation=1.08:brightness=0.01,unsharp=5:5:0.45:5:5:0.0"
-            if enhance_colors
+            if (enhance_colors and not low_ram_mode)
             else ""
         )
         scale_pad = (
@@ -588,19 +663,14 @@ async def export_burned_mp4(
                 str(input_path),
                 "-vf",
                 vf,
-                "-c:v",
-                "libx264",
-                "-preset",
-                "fast",
-                "-crf",
-                str(crf),
-                "-pix_fmt",
-                "yuv420p",
+                *enc_args,
                 *BT709_COLOR_FLAGS,
                 "-c:a",
                 "aac",
                 "-b:a",
-                "256k",
+                "192k" if low_ram_mode else "256k",
+                "-movflags",
+                "+faststart",
                 str(output_path),
             ]
         else:
@@ -623,19 +693,14 @@ async def export_burned_mp4(
                 "[vout]",
                 "-map",
                 "[acat]",
-                "-c:v",
-                "libx264",
-                "-preset",
-                "fast",
-                "-crf",
-                str(crf),
-                "-pix_fmt",
-                "yuv420p",
+                *enc_args,
                 *BT709_COLOR_FLAGS,
                 "-c:a",
                 "aac",
                 "-b:a",
-                "256k",
+                "192k" if low_ram_mode else "256k",
+                "-movflags",
+                "+faststart",
                 str(output_path),
             ]
 
@@ -884,6 +949,32 @@ async def export_remotion_mp4(
     if cancel_event and cancel_event.is_set():
         raise asyncio.CancelledError("Export cancelled by user")
 
+    # Smart container RAM guard: low-RAM hosts (e.g. Render Free 512MB) use fast FFmpeg .ass engine
+    # automatically so exports succeed reliably without Chromium OOM crashes.
+    container_ram_mb = get_container_memory_mb()
+    force_remotion = os.getenv("REMOTION_FORCE", "0") == "1"
+    if not force_remotion and container_ram_mb <= 1024:
+        print(
+            f"[EXPORT] Low-RAM environment detected ({container_ram_mb} MB <= 1024 MB). "
+            "Using styled FFmpeg .ass engine for zero-crash export."
+        )
+        if progress_cb:
+            progress_cb({"status": "compositing", "percent": 40, "etaSeconds": 8})
+        return await export_burned_mp4(
+            input_path=input_path,
+            media_type=media_type,
+            duration=duration,
+            output_path=output_path,
+            temp_dir=temp_dir,
+            words=words,
+            silences=silences,
+            style=style,
+            apply_auto_trim=apply_auto_trim,
+            resolution=resolution,
+            enhance_colors=enhance_colors,
+            low_ram_mode=True,
+        )
+
     trimmed_media = await trim_media_only(
         input_path=input_path,
         media_type=media_type,
@@ -934,7 +1025,21 @@ async def export_remotion_mp4(
     frontend_dir = Path(__file__).resolve().parent.parent.parent.parent / "frontend"
     render_script = frontend_dir / "remotion" / "render.mjs"
     if not render_script.exists():
-        raise RuntimeError(f"Remotion render script not found at {render_script}")
+        print(f"[EXPORT] Remotion script missing at {render_script}; falling back to FFmpeg .ass")
+        return await export_burned_mp4(
+            input_path=input_path,
+            media_type=media_type,
+            duration=duration,
+            output_path=output_path,
+            temp_dir=temp_dir,
+            words=words,
+            silences=silences,
+            style=style,
+            apply_auto_trim=apply_auto_trim,
+            resolution=resolution,
+            enhance_colors=enhance_colors,
+            low_ram_mode=True,
+        )
 
     def _on_line(line: str) -> None:
         if not progress_cb:
@@ -963,35 +1068,55 @@ async def export_remotion_mp4(
         str(props_path),
         str(overlay_webm),
     ]
-    proc = await run_cmd_with_progress(cmd, on_stdout_line=_on_line, cancel_event=cancel_event)
-    if proc.returncode != 0:
-        raise RuntimeError(f"Remotion overlay render failed: {proc.stderr[-1500:]}")
+    try:
+        proc = await run_cmd_with_progress(cmd, on_stdout_line=_on_line, cancel_event=cancel_event)
+        if proc.returncode != 0:
+            raise RuntimeError(f"Remotion overlay render failed (exit {proc.returncode}): {proc.stderr[-1500:]}")
 
-    if cancel_event and cancel_event.is_set():
-        raise asyncio.CancelledError("Export cancelled by user")
+        if cancel_event and cancel_event.is_set():
+            raise asyncio.CancelledError("Export cancelled by user")
 
-    if progress_cb:
-        progress_cb({
-            "status": "compositing",
-            "currentFrame": total_frames_est,
-            "totalFrames": total_frames_est,
-            "percent": 96,
-            "etaSeconds": 2,
-        })
+        if progress_cb:
+            progress_cb({
+                "status": "compositing",
+                "currentFrame": total_frames_est,
+                "totalFrames": total_frames_est,
+                "percent": 96,
+                "etaSeconds": 2,
+            })
 
-    await composite_overlay_ffmpeg(
-        source_media=trimmed_media,
-        overlay_webm=overlay_webm,
-        output_path=output_path,
-        media_type=media_type,
-        duration=trimmed_duration,
-        target_w=target_w,
-        target_h=target_h,
-        target_fps=target_fps,
-        style=style,
-        resolution=resolution,
-        enhance_colors=enhance_colors,
-        was_trimmed=was_trimmed,
-    )
-
-    return trimmed_duration
+        await composite_overlay_ffmpeg(
+            source_media=trimmed_media,
+            overlay_webm=overlay_webm,
+            output_path=output_path,
+            media_type=media_type,
+            duration=trimmed_duration,
+            target_w=target_w,
+            target_h=target_h,
+            target_fps=target_fps,
+            style=style,
+            resolution=resolution,
+            enhance_colors=enhance_colors,
+            was_trimmed=was_trimmed,
+        )
+        return trimmed_duration
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
+        print(f"[EXPORT] Remotion failed ({exc}); falling back to styled FFmpeg .ass engine.")
+        if progress_cb:
+            progress_cb({"status": "compositing", "percent": 50, "etaSeconds": 8})
+        return await export_burned_mp4(
+            input_path=input_path,
+            media_type=media_type,
+            duration=duration,
+            output_path=output_path,
+            temp_dir=temp_dir,
+            words=words,
+            silences=silences,
+            style=style,
+            apply_auto_trim=apply_auto_trim,
+            resolution=resolution,
+            enhance_colors=enhance_colors,
+            low_ram_mode=True,
+        )

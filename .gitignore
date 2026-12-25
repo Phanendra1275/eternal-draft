@@ -21,6 +21,7 @@ env/
 .next/
 frontend/.next/
 frontend/out/
+frontend/.remotion-bundle/
 frontend/remotion/.bundle-cache/
 __pycache__/
 *.py[cod]

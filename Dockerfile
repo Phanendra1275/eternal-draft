@@ -5,6 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium \
     REMOTION_CHROME_EXECUTABLE=/usr/bin/chromium \
+    REMOTION_BUNDLE_DIR=/app/frontend/.remotion-bundle \
     REMOTION_CONCURRENCY=1 \
     STORAGE_DIR=/tmp/eternaldraft \
     PORT=7860
@@ -35,10 +36,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-# Install frontend Node dependencies required for @remotion/renderer and Remotion compositions
+# Install frontend Node dependencies and pre-bundle Remotion composition once during build
+# (avoids running Webpack inside every export job — saves ~600MB RAM in cloud containers)
 COPY frontend/package*.json ./frontend/
 RUN cd /app/frontend && npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 COPY frontend ./frontend
+RUN cd /app/frontend && node remotion/render.mjs --bundle-only /app/frontend/.remotion-bundle
 
 # Install backend Python dependencies
 COPY backend/requirements.txt ./backend/
