@@ -554,7 +554,9 @@ async function selectVideoEncoderConfig(
         width,
         height,
         bitrate,
+        bitrateMode: "variable",
         framerate: fps,
+        latencyMode: "quality",
         hardwareAcceleration,
         avc: { format: "avc" },
       };
@@ -623,11 +625,15 @@ async function waitForSeek(video: HTMLVideoElement, targetSec: number): Promise<
   }
   await new Promise<void>((resolve) => {
     const timer = window.setTimeout(resolve, 900);
-    const onDone = () => {
+    video.addEventListener("seeked", () => {
       window.clearTimeout(timer);
-      resolve();
-    };
-    video.addEventListener("seeked", onDone, { once: true });
+      // Wait one paint tick so Chromium commits the decoded frame to the compositor before drawImage
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => resolve());
+      } else {
+        resolve();
+      }
+    }, { once: true });
     try {
       video.currentTime = clamped;
     } catch {
@@ -717,13 +723,17 @@ async function exportWithWebCodecs(
         : null;
 
     const target = new ArrayBufferTarget();
+    const canUseRVFC =
+      Boolean(videoEl) &&
+      typeof (videoEl as HTMLVideoElement & { requestVideoFrameCallback?: unknown }).requestVideoFrameCallback === "function";
+
     const muxer = new Muxer({
       target,
       video: {
         codec: "avc",
         width,
         height,
-        frameRate: fps,
+        ...(canUseRVFC ? {} : { frameRate: fps }),
       },
       ...(audioSel && audioBuffer
         ? {
@@ -763,46 +773,230 @@ async function exportWithWebCodecs(
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("2D canvas context unavailable");
 
-    for (let i = 0; i < totalFrames; i++) {
-      if (opts.signal?.aborted) {
-        videoEncoder.close();
-        audioEncoder?.close();
-        throw new DOMException("Export cancelled", "AbortError");
+    let encodedFrames = 0;
+
+    if (canUseRVFC && videoEl) {
+      // Native frame-exact capture: requestVideoFrameCallback fires once per freshly decoded
+      // source video frame at exact source cadence (24/25/30/60fps) -> ZERO duplicates, ZERO seek stalls!
+      type RVFCMeta = { mediaTime: number };
+      type RVFCVideo = HTMLVideoElement & {
+        requestVideoFrameCallback: (cb: (now: number, meta: RVFCMeta) => void) => number;
+        cancelVideoFrameCallback?: (id: number) => void;
+      };
+      const rvfcVideo = videoEl as RVFCVideo;
+      // Play at 0.5x so Chromium's compositor & 2D canvas have ~2x time budget per source frame
+      // (timestamps come from metadata.mediaTime, so output speed stays exactly 1.0x with zero drops!).
+      rvfcVideo.playbackRate = 0.5;
+      // Attach minimally to the DOM so Chromium/Safari never throttle hardware decoding or rVFC
+      rvfcVideo.style.cssText = "position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+      document.body.appendChild(rvfcVideo);
+
+      if (keeps.length > 0 && keeps[0][0] > 0.04) {
+        await waitForSeek(rvfcVideo, keeps[0][0]);
+      } else {
+        await waitForSeek(rvfcVideo, 0);
       }
-      if (videoEncodeError) throw videoEncodeError;
 
-      const outTime = i / fps;
-      if (videoEl) {
-        const srcTime = mapTrimmedToSource(outTime, keeps);
-        await waitForSeek(videoEl, srcTime);
-      }
+      // Warm up font rasterizer + GPU canvas pipeline BEFORE starting playback so frame 0..5 never skip
+      drawVideoFrameWithTransform(ctx, width, height, rvfcVideo, opts.canvasBg, opts.style);
+      drawTemplateCaptionOverlay(ctx, width, height, 0, remappedWords, opts.style);
+      ctx.clearRect(0, 0, width, height);
 
-      drawVideoFrameWithTransform(ctx, width, height, videoEl, opts.canvasBg, opts.style);
-      drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+      let finished = false;
+      let keepIdx = 0;
+      let lastOutTime = -1;
+      let lastKeyframeOutTime = -10;
+      let rvfcHandle = 0;
+      let backpressurePaused = false;
+      let lastProgressAt = 0;
+      const estimatedTotalFrames = Math.max(1, Math.round(trimmedDuration * fps));
 
-      const frame = new VideoFrame(canvas, {
-        timestamp: i * frameDurUs,
-        duration: frameDurUs,
+      await new Promise<void>((resolve, reject) => {
+        const stopAll = (err?: unknown) => {
+          if (finished) return;
+          finished = true;
+          rvfcVideo.pause();
+          if (rvfcHandle && typeof rvfcVideo.cancelVideoFrameCallback === "function") {
+            try {
+              rvfcVideo.cancelVideoFrameCallback(rvfcHandle);
+            } catch {
+              // ignore
+            }
+          }
+          opts.signal?.removeEventListener("abort", onAbort);
+          rvfcVideo.removeEventListener("ended", onEnded);
+          rvfcVideo.removeEventListener("error", onErr);
+          window.clearInterval(watchdog);
+          if (err) reject(err);
+          else resolve();
+        };
+
+        const onAbort = () => stopAll(new DOMException("Export cancelled", "AbortError"));
+        const onEnded = () => stopAll();
+        const onErr = () => stopAll(new Error("Video decoding error during export"));
+
+        let lastCallbackWall = performance.now();
+        const watchdog = window.setInterval(() => {
+          if (finished || backpressurePaused) return;
+          // If playback reached the tail of the video without firing ended, finalize cleanly
+          if (rvfcVideo.ended || rvfcVideo.currentTime >= sourceDur - 0.05) {
+            stopAll();
+            return;
+          }
+          if (performance.now() - lastCallbackWall > 10_000) {
+            stopAll(new Error("Timed out waiting for decoded video frame"));
+          }
+        }, 1000);
+
+        opts.signal?.addEventListener("abort", onAbort, { once: true });
+        rvfcVideo.addEventListener("ended", onEnded, { once: true });
+        rvfcVideo.addEventListener("error", onErr, { once: true });
+
+        const onFrame = (_now: number, metadata: RVFCMeta) => {
+          if (finished) return;
+          lastCallbackWall = performance.now();
+
+          if (opts.signal?.aborted) {
+            stopAll(new DOMException("Export cancelled", "AbortError"));
+            return;
+          }
+          if (videoEncodeError) {
+            stopAll(videoEncodeError);
+            return;
+          }
+
+          const srcTime = metadata.mediaTime;
+          while (keepIdx < keeps.length && srcTime > keeps[keepIdx][1] + 0.01) {
+            keepIdx++;
+          }
+          if (keepIdx >= keeps.length) {
+            stopAll();
+            return;
+          }
+          if (srcTime < keeps[keepIdx][0] - 0.02) {
+            rvfcVideo.currentTime = keeps[keepIdx][0];
+            rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+            return;
+          }
+
+          const outTime = mapSourceToTrimmed(srcTime, keeps);
+          // Reject any non-monotonic / duplicate frame timestamp mathematically
+          if (lastOutTime >= 0 && outTime <= lastOutTime + 0.008) {
+            rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+            return;
+          }
+
+          const timestampUs = lastOutTime < 0 ? 0 : Math.round(outTime * 1_000_000);
+          const durationUs =
+            lastOutTime < 0
+              ? 40_000
+              : Math.max(16_000, Math.min(100_000, Math.round((outTime - lastOutTime) * 1_000_000)));
+
+          drawVideoFrameWithTransform(ctx, width, height, rvfcVideo, opts.canvasBg, opts.style);
+          drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+
+          const isKeyFrame = encodedFrames === 0 || outTime - lastKeyframeOutTime >= 1.0;
+          const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
+          videoEncoder.encode(frame, { keyFrame: isKeyFrame });
+          frame.close();
+
+          if (isKeyFrame) lastKeyframeOutTime = outTime;
+          lastOutTime = outTime;
+          encodedFrames++;
+
+          const nowMs = performance.now();
+          if (nowMs - lastProgressAt >= 180 || outTime >= trimmedDuration - 0.08) {
+            lastProgressAt = nowMs;
+            const prog = Math.max(0, Math.min(0.98, outTime / trimmedDuration));
+            const elapsedSec = Math.max(0.1, (nowMs - t0) / 1000);
+            opts.onProgress({
+              currentFrame: encodedFrames,
+              totalFrames: Math.max(encodedFrames, estimatedTotalFrames),
+              percent: Math.min(97, Math.round(prog * 96)),
+              renderFps: Math.round(encodedFrames / elapsedSec),
+              etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+            });
+          }
+
+          if (srcTime >= sourceDur - 0.03) {
+            stopAll();
+            return;
+          }
+
+          // Backpressure guard: pause source playback briefly if encoder queue fills up so zero frames drop
+          if (videoEncoder.encodeQueueSize > 12 && !backpressurePaused) {
+            backpressurePaused = true;
+            rvfcVideo.pause();
+            const drain = () => {
+              if (finished) return;
+              if (videoEncoder.encodeQueueSize <= 4) {
+                backpressurePaused = false;
+                lastCallbackWall = performance.now();
+                rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+                rvfcVideo.play().catch((e) => stopAll(e));
+              } else {
+                window.setTimeout(drain, 15);
+              }
+            };
+            window.setTimeout(drain, 15);
+            return;
+          }
+
+          rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+        };
+
+        rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+        rvfcVideo.play().catch((err) => stopAll(err));
       });
-      videoEncoder.encode(frame, { keyFrame: i % 60 === 0 });
-      frame.close();
+    } else {
+      // Fallback for audio-only exports or legacy browsers without requestVideoFrameCallback
+      for (let i = 0; i < totalFrames; i++) {
+        if (opts.signal?.aborted) {
+          videoEncoder.close();
+          audioEncoder?.close();
+          throw new DOMException("Export cancelled", "AbortError");
+        }
+        if (videoEncodeError) throw videoEncodeError;
 
-      // Simple backpressure guard so GPU queue never balloons
-      while (videoEncoder.encodeQueueSize > 8) {
-        await new Promise((r) => setTimeout(r, 8));
-      }
+        const outTime = i / fps;
+        if (videoEl) {
+          const srcTime = mapTrimmedToSource(outTime, keeps);
+          await waitForSeek(videoEl, srcTime);
+        }
 
-      if (i % 2 === 0 || i === totalFrames - 1) {
-        const prog = (i + 1) / totalFrames;
-        const elapsedSec = Math.max(0.1, (performance.now() - t0) / 1000);
-        opts.onProgress({
-          currentFrame: i + 1,
-          totalFrames,
-          percent: Math.min(97, Math.round(prog * 96)),
-          renderFps: Math.round((i + 1) / elapsedSec),
-          etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+        drawVideoFrameWithTransform(ctx, width, height, videoEl, opts.canvasBg, opts.style);
+        drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+
+        const frame = new VideoFrame(canvas, {
+          timestamp: i * frameDurUs,
+          duration: frameDurUs,
         });
+        videoEncoder.encode(frame, { keyFrame: i % 30 === 0 });
+        frame.close();
+        encodedFrames++;
+
+        while (videoEncoder.encodeQueueSize > 8) {
+          await new Promise((r) => setTimeout(r, 8));
+        }
+
+        if (i % 2 === 0 || i === totalFrames - 1) {
+          const prog = (i + 1) / totalFrames;
+          const elapsedSec = Math.max(0.1, (performance.now() - t0) / 1000);
+          opts.onProgress({
+            currentFrame: i + 1,
+            totalFrames,
+            percent: Math.min(97, Math.round(prog * 96)),
+            renderFps: Math.round((i + 1) / elapsedSec),
+            etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+          });
+        }
       }
+    }
+
+    if (opts.signal?.aborted) {
+      videoEncoder.close();
+      audioEncoder?.close();
+      throw new DOMException("Export cancelled", "AbortError");
     }
 
     // Encode trimmed audio segments in planar f32 chunks matching keepSegments
@@ -854,10 +1048,10 @@ async function exportWithWebCodecs(
     const downloadUrl = URL.createObjectURL(mp4Blob);
 
     opts.onProgress({
-      currentFrame: totalFrames,
-      totalFrames,
+      currentFrame: encodedFrames || totalFrames,
+      totalFrames: encodedFrames || totalFrames,
       percent: 100,
-      renderFps: Math.round(totalFrames / Math.max(0.1, (performance.now() - t0) / 1000)),
+      renderFps: Math.round((encodedFrames || totalFrames) / Math.max(0.1, (performance.now() - t0) / 1000)),
       etaSeconds: 0,
     });
 
@@ -873,6 +1067,8 @@ async function exportWithWebCodecs(
     };
   } finally {
     if (videoEl) {
+      videoEl.pause();
+      videoEl.remove();
       videoEl.src = "";
       videoEl.load();
     }

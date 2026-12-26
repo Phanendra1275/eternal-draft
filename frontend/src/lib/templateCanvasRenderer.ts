@@ -612,7 +612,7 @@ export function drawTemplateCaptionOverlay(
     const fsMain = fitTextSize(ctx, mainTxt, baseHero * mainMult, maxW, "900", false, mainFont, minPx);
     const mainY = cy - (subTxt ? fsMain * 0.08 : 0);
     const mainScale = isOutside ? 1 : 0.92 + 0.08 * easeOutCubic(lineFrame / 22);
-    if (isOutside || lineFrame >= 16) {
+    if (isOutside || lineFrame >= 11) {
       drawStyledText(ctx, mainTxt, cx, mainY, {
         font: mainFont, sizePx: fsMain, weight: "900", fill: mainColor,
         glowColor: mainGlow ? mainColor : undefined, glowBlur: mainGlow ? glow * 0.85 : 0,
@@ -623,7 +623,7 @@ export function drawTemplateCaptionOverlay(
       drawRandomRevealText(ctx, mainTxt, cx, mainY, {
         font: mainFont, sizePx: fsMain, fill: mainColor,
         glowColor: mainGlow ? mainColor : undefined, glowBlur: mainGlow ? glow * 0.85 : 0,
-        lineFrame, spread: 7, dur: 9,
+        lineFrame, spread: 4, dur: 6,
       });
     }
     if (subTxt) {
