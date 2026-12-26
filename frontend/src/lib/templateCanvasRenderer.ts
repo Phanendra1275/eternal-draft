@@ -5,14 +5,15 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function easeOutCubic(t: number): number {
+// Matches Remotion AE_EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1)
+function easeAEOut(t: number): number {
   const p = clamp(t, 0, 1);
-  return 1 - Math.pow(1 - p, 3);
+  return 1 - Math.pow(1 - p, 4.2);
 }
 
 function easeOutBack(t: number): number {
   const p = clamp(t, 0, 1);
-  const c1 = 1.70158;
+  const c1 = 1.65;
   const c3 = c1 + 1;
   return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2);
 }
@@ -79,41 +80,54 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r},${g},${b},${clamp(alpha, 0, 1).toFixed(3)})`;
 }
 
+interface DrawTextOpts {
+  font: string;
+  sizePx: number;
+  weight?: string;
+  italic?: boolean;
+  fill: string;
+  glowColor?: string;
+  glowBlur?: number;
+  glowAlpha?: number;
+  strokeColor?: string;
+  strokeWidth?: number;
+  shadowOffsetY?: number;
+  shadowBlur?: number;
+  shadowAlpha?: number;
+  shinePhase?: number; // 0..1 right-to-left diagonal shine
+  shineColor?: string;
+  scaleX?: number;
+  scaleY?: number;
+  rotateRad?: number;
+  alpha?: number;
+  blurPx?: number;
+  align?: CanvasTextAlign;
+  letterSpacingPx?: number;
+  clipRevealFrac?: number; // 0..1 left-to-right wipe
+}
+
 /**
- * Draw crisp text with optional outer bloom glow, deep drop shadow, stroke,
- * and diagonal AE-style specular light sweep sheen.
+ * Draw crisp studio text with true multi-pass drop shadow (opaque fill so Canvas 2D
+ * does NOT multiply shadow alpha by 0.001!), soft colored glow bloom, optional stroke,
+ * Gaussian blur, clip wipe, and diagonal 115deg AE CC Light Sweep sheen.
  */
 function drawStyledText(
   ctx: CanvasRenderingContext2D,
   text: string,
   x: number,
   y: number,
-  opts: {
-    font: string;
-    sizePx: number;
-    weight?: string;
-    italic?: boolean;
-    fill: string;
-    glowColor?: string;
-    glowBlur?: number;
-    strokeColor?: string;
-    strokeWidth?: number;
-    shadowOffsetY?: number;
-    shadowBlur?: number;
-    shinePhase?: number; // 0..1 right-to-left diagonal shine
-    shineColor?: string;
-    scaleX?: number;
-    scaleY?: number;
-    rotateRad?: number;
-    alpha?: number;
-    align?: CanvasTextAlign;
-  }
+  opts: DrawTextOpts
 ): void {
   if (!text) return;
+  const alpha = clamp(opts.alpha ?? 1, 0, 1);
+  if (alpha <= 0.01) return;
+
   const weight = opts.weight || "900";
   const prefix = opts.italic ? "italic " : "";
+  const extraSpace = opts.letterSpacingPx ?? 0;
+
   ctx.save();
-  ctx.globalAlpha = clamp(opts.alpha ?? 1, 0, 1);
+  ctx.globalAlpha *= alpha;
   ctx.translate(x, y);
   if (opts.rotateRad) ctx.rotate(opts.rotateRad);
   if ((opts.scaleX ?? 1) !== 1 || (opts.scaleY ?? 1) !== 1) {
@@ -125,56 +139,83 @@ function drawStyledText(
   ctx.lineJoin = "round";
   ctx.miterLimit = 2;
 
-  const w = Math.max(20, ctx.measureText(text).width);
-
-  // Pass 1: Deep drop shadow for contrast over bright footage
-  ctx.shadowColor = "rgba(0,0,0,0.86)";
-  ctx.shadowBlur = opts.shadowBlur ?? Math.max(6, opts.sizePx * 0.16);
-  ctx.shadowOffsetX = 0;
-  ctx.shadowOffsetY = opts.shadowOffsetY ?? Math.max(3, opts.sizePx * 0.06);
-  if (opts.strokeColor && (opts.strokeWidth ?? 0) > 0) {
-    ctx.lineWidth = opts.strokeWidth!;
-    ctx.strokeStyle = opts.strokeColor;
-    ctx.strokeText(text, 0, 0);
-  } else {
-    ctx.fillStyle = "rgba(0,0,0,0.001)";
-    ctx.fillText(text, 0, 0);
+  const supportsLetterSpacing = "letterSpacing" in ctx;
+  if (supportsLetterSpacing) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+      extraSpace !== 0 ? `${extraSpace.toFixed(1)}px` : "0px";
   }
 
-  // Pass 2: Soft colored glow bloom (when requested)
-  if (opts.glowColor && (opts.glowBlur ?? 0) > 1) {
+  const measuredW = Math.max(20, ctx.measureText(text).width);
+  if (typeof opts.clipRevealFrac === "number") {
+    const f = clamp(opts.clipRevealFrac, 0, 1);
+    if (f <= 0.005) {
+      ctx.restore();
+      return;
+    }
+    const leftEdge = opts.align === "left" ? -16 : -measuredW * 0.56 - 16;
+    ctx.beginPath();
+    ctx.rect(leftEdge, -opts.sizePx * 1.1, (measuredW * 1.12 + 32) * f, opts.sizePx * 2.2);
+    ctx.clip();
+  }
+
+  const blurPx = opts.blurPx ?? 0;
+
+  // Pass 1: Real deep cinema drop shadow (opaque fill so Canvas 2D renders full 0.88 shadow alpha!)
+  const shadAlpha = opts.shadowAlpha ?? 0.88;
+  if (shadAlpha > 0.02) {
+    ctx.shadowColor = `rgba(0,0,0,${shadAlpha.toFixed(2)})`;
+    ctx.shadowBlur = opts.shadowBlur ?? Math.max(10, opts.sizePx * 0.16);
     ctx.shadowOffsetX = 0;
-    ctx.shadowOffsetY = 0;
-    ctx.shadowColor = hexToRgba(opts.glowColor, 0.78);
-    ctx.shadowBlur = opts.glowBlur!;
+    ctx.shadowOffsetY = opts.shadowOffsetY ?? Math.max(4, opts.sizePx * 0.055);
+    if (opts.strokeColor && (opts.strokeWidth ?? 0) > 0) {
+      ctx.lineWidth = opts.strokeWidth!;
+      ctx.strokeStyle = opts.strokeColor;
+      ctx.strokeText(text, 0, 0);
+    }
     ctx.fillStyle = opts.fill;
     ctx.fillText(text, 0, 0);
   }
 
-  // Pass 3: Razor-sharp core fill with optional CC Light Sweep gradient sheen
+  // Pass 2: Soft colored outer glow bloom + fast feathered entrance bloom (avoids slow
+  // full-canvas CPU ctx.filter blur convolutions so rVFC maintains 100% native 25/30fps smoothness!)
+  const effectiveGlowBlur = Math.max(opts.glowBlur ?? 0, blurPx > 0.3 ? blurPx * 2.2 : 0);
+  const effectiveGlowColor = opts.glowColor || (blurPx > 0.3 ? opts.fill : undefined);
+  if (effectiveGlowColor && effectiveGlowBlur > 1) {
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.shadowColor = hexToRgba(effectiveGlowColor, opts.glowAlpha ?? (opts.glowColor ? 0.82 : 0.65));
+    ctx.shadowBlur = effectiveGlowBlur;
+    ctx.fillStyle = opts.fill;
+    ctx.fillText(text, 0, 0);
+  }
+
+  // Pass 3: Razor-sharp core fill + optional 115deg diagonal CC Light Sweep sheen
   ctx.shadowColor = "transparent";
   ctx.shadowBlur = 0;
   ctx.shadowOffsetY = 0;
 
   if (typeof opts.shinePhase === "number" && opts.shineColor) {
-    // Move bright highlight band smoothly from RIGHT edge -> LEFT edge
-    const bandCenter = (1 - clamp(opts.shinePhase, 0, 1)) * (w * 1.4) - w * 0.7;
-    const bandHalf = Math.max(18, w * 0.18);
+    // Soft diagonal specular highlight sweeping smoothly across the word (115deg)
+    const p = clamp(opts.shinePhase, 0, 1);
+    const bandCenter = (0.5 - p) * (measuredW * 1.5);
+    const bandHalf = Math.max(26, measuredW * 0.22);
+    const slope = opts.sizePx * 0.34;
     const grad = ctx.createLinearGradient(
-      bandCenter - bandHalf,
-      -opts.sizePx * 0.5,
-      bandCenter + bandHalf,
-      opts.sizePx * 0.5
+      bandCenter - bandHalf - slope,
+      -opts.sizePx * 0.55,
+      bandCenter + bandHalf + slope,
+      opts.sizePx * 0.55
     );
     grad.addColorStop(0, opts.fill);
-    grad.addColorStop(0.36, opts.fill);
+    grad.addColorStop(0.32, opts.fill);
     grad.addColorStop(0.5, opts.shineColor);
-    grad.addColorStop(0.64, opts.fill);
+    grad.addColorStop(0.68, opts.fill);
     grad.addColorStop(1, opts.fill);
     ctx.fillStyle = grad;
   } else {
     ctx.fillStyle = opts.fill;
   }
+
   ctx.fillText(text, 0, 0);
   ctx.restore();
 }
@@ -197,9 +238,26 @@ function drawRoundedRectPath(
   ctx.closePath();
 }
 
-/**
- * Draw per-character randomized fade/blur (matches AE Randomize Order in TxtfxRenderer).
- */
+/** Per-grapheme layout helper keeping exact character metrics aligned with center draw */
+function measureGraphemeLayout(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  font: string,
+  sizePx: number,
+  weight: string,
+  italic: boolean
+): { chars: string[]; widths: number[]; totalW: number } {
+  const prefix = italic ? "italic " : "";
+  ctx.save();
+  ctx.font = `${prefix}${weight} ${sizePx}px ${font}`;
+  const chars = splitGraphemes(text);
+  const widths = chars.map((ch) => ctx.measureText(ch).width);
+  const totalW = widths.reduce((a, b) => a + b, 0);
+  ctx.restore();
+  return { chars, widths, totalW };
+}
+
+/** 1. AE Randomized Per-Letter Opacity + Blur Fade (TXT 1, 5, 6, 7, 8, 9, 10, 13, 15) */
 function drawRandomRevealText(
   ctx: CanvasRenderingContext2D,
   text: string,
@@ -217,29 +275,36 @@ function drawRandomRevealText(
     delay?: number;
     dur?: number;
     spread?: number;
+    blur?: number;
+    intensity?: number;
     seed?: number;
+    scale?: number;
     scaleX?: number;
   }
 ): void {
   const weight = opts.weight || "900";
-  const prefix = opts.italic ? "italic " : "";
+  const { chars, widths, totalW } = measureGraphemeLayout(
+    ctx,
+    text,
+    opts.font,
+    opts.sizePx,
+    weight,
+    Boolean(opts.italic)
+  );
   ctx.save();
-  ctx.font = `${prefix}${weight} ${opts.sizePx}px ${opts.font}`;
-  const chars = splitGraphemes(text);
-  const widths = chars.map((ch) => ctx.measureText(ch).width);
-  const totalW = widths.reduce((a, b) => a + b, 0);
   ctx.translate(cx, cy);
-  if ((opts.scaleX ?? 1) !== 1) ctx.scale(opts.scaleX ?? 1, 1);
+  ctx.scale((opts.scaleX ?? 1) * (opts.scale ?? 1), opts.scale ?? 1);
   let cursor = -totalW / 2;
   const delay = opts.delay ?? 0;
-  const dur = opts.dur ?? 9;
-  const spread = opts.spread ?? 7;
+  const dur = opts.dur ?? 8;
+  const spread = opts.spread ?? 6;
+  const maxBlur = opts.blur ?? 0;
+  const intensity = opts.intensity ?? 1;
   const seed = opts.seed ?? 54;
   chars.forEach((ch, i) => {
-    const p = easeOutCubic((opts.lineFrame - (delay + randOrder(i, seed) * spread)) / dur);
-    const midX = cursor + widths[i] / 2;
-    if (p > 0.01) {
-      drawStyledText(ctx, ch, midX, 0, {
+    const p = easeAEOut((opts.lineFrame - (delay + randOrder(i, seed) * spread)) / dur);
+    if (p > 0.01 && ch !== " ") {
+      drawStyledText(ctx, ch, cursor + widths[i] / 2, 0, {
         font: opts.font,
         sizePx: opts.sizePx,
         weight,
@@ -248,6 +313,140 @@ function drawRandomRevealText(
         glowColor: opts.glowColor,
         glowBlur: opts.glowBlur,
         alpha: p,
+        blurPx: maxBlur > 0 ? (1 - p) * maxBlur * intensity : 0,
+      });
+    }
+    cursor += widths[i];
+  });
+  ctx.restore();
+}
+
+/** 2. AE Smooth Ramp-Up Cascade (scale 0.72->1, blur 7->0, rise) (TXT 5, 7, 8, 9, 12, 15, 20, 21) */
+function drawRampCharsText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  opts: {
+    font: string;
+    sizePx: number;
+    weight?: string;
+    italic?: boolean;
+    fill: string;
+    glowColor?: string;
+    glowBlur?: number;
+    lineFrame: number;
+    delay?: number;
+    step?: number;
+    dur?: number;
+    startScale?: number;
+    blur?: number;
+    risePx?: number;
+    intensity?: number;
+    scaleFactor: number;
+  }
+): void {
+  const weight = opts.weight || "400";
+  const { chars, widths, totalW } = measureGraphemeLayout(
+    ctx,
+    text,
+    opts.font,
+    opts.sizePx,
+    weight,
+    Boolean(opts.italic)
+  );
+  ctx.save();
+  ctx.translate(cx, cy);
+  let cursor = -totalW / 2;
+  const delay = opts.delay ?? 4;
+  const step = opts.step ?? 1.4;
+  const dur = opts.dur ?? 12;
+  const startScale = opts.startScale ?? 0.72;
+  const maxBlur = opts.blur ?? 6;
+  const risePx = (opts.risePx ?? 8) * opts.scaleFactor;
+  const intensity = opts.intensity ?? 1;
+
+  chars.forEach((ch, i) => {
+    const p = easeAEOut((opts.lineFrame - (delay + i * step)) / dur);
+    if (p > 0.01 && ch !== " ") {
+      const sc = startScale + (1 - startScale) * p;
+      const ty = (1 - p) * risePx * intensity;
+      drawStyledText(ctx, ch, cursor + widths[i] / 2, ty, {
+        font: opts.font,
+        sizePx: opts.sizePx,
+        weight,
+        italic: opts.italic,
+        fill: opts.fill,
+        glowColor: opts.glowColor,
+        glowBlur: opts.glowBlur,
+        alpha: p,
+        scaleX: sc,
+        scaleY: sc,
+        blurPx: (1 - p) * maxBlur * intensity,
+      });
+    }
+    cursor += widths[i];
+  });
+  ctx.restore();
+}
+
+/** 3. AE Per-Character Rotation Wave Pop (TXT 3, 4, 16) */
+function drawRotateCharsText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  cx: number,
+  cy: number,
+  opts: {
+    font: string;
+    sizePx: number;
+    weight?: string;
+    fill: string;
+    glowColor?: string;
+    glowBlur?: number;
+    lineFrame: number;
+    delay?: number;
+    step?: number;
+    dur?: number;
+    fromDeg?: number;
+    fromY?: number;
+    fromX?: number;
+    startScale?: number;
+    intensity?: number;
+    scaleFactor: number;
+  }
+): void {
+  const weight = opts.weight || "900";
+  const { chars, widths, totalW } = measureGraphemeLayout(ctx, text, opts.font, opts.sizePx, weight, false);
+  ctx.save();
+  ctx.translate(cx, cy);
+  let cursor = -totalW / 2;
+  const delay = opts.delay ?? 0;
+  const step = opts.step ?? 1.5;
+  const dur = opts.dur ?? 13;
+  const fromDeg = opts.fromDeg ?? 28;
+  const fromY = (opts.fromY ?? 22) * opts.scaleFactor;
+  const fromX = (opts.fromX ?? 0) * opts.scaleFactor;
+  const startScale = opts.startScale ?? 0.35;
+  const intensity = opts.intensity ?? 1;
+
+  chars.forEach((ch, i) => {
+    const p = easeAEOut((opts.lineFrame - (delay + i * step)) / dur);
+    if (p > 0.01 && ch !== " ") {
+      const deg = (1 - p) * fromDeg * intensity;
+      const sc = startScale + (1 - startScale) * p;
+      const tx = (1 - p) * fromX * intensity;
+      const ty = (1 - p) * fromY * intensity;
+      drawStyledText(ctx, ch, cursor + widths[i] / 2 + tx, ty, {
+        font: opts.font,
+        sizePx: opts.sizePx,
+        weight,
+        fill: opts.fill,
+        glowColor: opts.glowColor,
+        glowBlur: opts.glowBlur,
+        alpha: p,
+        scaleX: sc,
+        scaleY: sc,
+        rotateRad: (deg * Math.PI) / 180,
       });
     }
     cursor += widths[i];
@@ -257,8 +456,9 @@ function drawRandomRevealText(
 
 /**
  * Draw exact TXTFX / Motion Orbit / Fluxo / Promo animated caption overlay on Canvas 2D.
- * Mirrors CaptionComposition.tsx + TxtfxRenderer.tsx + MotionOrbitTemplate.tsx so every
- * browser WebCodecs MP4 export looks crisp, vibrant, and template-faithful on Vercel & 512MB hosts.
+ * Mirrors CaptionComposition.tsx + TxtfxRenderer.tsx + MotionOrbitTemplate.tsx with full
+ * multi-pass shadows, Gaussian blur-ins, per-character AE cascades, glow blooms, and
+ * 115deg diagonal CC Light Sweep shines.
  */
 export function drawTemplateCaptionOverlay(
   ctx: CanvasRenderingContext2D,
@@ -307,13 +507,13 @@ export function drawTemplateCaptionOverlay(
   const isOutside = currentTime < lineStart || currentTime >= lineEnd + 0.16;
   const exitAlpha = isOutside
     ? 1
-    : currentTime > lineEnd - 0.02
-      ? clamp(1 - (currentTime - (lineEnd - 0.02)) / 0.16, 0, 1)
+    : currentTime > lineEnd - 0.04
+      ? clamp(1 - (currentTime - (lineEnd - 0.04)) / 0.18, 0, 1)
       : 1;
 
-  // Smooth right-to-left diagonal shine phase (loops every ~2.4s)
-  const shineCycle = ((currentTime - lineStart) * speed) % 2.4;
-  const shinePhase = clamp(shineCycle / 1.65, 0, 1);
+  // Exact Remotion CC Light Sweep cadence: 56 frames sweep + 24 frames calm pause
+  const shineCycleFrames = Math.max(0, lineFrame - 4) % 80;
+  const shinePhase = isOutside ? 0.42 : easeAEOut(clamp(shineCycleFrames / 56, 0, 1));
 
   const w0 = line[0]?.text ?? "";
   const w1 = line[1]?.text ?? "";
@@ -333,7 +533,7 @@ export function drawTemplateCaptionOverlay(
   const cx = ((50 + (style.xPosition ?? 0)) / 100) * width;
   const cy = (style.yPosition / 100) * height;
   const maxW = width * 0.82;
-  const baseHero = Math.round((style.fontSize || 48) * scaleFactor * 2.15);
+  const baseHero = Math.round((style.fontSize || 48) * scaleFactor * 2.25);
   const minPx = Math.round(24 * scaleFactor);
   const gapScale = isTelugu ? 1.25 : 1.0;
 
@@ -371,7 +571,7 @@ export function drawTemplateCaptionOverlay(
       const heroTxt = isTelugu ? heroWord.text : heroWord.text.toUpperCase();
 
       // Yellow tilted elliptical orbital ring drawing behind stack
-      const orbitProg = isOutside ? 1 : easeOutCubic(lineFrame / 22);
+      const orbitProg = isOutside ? 1 : easeAEOut(lineFrame / 22);
       ctx.save();
       ctx.translate(cx, cy + 4 * scaleFactor);
       ctx.rotate((-11 * Math.PI) / 180);
@@ -386,7 +586,7 @@ export function drawTemplateCaptionOverlay(
       ctx.restore();
 
       const p1 = isOutside ? 1 : easeOutBack(lineFrame / 14);
-      const p2 = isOutside ? 1 : easeOutCubic((lineFrame - 3) / 10);
+      const p2 = isOutside ? 1 : easeAEOut((lineFrame - 3) / 10);
       const fs1 = l1Txt ? fitTextSize(ctx, l1Txt, baseOrbitHero * 0.72, maxW, "700", false, F_ROUNDED, minPx) : 0;
       const fs2 = l2Txt ? fitTextSize(ctx, l2Txt, baseOrbitHero * 0.88, maxW, "700", false, F_IMPACT, minPx) : 0;
       const fs3 = fitTextSize(ctx, heroTxt, baseOrbitHero * 1.24, maxW, "900", false, F_IMPACT, minPx);
@@ -396,24 +596,44 @@ export function drawTemplateCaptionOverlay(
       const y3 = cy + (fs2 * 0.54 + fs3 * 0.52) * gapScale;
 
       if (l1Txt) {
-        drawStyledText(ctx, l1Txt, cx, l1Txt && !l2Txt ? cy - fs3 * 0.55 * gapScale : y1, {
+        drawStyledText(ctx, l1Txt, cx, !l2Txt ? cy - fs3 * 0.55 * gapScale : y1, {
           font: F_ROUNDED, sizePx: fs1, weight: "700", fill: "#A3E635",
           strokeColor: "#111827", strokeWidth: 4 * scaleFactor,
           scaleX: 0.6 + 0.4 * p1, scaleY: 0.6 + 0.4 * p1, alpha: clamp(p1 * 1.4, 0, 1),
         });
       }
       if (l2Txt) {
-        drawStyledText(ctx, l2Txt, cx, y2, {
-          font: F_IMPACT, sizePx: fs2, weight: "700", fill: "#FFFFFF",
-          alpha: p2,
+        drawStyledText(ctx, l2Txt, cx, y2 + (1 - p2) * 14 * scaleFactor, {
+          font: F_IMPACT, sizePx: fs2, weight: "700", fill: "#FFFFFF", alpha: p2,
         });
       }
-      drawStyledText(ctx, heroTxt, cx, y3, {
-        font: F_IMPACT, sizePx: fs3, weight: "900", fill: "#8B5CF6",
-        strokeColor: "#1E1B4B", strokeWidth: 5 * scaleFactor,
-        glowColor: "#8B5CF6", glowBlur: 14 * scaleFactor,
-        shinePhase: isOutside ? 0.45 : shinePhase, shineColor: "#DDD6FE",
-      });
+      // Hero word letter-by-letter pop reveal
+      if (isOutside) {
+        drawStyledText(ctx, heroTxt, cx, y3, {
+          font: F_IMPACT, sizePx: fs3, weight: "900", fill: "#8B5CF6",
+          strokeColor: "#1E1B4B", strokeWidth: 5 * scaleFactor,
+          glowColor: "#8B5CF6", glowBlur: 14 * scaleFactor,
+          shinePhase: 0.45, shineColor: "#DDD6FE",
+        });
+      } else {
+        const heroStartF = Math.max(0, (heroWord.start - lineStart) * fps);
+        const heroDurF = Math.max(8, (heroWord.end - heroWord.start) * fps);
+        const { chars, widths, totalW } = measureGraphemeLayout(ctx, heroTxt, F_IMPACT, fs3, "900", false);
+        let curX = cx - totalW / 2;
+        chars.forEach((ch, i) => {
+          const chStart = heroStartF + (i / Math.max(1, chars.length)) * heroDurF * 0.68;
+          const cp = easeAEOut((lineFrame - chStart) / 7);
+          if (cp > 0.01 && ch !== " ") {
+            drawStyledText(ctx, ch, curX + widths[i] / 2, y3 + (1 - cp) * 16 * scaleFactor, {
+              font: F_IMPACT, sizePx: fs3, weight: "900", fill: "#8B5CF6",
+              strokeColor: "#1E1B4B", strokeWidth: 5 * scaleFactor,
+              glowColor: "#8B5CF6", glowBlur: 12 * scaleFactor,
+              alpha: cp, scaleX: 0.65 + 0.35 * cp, scaleY: 0.65 + 0.35 * cp,
+            });
+          }
+          curX += widths[i];
+        });
+      }
       ctx.restore();
       return;
     }
@@ -425,7 +645,7 @@ export function drawTemplateCaptionOverlay(
       const scriptTxt = script.map((w) => w.text).join(" ");
       const scriptStart = script[0]?.start ?? lineStart;
       const scriptEnd = script[script.length - 1]?.end ?? lineEnd;
-      const scriptReveal = isOutside ? 1 : easeOutCubic((currentTime - (scriptStart - 0.04)) / Math.max(0.18, scriptEnd - scriptStart));
+      const scriptReveal = isOutside ? 1 : easeAEOut((currentTime - (scriptStart - 0.04)) / Math.max(0.18, scriptEnd - scriptStart));
       const starScale = isOutside ? 1 : Math.max(0, easeOutBack(lineFrame / 14));
 
       // 12-point electric blue starburst badge behind top-left
@@ -433,8 +653,8 @@ export function drawTemplateCaptionOverlay(
       ctx.translate(cx - maxW * 0.36, cy - 38 * scaleFactor);
       ctx.rotate((-8 * Math.PI) / 180);
       ctx.scale(starScale, starScale);
-      ctx.shadowColor = "rgba(0,0,0,0.55)";
-      ctx.shadowBlur = 12 * scaleFactor;
+      ctx.shadowColor = "rgba(0,0,0,0.6)";
+      ctx.shadowBlur = 14 * scaleFactor;
       ctx.beginPath();
       const outerR = 44 * scaleFactor;
       const innerR = 24 * scaleFactor;
@@ -460,24 +680,18 @@ export function drawTemplateCaptionOverlay(
       const y2 = cy + (l1Txt ? fs1 * 0.34 : 0) * gapScale;
 
       if (l1Txt) {
-        drawStyledText(ctx, isTelugu ? l1Txt : l1Txt.toUpperCase(), cx, y1, {
-          font: F_ROUNDED, sizePx: fs1, weight: "800", fill: "#A3E635",
-          alpha: isOutside ? 1 : easeOutCubic(lineFrame / 12),
+        const lp = isOutside ? 1 : easeAEOut(lineFrame / 12);
+        drawStyledText(ctx, isTelugu ? l1Txt : l1Txt.toUpperCase(), cx, y1 + (1 - lp) * 20 * scaleFactor, {
+          font: F_ROUNDED, sizePx: fs1, weight: "800", fill: "#A3E635", alpha: lp,
         });
       }
 
-      // Clipped yellow brush script write-on
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(cx - width * 0.48, y2 - fs2, width * 0.96 * scriptReveal, fs2 * 2);
-      ctx.clip();
       drawStyledText(ctx, scriptTxt, cx, y2, {
         font: F_ORBIT_SCRIPT, sizePx: fs2, weight: isTelugu ? "600" : "400",
         fill: "#FDE047", glowColor: "#FDE047", glowBlur: 12 * scaleFactor,
+        clipRevealFrac: scriptReveal,
       });
-      ctx.restore();
 
-      // Pulsing yellow horizontal dash on right edge
       if (scriptReveal > 0.25) {
         const dashW = 28 * scaleFactor * (0.85 + 0.15 * Math.sin(currentTime * 6.5));
         ctx.save();
@@ -491,8 +705,7 @@ export function drawTemplateCaptionOverlay(
         ctx.restore();
       }
 
-      // Hand-drawn purple zigzag scribble underline
-      const zigProg = isOutside ? 1 : easeOutCubic((scriptReveal - 0.12) / 0.88);
+      const zigProg = isOutside ? 1 : easeAEOut((scriptReveal - 0.12) / 0.88);
       if (zigProg > 0.02) {
         const pts: Array<[number, number]> = [
           [-172, 6], [-118, -5], [-74, 7], [-8, -6], [42, 6], [104, -5], [172, 4],
@@ -503,8 +716,8 @@ export function drawTemplateCaptionOverlay(
         ctx.lineWidth = 6 * scaleFactor;
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
-        ctx.shadowColor = "rgba(0,0,0,0.6)";
-        ctx.shadowBlur = 6 * scaleFactor;
+        ctx.shadowColor = "rgba(0,0,0,0.65)";
+        ctx.shadowBlur = 8 * scaleFactor;
         const maxIdx = zigProg * (pts.length - 1);
         ctx.beginPath();
         ctx.moveTo(pts[0][0] * scaleFactor, pts[0][1] * scaleFactor);
@@ -531,11 +744,9 @@ export function drawTemplateCaptionOverlay(
     // Beat C: White lead + Magenta Pill Badge + Purple Orbital Arc
     const lead = line.length === 1 ? [] : line.slice(0, line.length === 2 ? 1 : line.length === 3 ? 2 : Math.ceil(line.length / 2));
     const pill = line.length === 1 ? line : line.slice(lead.length);
-    const leadTxt = lead.map((w) => (isTelugu ? w.text : w.text.toUpperCase())).join(" ");
     const pillTxt = pill.map((w) => (isTelugu ? w.text : w.text.toUpperCase())).join(" ");
 
-    // Wide thin purple orbital arc behind lockup
-    const arcProg = isOutside ? 1 : easeOutCubic(lineFrame / 20);
+    const arcProg = isOutside ? 1 : easeAEOut(lineFrame / 20);
     ctx.save();
     ctx.translate(cx - 350 * scaleFactor, cy - 110 * scaleFactor);
     ctx.strokeStyle = "#A855F7";
@@ -557,18 +768,29 @@ export function drawTemplateCaptionOverlay(
     ctx.stroke();
     ctx.restore();
 
-    const fsLead = leadTxt ? fitTextSize(ctx, leadTxt, baseOrbitHero * 0.88, maxW, "800", false, F_IMPACT, minPx) : 0;
+    const fsLead = lead.length ? fitTextSize(ctx, lead.map((w) => (isTelugu ? w.text : w.text.toUpperCase())).join(" "), baseOrbitHero * 0.88, maxW, "800", false, F_IMPACT, minPx) : 0;
     const fsPill = fitTextSize(ctx, pillTxt, baseOrbitHero * 0.92, maxW * 0.82, "900", false, F_IMPACT, minPx);
     const yLead = cy - fsPill * 0.72 * gapScale;
-    const yPill = cy + (leadTxt ? fsLead * 0.36 : 0) * gapScale;
+    const yPill = cy + (lead.length ? fsLead * 0.36 : 0) * gapScale;
 
-    if (leadTxt) {
-      drawStyledText(ctx, leadTxt, cx, yLead, {
-        font: F_IMPACT, sizePx: fsLead, weight: "800", fill: "#FFFFFF",
+    if (lead.length) {
+      ctx.font = `800 ${fsLead}px ${F_IMPACT}`;
+      const gap = 12 * scaleFactor;
+      const lws = lead.map((w) => (isTelugu ? w.text : w.text.toUpperCase()));
+      const ws = lws.map((t) => ctx.measureText(t).width);
+      let cursor = cx - (ws.reduce((a, b) => a + b, 0) + gap * Math.max(0, ws.length - 1)) / 2;
+      lead.forEach((w, idx) => {
+        const wStartF = Math.max(0, (w.start - lineStart) * fps);
+        const wp = isOutside ? 1 : easeAEOut((lineFrame - wStartF) / 8);
+        drawStyledText(ctx, lws[idx], cursor + ws[idx] / 2, yLead + (1 - wp) * 10 * scaleFactor, {
+          font: F_IMPACT, sizePx: fsLead, weight: "800", fill: "#FFFFFF", alpha: wp,
+        });
+        cursor += ws[idx] + gap;
       });
     }
+
     const pillStart = pill[0]?.start ?? lineStart;
-    const pScale = isOutside ? 1 : clamp(easeOutBack((currentTime - pillStart) * fps / 12), 0.75, 1.08);
+    const pScale = isOutside ? 1 : clamp(easeOutBack(((currentTime - pillStart) * fps) / 12), 0.72, 1.08);
     ctx.save();
     ctx.translate(cx, yPill);
     ctx.scale(pScale, pScale);
@@ -582,7 +804,7 @@ export function drawTemplateCaptionOverlay(
     ctx.fill();
     drawStyledText(ctx, pillTxt, 0, 0, {
       font: F_IMPACT, sizePx: fsPill, weight: "900", fill: "#FFFFFF",
-      shadowBlur: 4 * scaleFactor, shadowOffsetY: 2 * scaleFactor,
+      shadowBlur: 5 * scaleFactor, shadowOffsetY: 2 * scaleFactor, shadowAlpha: 0.65,
     });
     ctx.restore();
     ctx.restore();
@@ -590,54 +812,70 @@ export function drawTemplateCaptionOverlay(
   }
 
   // =========================================================================
-  // TXTFX 1–22 (Exact Preset Layouts, Fonts, Colors, Echoes, Script Overlaps, Light Sweeps)
+  // TXTFX 1–22 (Exact Remotion AE Choreography, Shadows, Glows & Script Cascades)
   // =========================================================================
-  const drawScriptOverlap = (
-    mainFont: string,
-    mainColor: string,
-    scriptColor: string,
-    glowColor: string,
-    mainMult: number,
-    scriptMult: number,
-    subTopFrac: number,
-    subAlignXOffset = 0,
-    mainGlow = false,
-    mainShine = "#FFE4E6",
-    scriptShine?: string
-  ) => {
+  const drawScriptOverlap = (opts: {
+    mainFont: string;
+    mainColor: string;
+    scriptColor: string;
+    glowColor: string;
+    mainMult: number;
+    scriptMult: number;
+    subTopFrac: number;
+    subAlignXOffset?: number;
+    mainGlow?: boolean;
+    mainBlur?: number;
+    scriptBlur?: number;
+    scriptDelay?: number;
+    mainShine?: string;
+    scriptShine?: string;
+  }) => {
     const mainRaw = line.length >= 3 ? `${w0} ${w1}` : w0;
     const subRaw = line.length >= 3 ? w2 : w1;
     const mainTxt = isTelugu ? mainRaw : mainRaw.toUpperCase();
     const subTxt = isTelugu ? subRaw : (tpl === "txt17" ? subRaw : subRaw.toLowerCase());
-    const fsMain = fitTextSize(ctx, mainTxt, baseHero * mainMult, maxW, "900", false, mainFont, minPx);
+    const fsMain = fitTextSize(ctx, mainTxt, baseHero * opts.mainMult, maxW, "900", false, opts.mainFont, minPx);
     const mainY = cy - (subTxt ? fsMain * 0.08 : 0);
-    const mainScale = isOutside ? 1 : 0.92 + 0.08 * easeOutCubic(lineFrame / 22);
-    if (isOutside || lineFrame >= 11) {
+    const pMain = isOutside ? 1 : easeAEOut(lineFrame / 22);
+    const mainScale = tpl === "txt7" ? 1.14 - 0.14 * pMain : 0.92 + 0.08 * pMain;
+
+    if (isOutside || lineFrame >= 16) {
       drawStyledText(ctx, mainTxt, cx, mainY, {
-        font: mainFont, sizePx: fsMain, weight: "900", fill: mainColor,
-        glowColor: mainGlow ? mainColor : undefined, glowBlur: mainGlow ? glow * 0.85 : 0,
+        font: opts.mainFont, sizePx: fsMain, weight: "900", fill: opts.mainColor,
+        glowColor: opts.mainGlow ? opts.mainColor : undefined,
+        glowBlur: opts.mainGlow ? glow * 0.85 : 0,
         scaleX: mainScale, scaleY: mainScale,
-        shinePhase: isOutside ? 0.44 : shinePhase, shineColor: mainShine,
+        shinePhase: opts.mainShine ? shinePhase : undefined, shineColor: opts.mainShine,
+        shadowBlur: 18 * scaleFactor, shadowOffsetY: 6 * scaleFactor,
       });
     } else {
       drawRandomRevealText(ctx, mainTxt, cx, mainY, {
-        font: mainFont, sizePx: fsMain, fill: mainColor,
-        glowColor: mainGlow ? mainColor : undefined, glowBlur: mainGlow ? glow * 0.85 : 0,
-        lineFrame, spread: 4, dur: 6,
+        font: opts.mainFont, sizePx: fsMain, fill: opts.mainColor,
+        glowColor: opts.mainGlow ? opts.mainColor : undefined,
+        glowBlur: opts.mainGlow ? glow * 0.85 : 0,
+        lineFrame, spread: 6, dur: 9, blur: opts.mainBlur ?? 0, intensity, scale: mainScale,
       });
     }
+
     if (subTxt) {
-      const fsSub = fitTextSize(ctx, subTxt, baseHero * scriptMult, maxW * 0.92, isTelugu ? "600" : "400", false, F_SCRIPT, minPx);
-      const subY = mainY + fsMain * (isTelugu ? 0.72 : subTopFrac);
-      const subReveal = isOutside ? 1 : easeOutCubic((lineFrame - 4) / 14);
-      drawStyledText(ctx, subTxt, cx + subAlignXOffset, subY, {
-        font: F_SCRIPT, sizePx: fsSub, weight: isTelugu ? "600" : "400", fill: scriptColor,
-        glowColor, glowBlur: Math.max(8 * scaleFactor, glow * 0.85),
-        alpha: subReveal,
-        scaleX: 0.78 + 0.22 * subReveal, scaleY: 0.78 + 0.22 * subReveal,
-        shinePhase: scriptShine ? (isOutside ? 0.45 : shinePhase) : undefined,
-        shineColor: scriptShine,
-      });
+      const fsSub = fitTextSize(ctx, subTxt, baseHero * opts.scriptMult, maxW * 0.92, isTelugu ? "600" : "400", false, F_SCRIPT, minPx);
+      const subY = mainY + fsMain * (isTelugu ? 0.72 : opts.subTopFrac);
+      const subX = cx + (opts.subAlignXOffset ?? 0);
+      if (isOutside || lineFrame >= 22) {
+        drawStyledText(ctx, subTxt, subX, subY, {
+          font: F_SCRIPT, sizePx: fsSub, weight: isTelugu ? "600" : "400", fill: opts.scriptColor,
+          glowColor: opts.glowColor, glowBlur: Math.max(10 * scaleFactor, glow * 0.9),
+          shinePhase: opts.scriptShine ? shinePhase : undefined, shineColor: opts.scriptShine,
+          shadowBlur: 14 * scaleFactor, shadowOffsetY: 4 * scaleFactor,
+        });
+      } else {
+        drawRampCharsText(ctx, subTxt, subX, subY, {
+          font: F_SCRIPT, sizePx: fsSub, weight: isTelugu ? "600" : "400", fill: opts.scriptColor,
+          glowColor: opts.glowColor, glowBlur: Math.max(10 * scaleFactor, glow * 0.9),
+          lineFrame, delay: opts.scriptDelay ?? 4, step: 1.5, dur: 14,
+          startScale: 0.72, blur: opts.scriptBlur ?? 7, intensity, scaleFactor,
+        });
+      }
     }
   };
 
@@ -658,85 +896,176 @@ export function drawTemplateCaptionOverlay(
       topScaleX?: number;
       overlap?: boolean;
       lowerCorners?: boolean;
+      heroAnim?: "rotate" | "random" | "sweepLeft" | "sweepRight" | "drop" | "wipe" | "ramp" | "spring";
+      topAnim?: "blurSlideX" | "blurSlideY" | "random" | "ramp" | "blur";
+      trackSettle?: boolean;
     }
   ) => {
     const t0 = isTelugu ? w0 : (opts?.lowerCorners ? w0.toLowerCase() : w0.toUpperCase());
     const t1 = isTelugu ? w1 : w1.toUpperCase();
     const t2 = isTelugu ? w2 : (opts?.lowerCorners ? w2.toLowerCase() : w2.toUpperCase());
+
     if (opts?.echoColor && (t1 || t0)) {
       const echoTxt = (t1 || t0).toUpperCase();
-      const fsEcho = fitTextSize(ctx, echoTxt, baseHero * 2.1, width * 0.94, "900", false, F_IMPACT, minPx);
+      const fsEcho = fitTextSize(ctx, echoTxt, baseHero * 2.2, width * 0.94, "900", false, heroFont, minPx);
+      const echoScale = isOutside ? 1.08 : 0.92 + 0.2 * easeAEOut(lineFrame / 38);
       drawStyledText(ctx, echoTxt, cx, cy, {
-        font: F_IMPACT, sizePx: fsEcho, fill: opts.echoColor, shadowBlur: 0, shadowOffsetY: 0,
+        font: heroFont, sizePx: fsEcho, fill: opts.echoColor,
+        scaleX: echoScale, scaleY: echoScale, shadowAlpha: 0, alpha: isOutside ? 1 : easeAEOut(lineFrame / 16),
       });
     }
+
     const fs0 = t0 ? fitTextSize(ctx, t0, baseHero * topMult, maxW, "900", Boolean(opts?.topItalic), topFont, minPx) : 0;
     const fs1 = t1 ? fitTextSize(ctx, t1, baseHero * heroMult, maxW, "900", Boolean(opts?.heroItalic), heroFont, minPx) : 0;
     const fs2 = t2 ? fitTextSize(ctx, t2, baseHero * topMult, maxW, "900", Boolean(opts?.topItalic), topFont, minPx) : 0;
-    const mult = (opts?.overlap ? 0.72 : 1.06) * gapScale;
+    const mult = (opts?.overlap ? 0.68 : 0.98) * gapScale;
     const y0 = t1 ? cy - (fs0 * 0.44 + fs1 * 0.44) * mult : cy;
     const y2 = t1 ? cy + (fs1 * 0.44 + fs2 * 0.44) * mult : cy;
+    const trackPx = opts?.trackSettle && !isOutside ? (1 - easeAEOut(lineFrame / 18)) * 0.2 * fs1 * intensity : 0;
 
-    if (t0) {
-      drawStyledText(ctx, t0, cx + (opts?.lowerCorners ? -maxW * 0.16 : 0), y0, {
-        font: topFont, sizePx: fs0, weight: "900", italic: opts?.topItalic, fill: topColor,
-        scaleX: opts?.topScaleX, alpha: isOutside ? 1 : easeOutCubic((lineFrame - 1) / 11),
-      });
-    }
-    if (t2) {
-      drawStyledText(ctx, t2, cx + (opts?.lowerCorners ? maxW * 0.16 : 0), y2, {
-        font: topFont, sizePx: fs2, weight: "900", italic: opts?.topItalic, fill: topColor,
-        scaleX: opts?.topScaleX, alpha: isOutside ? 1 : easeOutCubic((lineFrame - 3) / 11),
-      });
-    }
+    const drawSide = (txt: string, side: -1 | 1, yy: number, fs: number, delay: number) => {
+      const xx = cx + (opts?.lowerCorners ? side * maxW * 0.16 : 0);
+      if (isOutside || lineFrame >= 18) {
+        drawStyledText(ctx, txt, xx, yy, {
+          font: topFont, sizePx: fs, weight: "900", italic: opts?.topItalic, fill: topColor,
+          scaleX: opts?.topScaleX, letterSpacingPx: trackPx,
+          glowColor: tpl === "txt14" ? "#FFFFFF" : undefined, glowBlur: tpl === "txt14" ? glow : 0,
+        });
+        return;
+      }
+      const p = easeAEOut((lineFrame - delay) / 14);
+      if (opts?.topAnim === "random") {
+        drawRandomRevealText(ctx, txt, xx, yy, {
+          font: topFont, sizePx: fs, italic: opts?.topItalic, fill: topColor,
+          lineFrame, delay, spread: 7, dur: 9, seed: side < 0 ? 54 : 29, scaleX: opts?.topScaleX,
+        });
+      } else if (opts?.topAnim === "ramp") {
+        drawRampCharsText(ctx, txt, xx, yy, {
+          font: topFont, sizePx: fs, weight: "900", italic: opts?.topItalic, fill: topColor,
+          lineFrame, delay, step: 1.4, dur: 12, startScale: 0.78, blur: 5, intensity, scaleFactor,
+        });
+      } else if (opts?.topAnim === "blurSlideX") {
+        drawStyledText(ctx, txt, xx + side * (1 - p) * 34 * scaleFactor * intensity, yy, {
+          font: topFont, sizePx: fs, weight: "900", italic: opts?.topItalic, fill: topColor,
+          scaleX: opts?.topScaleX, alpha: p, blurPx: (1 - p) * 8 * intensity,
+        });
+      } else if (opts?.topAnim === "blur") {
+        drawStyledText(ctx, txt, xx, yy, {
+          font: topFont, sizePx: fs, weight: "900", italic: opts?.topItalic, fill: topColor,
+          alpha: p, blurPx: (1 - p) * 14 * intensity,
+          glowColor: "#FFFFFF", glowBlur: glow,
+        });
+      } else {
+        drawStyledText(ctx, txt, xx, yy + side * (1 - p) * 26 * scaleFactor * intensity, {
+          font: topFont, sizePx: fs, weight: "900", italic: opts?.topItalic, fill: topColor,
+          scaleX: opts?.topScaleX, letterSpacingPx: trackPx, alpha: p,
+          blurPx: (1 - p) * 4 * intensity,
+        });
+      }
+    };
+
+    if (t0) drawSide(t0, -1, y0, fs0, 2);
+    if (t2) drawSide(t2, 1, y2, fs2, 4);
+
     if (t1) {
-      drawStyledText(ctx, t1, cx, cy, {
-        font: heroFont, sizePx: fs1, weight: "900", italic: opts?.heroItalic, fill: heroColor,
-        glowColor, glowBlur: Math.max(8 * scaleFactor, glow * 0.85),
-        scaleX: opts?.topScaleX ? 1.18 : 1,
-        rotateRad: opts?.heroRotateDeg ? (opts.heroRotateDeg * Math.PI) / 180 : 0,
-        shinePhase: isOutside ? 0.42 : shinePhase, shineColor: opts?.heroShine || "#FFFFFF",
-      });
+      const heroGlow = Math.max(8 * scaleFactor, glow * 0.85);
+      if (isOutside || lineFrame >= 19) {
+        drawStyledText(ctx, t1, cx, cy, {
+          font: heroFont, sizePx: fs1, weight: "900", italic: opts?.heroItalic, fill: heroColor,
+          glowColor, glowBlur: heroGlow, letterSpacingPx: trackPx * 0.8,
+          scaleX: opts?.topScaleX ? 1.18 : 1,
+          rotateRad: opts?.heroRotateDeg ? (opts.heroRotateDeg * Math.PI) / 180 : 0,
+          shinePhase, shineColor: opts?.heroShine || "#FFFFFF",
+        });
+      } else if (opts?.heroAnim === "rotate") {
+        drawRotateCharsText(ctx, t1, cx, cy, {
+          font: heroFont, sizePx: fs1, fill: heroColor, glowColor, glowBlur: heroGlow * 0.7,
+          lineFrame, delay: 1, step: 1.5, dur: 13, fromDeg: 30, fromY: 24, fromX: 16, intensity, scaleFactor,
+        });
+      } else if (opts?.heroAnim === "random") {
+        drawRandomRevealText(ctx, t1, cx, cy, {
+          font: heroFont, sizePx: fs1, fill: heroColor, glowColor, glowBlur: heroGlow,
+          lineFrame, spread: 7, dur: 9, intensity,
+        });
+      } else if (opts?.heroAnim === "wipe") {
+        drawStyledText(ctx, t1, cx, cy, {
+          font: heroFont, sizePx: fs1, weight: "900", italic: opts?.heroItalic, fill: heroColor,
+          clipRevealFrac: easeAEOut((lineFrame - 3) / 16), shinePhase, shineColor: opts?.heroShine,
+        });
+      } else {
+        const p = easeOutBack(lineFrame / 14);
+        const pE = easeAEOut(lineFrame / 14);
+        const dx = opts?.heroAnim === "sweepRight" ? (1 - p) * 90 * scaleFactor : opts?.heroAnim === "sweepLeft" ? -(1 - p) * 70 * scaleFactor : 0;
+        const dy = opts?.heroAnim === "drop" ? (1 - p) * -42 * scaleFactor : 0;
+        const sc = opts?.heroAnim === "spring" ? 0.82 + 0.18 * p : opts?.heroAnim === "drop" ? 1.18 - 0.18 * p : 1;
+        drawStyledText(ctx, t1, cx + dx, cy + dy, {
+          font: heroFont, sizePx: fs1, weight: "900", italic: opts?.heroItalic, fill: heroColor,
+          glowColor, glowBlur: heroGlow, letterSpacingPx: trackPx * 0.8,
+          alpha: clamp(pE * 1.4, 0, 1), scaleX: (opts?.topScaleX ? 1.18 : 1) * sc, scaleY: sc,
+          rotateRad: opts?.heroRotateDeg ? (opts.heroRotateDeg * Math.PI) / 180 : 0,
+          shinePhase, shineColor: opts?.heroShine || "#FFFFFF",
+        });
+      }
     }
   };
 
   switch (tpl) {
     case "txt1":
-      drawStack3(F_INTER, F_AKIRA, "#FFFFFF", "#00BDFF", "#00BDFF", 0.86, 1.0, { heroShine: "#E0F7FF" });
+      drawStack3(F_INTER, F_AKIRA, "#FFFFFF", "#00BDFF", "#00BDFF", 0.9, 1.02, {
+        heroShine: "#E0F7FF", topAnim: "random", heroAnim: "spring",
+      });
       break;
     case "txt2":
-      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.5, 1.24, { heroShine: "#FFD6D6" });
+      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.48, 1.24, {
+        heroShine: "#FFD6D6", topAnim: "blurSlideY", heroAnim: "drop",
+      });
       break;
     case "txt3":
-      drawStack3(F_LATO, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.82, 1.22, { topItalic: true, heroShine: "#FFE4E6" });
+      drawStack3(F_LATO, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.82, 1.22, {
+        topItalic: true, heroShine: "#FFE4E6", topAnim: "blurSlideX", heroAnim: "rotate",
+      });
       break;
     case "txt4":
-      drawStack3(F_IMPACT, F_AKIRA, "#FFFFFF", "#FFFFFF", "#FFFFFF", 0.82, 0.86, {
+      drawStack3(F_IMPACT, F_AKIRA, "#FFFFFF", "#FFFFFF", "#FFFFFF", 0.82, 0.88, {
         echoColor: "rgba(255,255,255,0.16)", topScaleX: 1.15, heroShine: "#E0F2FE",
+        topAnim: "blurSlideY", heroAnim: "rotate",
       });
       break;
     case "txt5":
-      drawScriptOverlap(F_IMPACT, "#FF0000", "#FFFFFF", "#FFFFFF", 1.32, 1.15, 0.52, 0, false, "#FFE4E6");
+      drawScriptOverlap({
+        mainFont: F_IMPACT, mainColor: "#FF0000", scriptColor: "#FFFFFF", glowColor: "#FFFFFF",
+        mainMult: 1.32, scriptMult: 1.15, subTopFrac: 0.44, mainShine: "#FFE4E6", scriptDelay: 5,
+      });
       break;
     case "txt6":
-      drawStack3(F_AKIRA, F_IMPACT, "#FFFFFF", "#2E00FF", "#2E00FF", 0.68, 1.18, { topScaleX: 1.16, heroShine: "#C4B5FD" });
+      drawStack3(F_AKIRA, F_IMPACT, "#FFFFFF", "#2E00FF", "#2E00FF", 0.68, 1.18, {
+        topScaleX: 1.16, heroShine: "#C4B5FD", topAnim: "random", heroAnim: "sweepRight",
+      });
       break;
     case "txt7":
-      drawScriptOverlap(F_IMPACT, "#FF0000", "#FFFFFF", "#FF0000", 1.36, 0.82, 0.56, 0, true, "#FFE4E6");
+      drawScriptOverlap({
+        mainFont: F_IMPACT, mainColor: "#FF0000", scriptColor: "#FFFFFF", glowColor: "#FF0000",
+        mainMult: 1.36, scriptMult: 0.82, subTopFrac: 0.56, mainGlow: true, mainBlur: 4, mainShine: "#FFE4E6", scriptDelay: 5,
+      });
       break;
     case "txt8":
-      drawScriptOverlap(F_PLAYFAIR, "#FF0000", "#FFFFFF", "#A200FF", 1.15, 1.15, 0.14, 0, false, "#FFE4E6", "#E9D5FF");
+      drawScriptOverlap({
+        mainFont: F_PLAYFAIR, mainColor: "#FF0000", scriptColor: "#FFFFFF", glowColor: "#A200FF",
+        mainMult: 1.15, scriptMult: 1.15, subTopFrac: 0.14, mainBlur: 6, scriptBlur: 12, mainShine: "#FFE4E6", scriptShine: "#E9D5FF", scriptDelay: 4,
+      });
       break;
     case "txt9":
-      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#387EFF", "#387EFF", 0.88, 1.18, { overlap: true, heroShine: "#E0F2FE" });
+      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#387EFF", "#387EFF", 0.9, 1.18, {
+        overlap: true, heroShine: "#E0F2FE", topAnim: "ramp", heroAnim: "random",
+      });
       break;
     case "txt10": {
       const combined = line.map((w) => (isTelugu ? w.text : w.text.toUpperCase())).join(" ");
-      const fsEcho = fitTextSize(ctx, combined, baseHero * 1.9, width * 0.94, "900", false, F_IMPACT, minPx);
+      const fsEcho = fitTextSize(ctx, combined, baseHero * 2.0, width * 0.94, "900", false, F_IMPACT, minPx);
       drawStyledText(ctx, combined, cx, cy, {
-        font: F_IMPACT, sizePx: fsEcho, fill: "rgba(192,0,255,0.13)", shadowBlur: 0, shadowOffsetY: 0,
+        font: F_IMPACT, sizePx: fsEcho, fill: "rgba(192,0,255,0.12)", shadowAlpha: 0,
       });
-      const fs = fitTextSize(ctx, combined, baseHero * 1.08, maxW, "900", false, F_IMPACT, minPx);
+      const fs = fitTextSize(ctx, combined, baseHero * 1.12, maxW, "900", false, F_IMPACT, minPx);
       ctx.font = `900 ${fs}px ${F_IMPACT}`;
       const gap = fs * 0.24;
       const ws = line.map((w) => (isTelugu ? w.text : w.text.toUpperCase()));
@@ -744,18 +1073,27 @@ export function drawTemplateCaptionOverlay(
       let cursor = cx - (widths.reduce((a, b) => a + b, 0) + gap * Math.max(0, ws.length - 1)) / 2;
       ws.forEach((txt, i) => {
         const isFirst = i === 0;
-        drawStyledText(ctx, txt, cursor + widths[i] / 2, cy, {
-          font: F_IMPACT, sizePx: fs, fill: isFirst ? "#E879F9" : "#FFFFFF",
-          glowColor: isFirst ? "#C000FF" : "#FFFFFF", glowBlur: isFirst ? glow : 10 * scaleFactor,
-          shinePhase: isOutside ? 0.44 : shinePhase, shineColor: isFirst ? "#FAE8FF" : "#E0F2FE",
-        });
+        const sc = isOutside ? 1 : 0.92 + 0.08 * easeAEOut(lineFrame / 28);
+        if (isOutside || lineFrame >= 16) {
+          drawStyledText(ctx, txt, cursor + widths[i] / 2, cy, {
+            font: F_IMPACT, sizePx: fs, fill: isFirst ? "#E879F9" : "#FFFFFF",
+            glowColor: isFirst ? "#C000FF" : "#FFFFFF", glowBlur: isFirst ? glow : 12 * scaleFactor,
+            scaleX: sc, scaleY: sc, shinePhase, shineColor: isFirst ? "#FAE8FF" : "#E0F2FE",
+          });
+        } else {
+          drawRandomRevealText(ctx, txt, cursor + widths[i] / 2, cy, {
+            font: F_IMPACT, sizePx: fs, fill: isFirst ? "#E879F9" : "#FFFFFF",
+            glowColor: isFirst ? "#C000FF" : "#FFFFFF", glowBlur: isFirst ? glow : 12 * scaleFactor,
+            lineFrame, delay: i * 3, spread: 7, dur: 9, scale: sc,
+          });
+        }
         cursor += widths[i] + gap;
       });
       break;
     }
     case "txt11":
-      drawStack3(F_PLAYFAIR, F_PLAYFAIR, "#FFFFFF", "#FF0006", "#FF0006", 0.5, 1.28, {
-        lowerCorners: true, heroShine: "#FFE4E6",
+      drawStack3(F_PLAYFAIR, F_PLAYFAIR, "#FFFFFF", "#FF0006", "#FF0006", 0.48, 1.28, {
+        lowerCorners: true, heroShine: "#FFE4E6", topAnim: "blurSlideX",
       });
       break;
     case "txt12": {
@@ -764,34 +1102,55 @@ export function drawTemplateCaptionOverlay(
       const tb = isTelugu ? bottom : bottom.toUpperCase();
       const fs0 = t0 ? fitTextSize(ctx, t0, baseHero * 1.08, maxW, "900", false, F_IMPACT, minPx) : 0;
       const fsB = tb ? fitTextSize(ctx, tb, baseHero * 1.18, maxW, "900", false, F_IMPACT, minPx) : 0;
+      const yTop = cy - (tb ? fsB * 0.46 * gapScale : 0);
+      const yBot = cy + (t0 ? fs0 * 0.46 * gapScale : 0);
       if (t0) {
-        drawStyledText(ctx, t0, cx, cy - (tb ? fsB * 0.44 * gapScale : 0), {
-          font: F_IMPACT, sizePx: fs0, fill: "#FFD200", glowColor: "#FFD200", glowBlur: glow * 0.8,
-          shinePhase: isOutside ? 0.44 : shinePhase, shineColor: "#FEF9C3",
-        });
+        if (isOutside || lineFrame >= 16) {
+          drawStyledText(ctx, t0, cx, yTop, {
+            font: F_IMPACT, sizePx: fs0, fill: "#FFD200", glowColor: "#FFD200", glowBlur: glow * 0.85,
+            shinePhase, shineColor: "#FEF9C3",
+          });
+        } else {
+          drawRampCharsText(ctx, t0, cx, yTop, {
+            font: F_IMPACT, sizePx: fs0, weight: "900", fill: "#FFD200", glowColor: "#FFD200", glowBlur: glow * 0.85,
+            lineFrame, delay: 0, step: 1.5, dur: 11, startScale: 0.86, blur: 4, intensity, scaleFactor,
+          });
+        }
       }
       if (tb) {
-        drawStyledText(ctx, tb, cx, cy + (t0 ? fs0 * 0.44 * gapScale : 0), {
-          font: F_IMPACT, sizePx: fsB, fill: "#FF0000",
-          shinePhase: isOutside ? 0.44 : shinePhase, shineColor: "#FFE4E6",
-        });
+        if (isOutside || lineFrame >= 18) {
+          drawStyledText(ctx, tb, cx, yBot, {
+            font: F_IMPACT, sizePx: fsB, fill: "#FF0000", shinePhase, shineColor: "#FFE4E6",
+          });
+        } else {
+          drawRampCharsText(ctx, tb, cx, yBot, {
+            font: F_IMPACT, sizePx: fsB, weight: "900", fill: "#FF0000",
+            lineFrame, delay: 4, step: 1.3, dur: 12, startScale: 0.88, blur: 3, intensity, scaleFactor,
+          });
+        }
       }
       break;
     }
     case "txt13":
-      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#01FF00", "#01FF00", 0.96, 1.18, { overlap: true, heroShine: "#DCFCE7" });
+      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#01FF00", "#01FF00", 1.0, 1.18, {
+        overlap: true, heroShine: "#DCFCE7", topAnim: "blurSlideX", heroAnim: "random",
+      });
       break;
     case "txt14":
-      drawStack3(F_AKIRA, F_AKIRA, "#FFFFFF", "#00FF36", "#00FF36", 1.0, 1.12, {
-        overlap: true, heroRotateDeg: 16, heroShine: "#DCFCE7",
+      drawStack3(F_AKIRA, F_AKIRA, "#FFFFFF", "#00FF36", "#00FF36", 1.04, 1.12, {
+        overlap: true, heroRotateDeg: 16, heroShine: "#DCFCE7", topAnim: "blur",
       });
       break;
     case "txt15":
-      drawScriptOverlap(F_PLAYFAIR, "#FFFFFF", "#FF0000", "#FF0000", 0.96, 1.18, 0.56, -maxW * 0.08, false, "#FFFFFF", "#FFE4E6");
+      drawScriptOverlap({
+        mainFont: F_PLAYFAIR, mainColor: "#FFFFFF", scriptColor: "#FF0000", glowColor: "#FF0000",
+        mainMult: 0.96, scriptMult: 1.18, subTopFrac: 0.54, subAlignXOffset: -maxW * 0.08,
+        mainShine: "#FFFFFF", scriptShine: "#FFE4E6", scriptDelay: 6,
+      });
       break;
     case "txt16":
       drawStack3(F_SCRIPT, F_IMPACT, "#FFA000", "#FFA000", "#FFA000", 0.72, 1.32, {
-        lowerCorners: true, overlap: true, heroShine: "#FEF3C7",
+        lowerCorners: true, overlap: true, heroShine: "#FEF3C7", topAnim: "blurSlideX", heroAnim: "rotate",
       });
       break;
     case "txt17": {
@@ -799,36 +1158,48 @@ export function drawTemplateCaptionOverlay(
       const t2 = isTelugu ? w2 : w2.toUpperCase();
       const fs0 = t0 ? fitTextSize(ctx, t0, baseHero * 0.96, maxW, "900", false, F_IMPACT, minPx) : 0;
       const fs2 = t2 ? fitTextSize(ctx, t2, baseHero * 0.96, maxW, "900", false, F_IMPACT, minPx) : 0;
-      if (t0) drawStyledText(ctx, t0, cx - maxW * 0.14, cy - fs0 * 0.52 * gapScale, { font: F_IMPACT, sizePx: fs0, fill: "#FFFFFF" });
-      if (t2) drawStyledText(ctx, t2, cx + maxW * 0.14, cy + fs2 * 0.52 * gapScale, { font: F_IMPACT, sizePx: fs2, fill: "#FFFFFF" });
+      const p0 = isOutside ? 1 : easeAEOut(lineFrame / 14);
+      const p2 = isOutside ? 1 : easeAEOut((lineFrame - 3) / 14);
+      if (t0) drawStyledText(ctx, t0, cx - maxW * 0.14 - (1 - p0) * 24 * scaleFactor, cy - fs0 * 0.52 * gapScale, { font: F_IMPACT, sizePx: fs0, fill: "#FFFFFF", alpha: p0 });
+      if (t2) drawStyledText(ctx, t2, cx + maxW * 0.14 + (1 - p2) * 24 * scaleFactor, cy + fs2 * 0.52 * gapScale, { font: F_IMPACT, sizePx: fs2, fill: "#FFFFFF", alpha: p2 });
       if (w1) {
         const fs1 = fitTextSize(ctx, w1, baseHero * 1.38, maxW * 0.92, isTelugu ? "600" : "400", false, F_SCRIPT, minPx);
+        const p1 = isOutside ? 1 : easeAEOut((lineFrame - 2) / 16);
         drawStyledText(ctx, w1, cx, cy, {
           font: F_SCRIPT, sizePx: fs1, weight: isTelugu ? "600" : "400", fill: "#0067FF",
           glowColor: "#0067FF", glowBlur: Math.max(10 * scaleFactor, glow * 0.85),
-          rotateRad: (-5 * Math.PI) / 180,
-          shinePhase: isOutside ? 0.44 : shinePhase, shineColor: "#E0F7FF",
+          rotateRad: (-5 * Math.PI) / 180, scaleX: 0.9 + 0.1 * p1, scaleY: 0.9 + 0.1 * p1,
+          shinePhase, shineColor: "#E0F7FF",
         });
       }
       break;
     }
     case "txt18":
-      drawStack3(F_IMPACT, F_IMPACT, "#EB9AFF", "#EA00FF", "#EA00FF", 0.82, 1.24, { heroShine: "#FAE8FF" });
+      drawStack3(F_IMPACT, F_IMPACT, "#EB9AFF", "#EA00FF", "#EA00FF", 0.82, 1.24, {
+        heroShine: "#FAE8FF", trackSettle: true,
+      });
       break;
     case "txt19":
-      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.96, 1.18, { overlap: true, heroShine: "#FFE4E6" });
+      drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 0.98, 1.18, {
+        overlap: true, heroShine: "#FFE4E6", topAnim: "blurSlideY", heroAnim: "drop",
+      });
       break;
     case "txt20":
-      drawScriptOverlap(F_IMPACT, "#FFFFFF", "#FF0000", "#FF0000", 1.12, 1.16, 0.16, 0, false, "#FFFFFF", "#FFE4E6");
+      drawScriptOverlap({
+        mainFont: F_IMPACT, mainColor: "#FFFFFF", scriptColor: "#FF0000", glowColor: "#FF0000",
+        mainMult: 1.12, scriptMult: 1.16, subTopFrac: 0.14, scriptShine: "#FFE4E6", scriptDelay: 4,
+      });
       break;
     case "txt21":
       drawStack3(F_INTER, F_INTER, "#FFFFFF", "#4A35FF", "#4A35FF", 0.8, 1.24, {
         topItalic: true, heroItalic: true, overlap: true, heroShine: "#E0E7FF",
+        topAnim: "ramp", heroAnim: "sweepLeft",
       });
       break;
     case "txt22":
       drawStack3(F_INTER, F_INTER, "#FFFFFF", "#FFFFFF", "#FFFFFF", 0.88, 0.72, {
-        topItalic: true, heroItalic: true, echoColor: "rgba(255,255,255,0.12)", heroShine: "#E0F2FE",
+        topItalic: true, heroItalic: true, echoColor: "rgba(255,255,255,0.12)",
+        heroShine: "#E0F2FE", topAnim: "blurSlideY", heroAnim: "wipe",
       });
       break;
     default: {
@@ -867,17 +1238,14 @@ export function drawTemplateCaptionOverlay(
         const isAct = i === activeIdx;
         const popScale = isAct ? 1 + 0.08 * clamp(intensity, 0.2, 1.5) : 1;
         drawStyledText(ctx, txt, cursor + widths[i] / 2, cy, {
-          font: family,
-          sizePx: fs,
+          font: family, sizePx: fs,
           fill: isAct ? style.highlightColor : style.textColor,
           glowColor: isAct ? style.highlightColor : undefined,
           glowBlur: isAct ? Math.max(10 * scaleFactor, glow) : 0,
           strokeColor: style.strokeColor || "#000000",
-          strokeWidth: (style.strokeWidth || 2) * 1.4 * scaleFactor,
-          scaleX: popScale,
-          scaleY: popScale,
-          shinePhase: isAct ? (isOutside ? 0.45 : shinePhase) : undefined,
-          shineColor: "#FFFFFF",
+          strokeWidth: (style.strokeWidth || 2) * 1.2 * scaleFactor,
+          scaleX: popScale, scaleY: popScale,
+          shinePhase: isAct ? shinePhase : undefined, shineColor: "#FFFFFF",
         });
         cursor += widths[i] + gap;
       });
