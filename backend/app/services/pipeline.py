@@ -3,7 +3,7 @@ from pathlib import Path
 from sqlalchemy import select
 
 from app.config import TEMP_DIR, UPLOADS_DIR
-from app.database import AsyncSessionLocal, ProjectRecord, UsageRecord
+from app.database import AsyncSessionLocal, ProjectRecord, add_usage_minutes
 from app.schemas import ProjectData, StyleConfig
 from app.services.ai import (
     detect_auto_trim_cuts,
@@ -56,6 +56,7 @@ async def process_project_pipeline(project_id: str) -> None:
         if not rec:
             return
         media_path = UPLOADS_DIR / rec.media_filename
+        user_id = rec.user_id
         media_type = rec.media_type
         media_url = rec.media_url
         title = rec.title
@@ -130,11 +131,8 @@ async def process_project_pipeline(project_id: str) -> None:
         )
 
         # Update free-tier usage minutes
-        async with AsyncSessionLocal() as session:
-            usage = await session.scalar(select(UsageRecord).where(UsageRecord.id == "default_user"))
-            if usage:
-                usage.minutes_used = round(usage.minutes_used + (duration / 60.0), 2)
-                await session.commit()
+        if user_id:
+            await add_usage_minutes(user_id, duration / 60.0)
 
     except Exception as exc:
         await _update_job(

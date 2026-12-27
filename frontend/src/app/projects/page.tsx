@@ -35,6 +35,7 @@ function formatRelativeTime(iso?: string | null): string {
 export default function ProjectsPage() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [loadingUsage, setLoadingUsage] = useState(true);
   const [usage, setUsage] = useState<{ minutesUsed: number; minutesLimit: number }>({
     minutesUsed: 0,
@@ -50,7 +51,9 @@ export default function ProjectsPage() {
   useEffect(() => {
     listProjects()
       .then(setProjects)
-      .catch(() => {})
+      .catch((err: unknown) =>
+        setLoadError(err instanceof Error ? err.message : "Failed to load projects")
+      )
       .finally(() => setLoadingProjects(false));
     fetchUsage()
       .then(setUsage)
@@ -268,6 +271,13 @@ export default function ProjectsPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          ) : loadError ? (
+            <div
+              role="alert"
+              className="rounded-2xl border border-red-500/30 bg-red-500/10 py-14 px-6 text-center text-xs text-red-300"
+            >
+              Couldn&apos;t load your projects: {loadError}
             </div>
           ) : projects.length === 0 ? (
             <div className="rounded-2xl border border-white/[0.06] bg-[#111315]/50 py-14 text-center text-xs text-zinc-500">

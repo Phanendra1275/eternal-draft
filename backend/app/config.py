@@ -33,6 +33,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite+aiosqlite:///{(BASE_DIR / 'fluxocut.db').as_posix()}"
     allowed_origins: str = "*"
     cors_origins: str = ""
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
     free_tier_minutes: float = 30.0
     file_retention_hours: float = 6.0
     remotion_concurrency: int = 1
