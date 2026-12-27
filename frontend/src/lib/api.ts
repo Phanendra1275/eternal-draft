@@ -1,4 +1,5 @@
 import { apiUrl } from "./config";
+import { getAccessToken } from "./supabase/client";
 import {
   AspectRatio,
   ExportResolution,
@@ -40,6 +41,15 @@ async function parseError(res: Response, fallback: string): Promise<ApiError> {
   }
 }
 
+/** fetch() for our own API only: attaches the signed-in user's Supabase access token. */
+async function authFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const token = await getAccessToken();
+  if (!token) throw new ApiError("Your session has ended. Please sign in again.", 401);
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  return fetch(url, { ...init, headers });
+}
+
 export function resolveMediaUrl(path?: string | null): string {
   if (!path) return "";
   if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("blob:")) {
@@ -49,13 +59,13 @@ export function resolveMediaUrl(path?: string | null): string {
 }
 
 export async function fetchUsage(): Promise<{ minutesUsed: number; minutesLimit: number }> {
-  const res = await fetch(apiUrl("/api/usage"), { cache: "no-store" });
+  const res = await authFetch(apiUrl("/api/usage"), { cache: "no-store" });
   if (!res.ok) throw await parseError(res, "Failed to fetch usage");
   return res.json();
 }
 
 export async function listProjects(): Promise<ProjectSummary[]> {
-  const res = await fetch(apiUrl("/api/projects"), { cache: "no-store" });
+  const res = await authFetch(apiUrl("/api/projects"), { cache: "no-store" });
   if (!res.ok) throw await parseError(res, "Failed to list projects");
   const items: ProjectSummary[] = await res.json();
   return items.map((item) => ({
@@ -65,7 +75,7 @@ export async function listProjects(): Promise<ProjectSummary[]> {
 }
 
 export async function deleteProject(projectId: string): Promise<void> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}`), {
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}`), {
     method: "DELETE",
   });
   if (!res.ok) {
@@ -87,7 +97,7 @@ export async function uploadProject(params: {
     formData.append("targetLanguage", params.targetLanguage);
   }
 
-  const res = await fetch(apiUrl("/api/projects"), {
+  const res = await authFetch(apiUrl("/api/projects"), {
     method: "POST",
     body: formData,
   });
@@ -107,7 +117,7 @@ export async function restoreProjectMedia(
   if (projectSnapshot) {
     formData.append("dataJson", JSON.stringify(projectSnapshot));
   }
-  const res = await fetch(apiUrl(`/api/projects/${projectId}/restore-media`), {
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}/restore-media`), {
     method: "POST",
     body: formData,
   });
@@ -122,13 +132,13 @@ export async function restoreProjectMedia(
 }
 
 export async function fetchJobStatus(projectId: string): Promise<JobStatusResponse> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}/status`), { cache: "no-store" });
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}/status`), { cache: "no-store" });
   if (!res.ok) throw await parseError(res, "Failed to poll status");
   return res.json();
 }
 
 export async function fetchProject(projectId: string): Promise<ProjectData> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}`), { cache: "no-store" });
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}`), { cache: "no-store" });
   if (!res.ok) throw await parseError(res, "Failed to load project");
   const data: ProjectData = await res.json();
   return {
@@ -146,7 +156,7 @@ export async function saveProject(
     styleConfig?: StyleConfig;
   }
 ): Promise<ProjectData> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}`), {
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}`), {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -170,7 +180,7 @@ export async function reprocessProjectLanguage(
   if (targetLanguage) qs.set("targetLanguage", targetLanguage);
   if (sourceLanguage) qs.set("sourceLanguage", sourceLanguage);
   if (forceRetranscribe) qs.set("forceRetranscribe", "true");
-  const res = await fetch(
+  const res = await authFetch(
     apiUrl(`/api/projects/${projectId}/reprocess-language?${qs.toString()}`),
     { method: "POST" }
   );
@@ -210,7 +220,7 @@ export async function startExportWithMedia(
   formData.append("duration", String(meta.duration));
   formData.append("mediaType", meta.mediaType);
 
-  const res = await fetch(apiUrl("/api/export-with-media"), {
+  const res = await authFetch(apiUrl("/api/export-with-media"), {
     method: "POST",
     body: formData,
   });
@@ -234,7 +244,7 @@ export async function exportVideo(
     enhanceColors: boolean;
   }
 ): Promise<ExportResponse> {
-  const res = await fetch(apiUrl(`/api/projects/${projectId}/export/video`), {
+  const res = await authFetch(apiUrl(`/api/projects/${projectId}/export/video`), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
@@ -287,7 +297,7 @@ export async function startExportVideo(
   const timeoutCtrl = new AbortController();
   const timer = window.setTimeout(() => timeoutCtrl.abort(), 15000);
   try {
-    const res = await fetch(apiUrl(`/api/projects/${projectId}/export/start`), {
+    const res = await authFetch(apiUrl(`/api/projects/${projectId}/export/start`), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -303,7 +313,7 @@ export async function startExportVideo(
 }
 
 export async function fetchExportStatus(jobId: string): Promise<ExportStatusResponse> {
-  const res = await fetch(apiUrl(`/api/export/status/${jobId}`), {
+  const res = await authFetch(apiUrl(`/api/export/status/${jobId}`), {
     cache: "no-store",
   });
   if (!res.ok) {
@@ -317,5 +327,5 @@ export async function fetchExportStatus(jobId: string): Promise<ExportStatusResp
 }
 
 export async function cancelExportVideo(jobId: string): Promise<void> {
-  await fetch(apiUrl(`/api/export/cancel/${jobId}`), { method: "POST" });
+  await authFetch(apiUrl(`/api/export/cancel/${jobId}`), { method: "POST" });
 }

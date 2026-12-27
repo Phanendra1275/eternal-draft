@@ -2,7 +2,8 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronDown, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
+import { NavAccountPill } from "@/components/auth/NavAccountPill";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 
 export type NavTabId =
@@ -84,16 +85,7 @@ export const MarketingNavbar: React.FC<MarketingNavbarProps> = () => {
             >
               Open App
             </Link>
-            <Link
-              href="/projects"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#111315] hover:bg-[#16191C] pl-1 pr-2 py-1 transition"
-              title="Studio Projects"
-            >
-              <span className="w-6 h-6 rounded-full bg-[#49B0EA]/20 text-[#49B0EA] text-[10px] font-bold flex items-center justify-center">
-                E
-              </span>
-              <ChevronDown className="w-3.5 h-3.5 text-zinc-400" />
-            </Link>
+            <NavAccountPill />
           </div>
         </div>
       </header>
