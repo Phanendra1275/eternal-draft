@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, Float, Integer, String, Text, select
+from sqlalchemy import DateTime, Float, Integer, String, Text, inspect, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -14,6 +15,8 @@ class ProjectRecord(Base):
     __tablename__ = "projects"
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    # Supabase auth user id. NULL only on rows created before auth existed; those match no user.
+    user_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     title: Mapped[str] = mapped_column(String(255), default="Untitled Project")
     media_type: Mapped[str] = mapped_column(String(16))
     media_filename: Mapped[str] = mapped_column(String(255))
@@ -40,7 +43,7 @@ class ProjectRecord(Base):
 class UsageRecord(Base):
     __tablename__ = "usage"
 
-    id: Mapped[str] = mapped_column(String(64), primary_key=True, default="default_user")
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)  # Supabase auth user id
     minutes_used: Mapped[float] = mapped_column(Float, default=0.0)
     minutes_limit: Mapped[float] = mapped_column(Float, default=settings.free_tier_minutes)
 
@@ -49,21 +52,34 @@ engine = create_async_engine(settings.database_url, echo=False)
 AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+def _add_project_owner_column(conn) -> None:
+    """create_all() never alters existing tables, so upgrade pre-auth databases here."""
+    if "user_id" in {col["name"] for col in inspect(conn).get_columns("projects")}:
+        return
+    conn.execute(text("ALTER TABLE projects ADD COLUMN user_id VARCHAR(64)"))
+    conn.execute(text("CREATE INDEX ix_projects_user_id ON projects (user_id)"))
+
+
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_add_project_owner_column)
 
+
+async def add_usage_minutes(user_id: str, minutes: float) -> None:
     async with AsyncSessionLocal() as session:
-        existing = await session.scalar(select(UsageRecord).where(UsageRecord.id == "default_user"))
-        if not existing:
-            session.add(
-                UsageRecord(
-                    id="default_user",
-                    minutes_used=0.0,
-                    minutes_limit=settings.free_tier_minutes,
-                )
-            )
-            await session.commit()
+        if not await session.get(UsageRecord, user_id):
+            session.add(UsageRecord(id=user_id, minutes_used=0.0))
+            try:
+                await session.commit()
+            except IntegrityError:
+                await session.rollback()  # another job created the row first
+        await session.execute(
+            update(UsageRecord)
+            .where(UsageRecord.id == user_id)
+            .values(minutes_used=UsageRecord.minutes_used + minutes)
+        )
+        await session.commit()
 
 
 async def get_db():

@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import AuthUser, get_current_user
 from app.config import EXPORTS_DIR, TEMP_DIR, UPLOADS_DIR, settings
 from app.database import ProjectRecord, UsageRecord, get_db, init_db
 from app.schemas import (
@@ -134,9 +135,46 @@ async def health():
     }
 
 
+async def _find_project(db: AsyncSession, project_id: str, user: AuthUser) -> ProjectRecord | None:
+    """Look up a project, treating one owned by somebody else as nonexistent."""
+    return await db.scalar(
+        select(ProjectRecord).where(
+            ProjectRecord.id == project_id, ProjectRecord.user_id == user.id
+        )
+    )
+
+
+async def _require_project(db: AsyncSession, project_id: str, user: AuthUser) -> ProjectRecord:
+    rec = await _find_project(db, project_id, user)
+    if not rec:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return rec
+
+
+async def _claimable_project(
+    db: AsyncSession, project_id: str, user: AuthUser
+) -> ProjectRecord | None:
+    """For routes that re-create media after a storage reset, where the row may be gone.
+
+    Returns the caller's row, or None if no row exists. Rejects IDs that are not UUIDs (they
+    become file names) and IDs that belong to someone else (their media would be overwritten).
+    """
+    try:
+        valid = str(uuid.UUID(project_id)) == project_id
+    except ValueError:
+        valid = False
+    rec = await db.get(ProjectRecord, project_id) if valid else None
+    if not valid or (rec and rec.user_id != user.id):
+        raise HTTPException(status_code=404, detail="Project not found")
+    return rec
+
+
 @app.get("/api/usage")
-async def get_usage(db: AsyncSession = Depends(get_db)):
-    usage = await db.scalar(select(UsageRecord).where(UsageRecord.id == "default_user"))
+async def get_usage(
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    usage = await db.get(UsageRecord, user.id)
     if not usage:
         return {"minutesUsed": 0.0, "minutesLimit": settings.free_tier_minutes}
     return {
@@ -146,10 +184,15 @@ async def get_usage(db: AsyncSession = Depends(get_db)):
 
 
 @app.get("/api/projects")
-async def list_projects(db: AsyncSession = Depends(get_db)):
+async def list_projects(
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     rows = (
         await db.scalars(
-            select(ProjectRecord).order_by(
+            select(ProjectRecord)
+            .where(ProjectRecord.user_id == user.id)
+            .order_by(
                 desc(ProjectRecord.updated_at),
                 desc(ProjectRecord.created_at),
             )
@@ -193,6 +236,7 @@ async def create_project(
     scriptMode: Literal["original", "romanized", "translated"] = Form("romanized"),
     targetLanguage: Optional[str] = Form(None),
     title: Optional[str] = Form(None),
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     ext = Path(file.filename or "").suffix.lower()
@@ -216,6 +260,7 @@ async def create_project(
     project_title = title or Path(file.filename or "Untitled").stem
     record = ProjectRecord(
         id=project_id,
+        user_id=user.id,
         title=project_title,
         media_type=media_type,
         media_filename=safe_filename,
@@ -240,10 +285,12 @@ async def create_project(
 
 
 @app.get("/api/projects/{project_id}/status", response_model=JobStatusResponse)
-async def get_project_status(project_id: str, db: AsyncSession = Depends(get_db)):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+async def get_project_status(
+    project_id: str,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rec = await _require_project(db, project_id, user)
     return JobStatusResponse(
         projectId=rec.id,
         status=rec.status,  # type: ignore[arg-type]
@@ -254,10 +301,12 @@ async def get_project_status(project_id: str, db: AsyncSession = Depends(get_db)
 
 
 @app.get("/api/projects/{project_id}", response_model=ProjectData)
-async def get_project(project_id: str, db: AsyncSession = Depends(get_db)):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+async def get_project(
+    project_id: str,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rec = await _require_project(db, project_id, user)
     if rec.status != "ready":
         raise HTTPException(status_code=409, detail=f"Project is {rec.status} ({rec.step})")
     rec.updated_at = datetime.now(timezone.utc)
@@ -266,10 +315,12 @@ async def get_project(project_id: str, db: AsyncSession = Depends(get_db)):
 
 
 @app.delete("/api/projects/{project_id}")
-async def delete_project(project_id: str, db: AsyncSession = Depends(get_db)):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+async def delete_project(
+    project_id: str,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    rec = await _require_project(db, project_id, user)
 
     media_filename = rec.media_filename
     await db.delete(rec)
@@ -309,11 +360,10 @@ async def delete_project(project_id: str, db: AsyncSession = Depends(get_db)):
 async def update_project(
     project_id: str,
     payload: ProjectUpdatePayload,
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+    rec = await _require_project(db, project_id, user)
     data = ProjectData.model_validate_json(rec.data_json)
 
     if payload.title is not None:
@@ -338,11 +388,10 @@ async def reprocess_language(
     targetLanguage: Optional[str] = Query(None),
     sourceLanguage: Optional[str] = Query(None),
     forceRetranscribe: bool = Query(False),
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+    rec = await _require_project(db, project_id, user)
     data = ProjectData.model_validate_json(rec.data_json)
 
     requested_lang = (sourceLanguage or data.language or "auto").strip().lower()
@@ -407,9 +456,11 @@ async def restore_project_media(
     project_id: str,
     file: UploadFile = File(...),
     dataJson: Optional[str] = Form(None),
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Restore an uploaded media file after an ephemeral container reset."""
+    rec = await _claimable_project(db, project_id, user)
     ext = Path(file.filename or ".mp4").suffix.lower()
     if ext not in ALLOWED_VIDEO_EXTS and ext not in ALLOWED_AUDIO_EXTS:
         ext = ".mp4"
@@ -420,7 +471,6 @@ async def restore_project_media(
     with dest_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
 
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
     media_url = f"/uploads/{safe_filename}"
     if rec:
         rec.media_filename = safe_filename
@@ -441,6 +491,7 @@ async def restore_project_media(
             db.add(
                 ProjectRecord(
                     id=project_id,
+                    user_id=user.id,
                     title=parsed.title,
                     media_type=parsed.mediaType or media_type,
                     media_filename=safe_filename,
@@ -466,9 +517,10 @@ async def restore_project_media(
 async def export_video(
     project_id: str,
     payload: ExportVideoRequest,
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
+    rec = await _find_project(db, project_id, user)
     if not rec:
         raise HTTPException(
             status_code=410,
@@ -542,6 +594,7 @@ async def export_video(
 
 EXPORT_JOBS: dict[str, dict] = {}
 EXPORT_CANCEL_EVENTS: dict[str, asyncio.Event] = {}
+EXPORT_JOB_OWNERS: dict[str, str] = {}
 
 
 def _sanitize_download_name(title: str) -> str:
@@ -649,6 +702,7 @@ async def export_with_media(
     title: str = Form("video"),
     duration: float = Form(0.0),
     mediaType: Literal["video", "audio"] = Form("video"),
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Self-healing multipart export: accepts the browser-cached media Blob directly when /tmp was reset."""
@@ -657,6 +711,8 @@ async def export_with_media(
     except Exception as exc:
         raise HTTPException(status_code=400, detail={"error_message": f"Invalid export payload: {exc}"})
 
+    if projectId:
+        await _claimable_project(db, projectId, user)
     pid = projectId or str(uuid.uuid4())
     ext = Path(file.filename or ".mp4").suffix.lower()
     if ext not in ALLOWED_VIDEO_EXTS and ext not in ALLOWED_AUDIO_EXTS:
@@ -697,6 +753,7 @@ async def export_with_media(
     download_name = _sanitize_download_name(title)
     job_id = uuid.uuid4().hex[:12]
     total_frames = max(30, int(round(max(0.5, probed_dur) * 30)))
+    EXPORT_JOB_OWNERS[job_id] = user.id
     EXPORT_CANCEL_EVENTS[job_id] = asyncio.Event()
     EXPORT_JOBS[job_id] = {
         "jobId": job_id,
@@ -737,9 +794,10 @@ async def export_with_media(
 async def start_export_video(
     project_id: str,
     payload: ExportVideoRequest,
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
+    rec = await _find_project(db, project_id, user)
     if not rec:
         raise HTTPException(
             status_code=410,
@@ -775,6 +833,7 @@ async def start_export_video(
 
     job_id = uuid.uuid4().hex[:12]
     total_frames = max(30, int(round(max(0.5, data.duration) * 30)))
+    EXPORT_JOB_OWNERS[job_id] = user.id
     EXPORT_CANCEL_EVENTS[job_id] = asyncio.Event()
     EXPORT_JOBS[job_id] = {
         "jobId": job_id,
@@ -813,18 +872,18 @@ async def start_export_video(
 
 
 @app.get("/api/export/status/{job_id}", response_model=ExportStatusResponse)
-async def get_export_status(job_id: str):
+async def get_export_status(job_id: str, user: AuthUser = Depends(get_current_user)):
     job = EXPORT_JOBS.get(job_id)
-    if not job:
+    if not job or EXPORT_JOB_OWNERS.get(job_id) != user.id:
         raise HTTPException(status_code=404, detail="Export job not found")
     return ExportStatusResponse(**job)
 
 
 @app.post("/api/export/cancel/{job_id}")
-async def cancel_export(job_id: str):
+async def cancel_export(job_id: str, user: AuthUser = Depends(get_current_user)):
     ev = EXPORT_CANCEL_EVENTS.get(job_id)
     job = EXPORT_JOBS.get(job_id)
-    if not ev or not job:
+    if not ev or not job or EXPORT_JOB_OWNERS.get(job_id) != user.id:
         raise HTTPException(status_code=404, detail="Export job not found")
     ev.set()
     job["status"] = "cancelled"
@@ -861,11 +920,10 @@ async def export_subtitles(
     project_id: str,
     format: Literal["srt", "vtt"] = Query("srt"),
     applyAutoTrim: bool = Query(True),
+    user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    rec = await db.scalar(select(ProjectRecord).where(ProjectRecord.id == project_id))
-    if not rec:
-        raise HTTPException(status_code=404, detail="Project not found")
+    rec = await _require_project(db, project_id, user)
     data = ProjectData.model_validate_json(rec.data_json)
 
     if format == "vtt":
