@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import DateTime, Float, Integer, String, Text, inspect, text, update
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, inspect, text, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -46,6 +46,55 @@ class UsageRecord(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)  # Supabase auth user id
     minutes_used: Mapped[float] = mapped_column(Float, default=0.0)
     minutes_limit: Mapped[float] = mapped_column(Float, default=settings.free_tier_minutes)
+    auto_trim_minutes_used: Mapped[float] = mapped_column(Float, default=0.0)
+    auto_trim_minutes_limit: Mapped[float] = mapped_column(
+        Float, default=settings.free_tier_autotrim_minutes
+    )
+    auto_trim_bonus_minutes: Mapped[float] = mapped_column(Float, default=0.0)
+    plan_id: Mapped[str] = mapped_column(String(32), default="free")
+    billing_cycle: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    subscription_status: Mapped[str] = mapped_column(String(24), default="inactive")
+    razorpay_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    current_period_end: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    feel_it_used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class BillingOrderRecord(Base):
+    __tablename__ = "billing_orders"
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    plan_id: Mapped[str] = mapped_column(String(32))
+    purchase_mode: Mapped[str] = mapped_column(String(16))  # once | subscription | addon
+    billing_cycle: Mapped[str] = mapped_column(String(16))  # once | monthly | yearly
+    amount_paise: Mapped[int] = mapped_column(Integer)
+    currency: Mapped[str] = mapped_column(String(8), default="INR")
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(64), nullable=True, unique=True)
+    razorpay_subscription_id: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, index=True
+    )
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    status: Mapped[str] = mapped_column(String(24), default="created")
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
+class WebhookEventRecord(Base):
+    __tablename__ = "billing_webhook_events"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)
+    event_type: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
 
 
 engine = create_async_engine(settings.database_url, echo=False)
@@ -60,20 +109,73 @@ def _add_project_owner_column(conn) -> None:
     conn.execute(text("CREATE INDEX ix_projects_user_id ON projects (user_id)"))
 
 
+def _ensure_usage_billing_columns(conn) -> None:
+    """Upgrade existing usage tables with subscription and Auto-Trim columns safely."""
+    existing = {col["name"] for col in inspect(conn).get_columns("usage")}
+    migrations = [
+        ("auto_trim_minutes_used", "FLOAT DEFAULT 0.0"),
+        (
+            "auto_trim_minutes_limit",
+            f"FLOAT DEFAULT {float(settings.free_tier_autotrim_minutes)}",
+        ),
+        ("auto_trim_bonus_minutes", "FLOAT DEFAULT 0.0"),
+        ("plan_id", "VARCHAR(32) DEFAULT 'free'"),
+        ("billing_cycle", "VARCHAR(16)"),
+        ("subscription_status", "VARCHAR(24) DEFAULT 'inactive'"),
+        ("razorpay_subscription_id", "VARCHAR(64)"),
+        ("current_period_end", "DATETIME"),
+        ("feel_it_used", "BOOLEAN DEFAULT 0"),
+    ]
+    for name, ddl in migrations:
+        if name not in existing:
+            conn.execute(text(f"ALTER TABLE usage ADD COLUMN {name} {ddl}"))
+
+
+def _ensure_billing_order_columns(conn) -> None:
+    """Ensure Razorpay columns exist if an earlier billing_orders table is present."""
+    existing = {col["name"] for col in inspect(conn).get_columns("billing_orders")}
+    migrations = [
+        ("razorpay_order_id", "VARCHAR(64)"),
+        ("razorpay_subscription_id", "VARCHAR(64)"),
+        ("razorpay_payment_id", "VARCHAR(64)"),
+    ]
+    for name, ddl in migrations:
+        if name not in existing:
+            conn.execute(text(f"ALTER TABLE billing_orders ADD COLUMN {name} {ddl}"))
+
+
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_project_owner_column)
+        await conn.run_sync(_ensure_usage_billing_columns)
+        await conn.run_sync(_ensure_billing_order_columns)
+
+
+async def ensure_usage_record(session: AsyncSession, user_id: str) -> UsageRecord:
+    rec = await session.get(UsageRecord, user_id)
+    if rec:
+        return rec
+    rec = UsageRecord(
+        id=user_id,
+        minutes_used=0.0,
+        minutes_limit=settings.free_tier_minutes,
+        auto_trim_minutes_used=0.0,
+        auto_trim_minutes_limit=settings.free_tier_autotrim_minutes,
+    )
+    session.add(rec)
+    try:
+        await session.commit()
+    except IntegrityError:
+        await session.rollback()
+    rec = await session.get(UsageRecord, user_id)
+    assert rec is not None
+    return rec
 
 
 async def add_usage_minutes(user_id: str, minutes: float) -> None:
     async with AsyncSessionLocal() as session:
-        if not await session.get(UsageRecord, user_id):
-            session.add(UsageRecord(id=user_id, minutes_used=0.0))
-            try:
-                await session.commit()
-            except IntegrityError:
-                await session.rollback()  # another job created the row first
+        await ensure_usage_record(session, user_id)
         await session.execute(
             update(UsageRecord)
             .where(UsageRecord.id == user_id)

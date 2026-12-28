@@ -26,7 +26,7 @@ const SECTIONS = [
     num: "3",
     title: "Payments & Financial Data",
     bullets: [
-      "When paid plans unlock after Beta, all UPI and card transactions will be handled by Razorpay; Eternal Draft never stores your card numbers, CVV, or UPI PINs.",
+      "Paid plans, one-time passes, and Auto Trim top-ups are processed securely via Razorpay (UPI, cards, and netbanking); Eternal Draft never stores your card numbers, CVV, or UPI PINs.",
     ],
   },
   {

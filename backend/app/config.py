@@ -35,9 +35,21 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     supabase_url: str = ""
     supabase_publishable_key: str = ""
-    free_tier_minutes: float = 30.0
+    free_tier_minutes: float = 2.0
+    free_tier_autotrim_minutes: float = 2.0
     file_retention_hours: float = 6.0
     remotion_concurrency: int = 1
+
+    # Razorpay billing (optional until test/live keys are configured)
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+    razorpay_plan_editor_monthly: str = ""
+    razorpay_plan_editor_yearly: str = ""
+    razorpay_plan_pro_monthly: str = ""
+    razorpay_plan_pro_yearly: str = ""
+    razorpay_plan_max_monthly: str = ""
+    razorpay_plan_max_yearly: str = ""
 
 
 settings = Settings()

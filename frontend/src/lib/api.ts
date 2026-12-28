@@ -2,13 +2,19 @@ import { apiUrl } from "./config";
 import { getAccessToken } from "./supabase/client";
 import {
   AspectRatio,
+  BillingCatalogResponse,
+  BillingCheckoutResponse,
+  BillingCycle,
+  BillingStatusResponse,
   ExportResolution,
   ExportResponse,
   ExportStartResponse,
   ExportStatusResponse,
   JobStatusResponse,
+  PlanId,
   ProjectData,
   ProjectSummary,
+  PurchaseMode,
   ScriptMode,
   SilenceItem,
   StyleConfig,
@@ -58,9 +64,65 @@ export function resolveMediaUrl(path?: string | null): string {
   return apiUrl(path);
 }
 
-export async function fetchUsage(): Promise<{ minutesUsed: number; minutesLimit: number }> {
+export async function fetchUsage(): Promise<{
+  minutesUsed: number;
+  minutesLimit: number;
+  autoTrimUsed?: number;
+  autoTrimLimit?: number;
+  autoTrimBonus?: number;
+  planId?: string;
+  subscriptionStatus?: string;
+}> {
   const res = await authFetch(apiUrl("/api/usage"), { cache: "no-store" });
   if (!res.ok) throw await parseError(res, "Failed to fetch usage");
+  return res.json();
+}
+
+export async function fetchBillingPlans(): Promise<BillingCatalogResponse> {
+  const res = await fetch(apiUrl("/api/billing/plans"), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to fetch plans");
+  return res.json();
+}
+
+export async function fetchBillingStatus(): Promise<BillingStatusResponse> {
+  const res = await authFetch(apiUrl("/api/billing/status"), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to fetch billing status");
+  return res.json();
+}
+
+export async function createBillingCheckout(payload: {
+  planId: Exclude<PlanId, "free">;
+  purchaseMode: PurchaseMode;
+  billingCycle: BillingCycle;
+}): Promise<BillingCheckoutResponse> {
+  const res = await authFetch(apiUrl("/api/billing/checkout"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res, "Could not start checkout");
+  return res.json();
+}
+
+export async function verifyBillingPayment(payload: {
+  orderRecordId: string;
+  razorpayOrderId?: string;
+  razorpaySubscriptionId?: string;
+  razorpayPaymentId: string;
+  razorpaySignature: string;
+}): Promise<BillingStatusResponse> {
+  const res = await authFetch(apiUrl("/api/billing/verify"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res, "Payment verification failed");
+  return res.json();
+}
+
+export async function cancelBillingSubscription(): Promise<BillingStatusResponse> {
+  const res = await authFetch(apiUrl("/api/billing/cancel"), { method: "POST" });
+  if (!res.ok) throw await parseError(res, "Could not cancel subscription");
   return res.json();
 }
 

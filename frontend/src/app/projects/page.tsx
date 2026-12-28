@@ -40,7 +40,7 @@ export default function ProjectsPage() {
   const [loadingUsage, setLoadingUsage] = useState(true);
   const [usage, setUsage] = useState<{ minutesUsed: number; minutesLimit: number }>({
     minutesUsed: 0,
-    minutesLimit: 30,
+    minutesLimit: 2,
   });
   const [uploadOpen, setUploadOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);

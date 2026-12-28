@@ -38,13 +38,13 @@ const CLAUSES = [
   },
   {
     num: "7",
-    title: "Plans, Billing & Future Paid Tiers",
-    body: "Paid plans are currently locked during Public Beta. When launched, payments will be processed securely via Razorpay (UPI, cards, and netbanking) with prices inclusive of applicable Indian GST.",
+    title: "Plans, Billing & Subscriptions",
+    body: "Paid subscriptions, one-time passes, and top-up packs are processed securely via Razorpay (UPI, cards, and netbanking) with prices inclusive of applicable Indian GST. Recurring subscriptions can be cancelled anytime and remain active until the end of the paid period.",
   },
   {
     num: "8",
     title: "Refund Policy",
-    body: "Standard subscription plans are non-refundable for unused billing periods, except in cases of verified service failure on our end or duplicate billing errors.",
+    body: "Subscription plans, one-time passes, and top-up packs are non-refundable for unused periods, except in cases of verified service failure on our end or duplicate billing errors.",
   },
   {
     num: "9",

@@ -138,3 +138,80 @@ export interface ExportStatusResponse {
   filename?: string | null;
   error?: string | null;
 }
+
+export type PlanId =
+  | "free"
+  | "feel_it"
+  | "week_pass"
+  | "editor"
+  | "editor_pro"
+  | "editor_max"
+  | "autotrim_120";
+
+export type BillingCycle = "once" | "monthly" | "yearly";
+export type PurchaseMode = "once" | "subscription" | "addon";
+
+export interface BillingPlanSpec {
+  id: PlanId;
+  name: string;
+  tagline: string;
+  description: string;
+  monthlyInr: number;
+  yearlyInr: number;
+  onceInr: number | null;
+  captionMinutes: number;
+  autoTrimMinutes: number;
+  devices: number;
+  maxResolution: string;
+  customFonts: number;
+  supportsSubscription: boolean;
+  supportsOnce: boolean;
+  isAddon: boolean;
+  features: string[];
+  subscriptionMonthlyReady: boolean;
+  subscriptionYearlyReady: boolean;
+}
+
+export interface BillingCatalogResponse {
+  currency: string;
+  razorpayConfigured: boolean;
+  keyId: string | null;
+  plans: BillingPlanSpec[];
+}
+
+export interface BillingOrderSummary {
+  id: string;
+  planId: string;
+  purchaseMode: string;
+  billingCycle: string;
+  amountInr: number;
+  status: string;
+  createdAt?: string | null;
+}
+
+export interface BillingStatusResponse {
+  planId: PlanId | string;
+  billingCycle: string | null;
+  subscriptionStatus: "inactive" | "active" | "cancelled" | "past_due" | string;
+  currentPeriodEnd: string | null;
+  feelItUsed: boolean;
+  minutesUsed: number;
+  minutesLimit: number;
+  autoTrimUsed: number;
+  autoTrimLimit: number;
+  autoTrimBonus: number;
+  recentOrders: BillingOrderSummary[];
+}
+
+export interface BillingCheckoutResponse {
+  mode: "order" | "subscription";
+  keyId: string;
+  orderRecordId: string;
+  razorpayOrderId?: string;
+  razorpaySubscriptionId?: string;
+  amountPaise: number;
+  currency: string;
+  planName: string;
+  description: string;
+  prefillEmail: string;
+}

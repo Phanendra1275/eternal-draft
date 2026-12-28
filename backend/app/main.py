@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import os
 import shutil
 import time
@@ -9,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,8 +19,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import AuthUser, get_current_user
 from app.config import EXPORTS_DIR, TEMP_DIR, UPLOADS_DIR, settings
-from app.database import ProjectRecord, UsageRecord, get_db, init_db
+from app.database import (
+    BillingOrderRecord,
+    ProjectRecord,
+    UsageRecord,
+    WebhookEventRecord,
+    ensure_usage_record,
+    get_db,
+    init_db,
+)
 from app.schemas import (
+    BillingCheckoutRequest,
+    BillingOrderSummary,
+    BillingStatusResponse,
+    BillingVerifyRequest,
     ExportResponse,
     ExportStartResponse,
     ExportStatusResponse,
@@ -28,6 +41,22 @@ from app.schemas import (
     ProjectData,
     ProjectUpdatePayload,
     StyleConfig,
+)
+from app.services.billing import (
+    PLAN_CATALOG,
+    RazorpayAuthError,
+    apply_entitlement_for_order,
+    compute_amount_inr,
+    find_order_for_webhook,
+    get_razorpay_plan_id,
+    is_razorpay_configured,
+    razorpay_cancel_subscription,
+    razorpay_create_order,
+    razorpay_create_subscription,
+    serialize_catalog,
+    verify_order_signature,
+    verify_subscription_signature,
+    verify_webhook_signature,
 )
 from app.services.ai import (
     detect_auto_trim_cuts,
@@ -50,6 +79,7 @@ from app.services.pipeline import process_project_pipeline
 
 ALLOWED_VIDEO_EXTS = {".mp4", ".mov", ".webm"}
 ALLOWED_AUDIO_EXTS = {".mp3", ".wav"}
+logger = logging.getLogger("eternaldraft")
 
 
 async def _cleanup_old_files(max_age_seconds: float) -> None:
@@ -176,11 +206,379 @@ async def get_usage(
 ):
     usage = await db.get(UsageRecord, user.id)
     if not usage:
-        return {"minutesUsed": 0.0, "minutesLimit": settings.free_tier_minutes}
+        return {
+            "minutesUsed": 0.0,
+            "minutesLimit": settings.free_tier_minutes,
+            "autoTrimUsed": 0.0,
+            "autoTrimLimit": settings.free_tier_autotrim_minutes,
+            "autoTrimBonus": 0.0,
+            "planId": "free",
+            "billingCycle": None,
+            "subscriptionStatus": "inactive",
+            "currentPeriodEnd": None,
+            "feelItUsed": False,
+        }
     return {
         "minutesUsed": round(usage.minutes_used, 2),
         "minutesLimit": usage.minutes_limit,
+        "autoTrimUsed": round(usage.auto_trim_minutes_used or 0.0, 2),
+        "autoTrimLimit": usage.auto_trim_minutes_limit or settings.free_tier_autotrim_minutes,
+        "autoTrimBonus": round(usage.auto_trim_bonus_minutes or 0.0, 2),
+        "planId": usage.plan_id or "free",
+        "billingCycle": usage.billing_cycle,
+        "subscriptionStatus": usage.subscription_status or "inactive",
+        "currentPeriodEnd": (
+            usage.current_period_end.isoformat() if usage.current_period_end else None
+        ),
+        "feelItUsed": bool(usage.feel_it_used),
     }
+
+
+def _serialize_billing_status(
+    usage: UsageRecord, orders: list[BillingOrderRecord]
+) -> BillingStatusResponse:
+    return BillingStatusResponse(
+        planId=usage.plan_id or "free",
+        billingCycle=usage.billing_cycle,
+        subscriptionStatus=usage.subscription_status or "inactive",
+        currentPeriodEnd=(
+            usage.current_period_end.isoformat() if usage.current_period_end else None
+        ),
+        feelItUsed=bool(usage.feel_it_used),
+        minutesUsed=round(usage.minutes_used or 0.0, 2),
+        minutesLimit=float(usage.minutes_limit or settings.free_tier_minutes),
+        autoTrimUsed=round(usage.auto_trim_minutes_used or 0.0, 2),
+        autoTrimLimit=float(
+            usage.auto_trim_minutes_limit or settings.free_tier_autotrim_minutes
+        ),
+        autoTrimBonus=round(usage.auto_trim_bonus_minutes or 0.0, 2),
+        recentOrders=[
+            BillingOrderSummary(
+                id=o.id,
+                planId=o.plan_id,
+                purchaseMode=o.purchase_mode,
+                billingCycle=o.billing_cycle,
+                amountInr=int(round((o.amount_paise or 0) / 100)),
+                status=o.status,
+                createdAt=o.created_at.isoformat() if o.created_at else None,
+            )
+            for o in orders
+        ],
+    )
+
+
+@app.get("/api/billing/plans")
+async def get_billing_plans():
+    return serialize_catalog()
+
+
+@app.get("/api/billing/status", response_model=BillingStatusResponse)
+async def get_billing_status(
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    usage = await ensure_usage_record(db, user.id)
+    orders = (
+        await db.scalars(
+            select(BillingOrderRecord)
+            .where(BillingOrderRecord.user_id == user.id)
+            .order_by(desc(BillingOrderRecord.created_at))
+            .limit(10)
+        )
+    ).all()
+    return _serialize_billing_status(usage, list(orders))
+
+
+@app.post("/api/billing/checkout")
+async def create_billing_checkout(
+    payload: BillingCheckoutRequest,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if payload.planId not in PLAN_CATALOG:
+        raise HTTPException(status_code=400, detail="Unknown plan.")
+
+    usage = await ensure_usage_record(db, user.id)
+    if payload.planId == "feel_it" and usage.feel_it_used:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "FEEL_IT_ALREADY_USED",
+                "error_message": "Feel It can only be claimed once per account.",
+            },
+        )
+
+    try:
+        amount_inr = compute_amount_inr(payload.planId, payload.purchaseMode, payload.billingCycle)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    amount_paise = amount_inr * 100
+    if amount_paise < 100:
+        raise HTTPException(
+            status_code=400,
+            detail="Minimum Razorpay order amount is 100 paise (INR 1.00).",
+        )
+
+    if not is_razorpay_configured():
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "RAZORPAY_NOT_CONFIGURED",
+                "error_message": (
+                    "Razorpay test/live keys are not configured yet. Add RAZORPAY_KEY_ID and "
+                    "RAZORPAY_KEY_SECRET in backend/.env to enable live checkout."
+                ),
+            },
+        )
+
+    order_record_id = str(uuid.uuid4())
+    spec = PLAN_CATALOG[payload.planId]
+    notes = {
+        "orderRecordId": order_record_id,
+        "userId": user.id,
+        "planId": payload.planId,
+        "purchaseMode": payload.purchaseMode,
+        "billingCycle": payload.billingCycle,
+    }
+
+    try:
+        if payload.purchaseMode == "subscription":
+            rzp_plan_id = get_razorpay_plan_id(payload.planId, payload.billingCycle)
+            if not rzp_plan_id:
+                raise HTTPException(
+                    status_code=503,
+                    detail={
+                        "code": "RAZORPAY_PLAN_NOT_CONFIGURED",
+                        "error_message": (
+                            f"Razorpay subscription plan ID for {spec.name} ({payload.billingCycle}) "
+                            "is not configured yet. Use 'Buy once' or add the RAZORPAY_PLAN_* env var."
+                        ),
+                    },
+                )
+            rzp_sub = await razorpay_create_subscription(
+                razorpay_plan_id=rzp_plan_id,
+                billing_cycle=payload.billingCycle,
+                notes=notes,
+            )
+            record = BillingOrderRecord(
+                id=order_record_id,
+                user_id=user.id,
+                plan_id=payload.planId,
+                purchase_mode="subscription",
+                billing_cycle=payload.billingCycle,
+                amount_paise=amount_paise,
+                currency="INR",
+                razorpay_subscription_id=rzp_sub["id"],
+                status="created",
+            )
+            db.add(record)
+            await db.commit()
+            return {
+                "mode": "subscription",
+                "keyId": settings.razorpay_key_id.strip(),
+                "orderRecordId": order_record_id,
+                "razorpaySubscriptionId": rzp_sub["id"],
+                "amountPaise": amount_paise,
+                "currency": "INR",
+                "planName": spec.name,
+                "description": f"{spec.name} ({payload.billingCycle} subscription)",
+                "prefillEmail": user.email or "",
+            }
+
+        rzp_order = await razorpay_create_order(
+            amount_paise=amount_paise,
+            receipt=f"ed_{order_record_id.replace('-', '')[:24]}",
+            notes=notes,
+        )
+        record = BillingOrderRecord(
+            id=order_record_id,
+            user_id=user.id,
+            plan_id=payload.planId,
+            purchase_mode=payload.purchaseMode,
+            billing_cycle=payload.billingCycle,
+            amount_paise=amount_paise,
+            currency="INR",
+            razorpay_order_id=rzp_order["id"],
+            status="created",
+        )
+        db.add(record)
+        await db.commit()
+        return {
+            "mode": "order",
+            "keyId": settings.razorpay_key_id.strip(),
+            "orderRecordId": order_record_id,
+            "order_id": rzp_order["id"],
+            "razorpayOrderId": rzp_order["id"],
+            "amountPaise": amount_paise,
+            "amount": amount_paise,
+            "currency": "INR",
+            "planName": spec.name,
+            "description": spec.name if payload.purchaseMode == "addon" else f"{spec.name} ({payload.billingCycle})",
+            "prefillEmail": user.email or "",
+        }
+    except HTTPException:
+        raise
+    except RazorpayAuthError as exc:
+        logger.exception("Razorpay authentication failed")
+        raise HTTPException(
+            status_code=401,
+            detail={
+                "code": "RAZORPAY_AUTH_FAILED",
+                "error_message": f"Razorpay authentication failed. Check RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET: {exc}",
+            },
+        )
+    except Exception as exc:
+        logger.exception("Razorpay checkout creation failed")
+        raise HTTPException(
+            status_code=500,
+            detail={
+                "code": "RAZORPAY_ERROR",
+                "error_message": f"Could not create Razorpay checkout session: {exc}",
+            },
+        )
+
+
+@app.post("/api/billing/verify", response_model=BillingStatusResponse)
+async def verify_billing_payment(
+    payload: BillingVerifyRequest,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if not is_razorpay_configured():
+        raise HTTPException(status_code=503, detail="Razorpay is not configured.")
+
+    if not payload.orderRecordId.strip() or not payload.razorpayPaymentId.strip() or not payload.razorpaySignature.strip():
+        raise HTTPException(
+            status_code=400,
+            detail="Missing required payment verification fields.",
+        )
+
+    order = await db.scalar(
+        select(BillingOrderRecord).where(
+            BillingOrderRecord.id == payload.orderRecordId,
+            BillingOrderRecord.user_id == user.id,
+        )
+    )
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found.")
+
+    if order.purchase_mode == "subscription":
+        sub_id = payload.razorpaySubscriptionId or order.razorpay_subscription_id or ""
+        if not sub_id or not verify_subscription_signature(
+            sub_id, payload.razorpayPaymentId, payload.razorpaySignature
+        ):
+            raise HTTPException(status_code=400, detail="Invalid Razorpay subscription signature.")
+    else:
+        ord_id = payload.razorpayOrderId or order.razorpay_order_id or ""
+        if not ord_id or not verify_order_signature(
+            ord_id, payload.razorpayPaymentId, payload.razorpaySignature
+        ):
+            raise HTTPException(status_code=400, detail="Invalid Razorpay payment signature.")
+
+    usage = await apply_entitlement_for_order(db, order, payload.razorpayPaymentId)
+    orders = (
+        await db.scalars(
+            select(BillingOrderRecord)
+            .where(BillingOrderRecord.user_id == user.id)
+            .order_by(desc(BillingOrderRecord.created_at))
+            .limit(10)
+        )
+    ).all()
+    return _serialize_billing_status(usage, list(orders))
+
+
+@app.post("/api/billing/cancel", response_model=BillingStatusResponse)
+async def cancel_billing_subscription(
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    usage = await ensure_usage_record(db, user.id)
+    if not usage.razorpay_subscription_id or usage.subscription_status != "active":
+        raise HTTPException(status_code=400, detail="No active recurring subscription to cancel.")
+
+    if is_razorpay_configured():
+        try:
+            await razorpay_cancel_subscription(usage.razorpay_subscription_id)
+        except Exception as exc:
+            logger.exception("Failed to cancel Razorpay subscription")
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not cancel subscription with Razorpay: {exc}",
+            )
+
+    usage.subscription_status = "cancelled"
+    await db.commit()
+    await db.refresh(usage)
+
+    orders = (
+        await db.scalars(
+            select(BillingOrderRecord)
+            .where(BillingOrderRecord.user_id == user.id)
+            .order_by(desc(BillingOrderRecord.created_at))
+            .limit(10)
+        )
+    ).all()
+    return _serialize_billing_status(usage, list(orders))
+
+
+@app.post("/api/billing/webhook")
+async def razorpay_webhook(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    raw_body = await request.body()
+    signature = request.headers.get("X-Razorpay-Signature", "")
+    if not verify_webhook_signature(raw_body, signature):
+        raise HTTPException(status_code=400, detail="Invalid webhook signature.")
+
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid JSON payload.")
+
+    event_type = str(event.get("event") or "")
+    event_id = (
+        request.headers.get("X-Razorpay-Event-Id")
+        or str(event.get("id") or "")
+        or f"{event_type}:{uuid.uuid4().hex}"
+    )
+
+    if await db.get(WebhookEventRecord, event_id):
+        return {"ok": True, "deduped": True}
+
+    db.add(WebhookEventRecord(id=event_id, event_type=event_type))
+    await db.commit()
+
+    payload_obj = event.get("payload") or {}
+    payment_entity = (payload_obj.get("payment") or {}).get("entity") or {}
+    order_entity = (payload_obj.get("order") or {}).get("entity") or {}
+    sub_entity = (payload_obj.get("subscription") or {}).get("entity") or {}
+
+    rzp_order_id = order_entity.get("id") or payment_entity.get("order_id")
+    rzp_sub_id = sub_entity.get("id") or payment_entity.get("subscription_id")
+    rzp_payment_id = payment_entity.get("id")
+
+    order = await find_order_for_webhook(
+        db, order_id=rzp_order_id, subscription_id=rzp_sub_id
+    )
+    if not order:
+        return {"ok": True, "ignored": True}
+
+    if event_type in {"order.paid", "payment.captured", "subscription.activated"}:
+        await apply_entitlement_for_order(db, order, rzp_payment_id)
+    elif event_type == "subscription.charged":
+        await apply_entitlement_for_order(db, order, rzp_payment_id, is_renewal=True)
+    elif event_type in {"subscription.cancelled", "subscription.completed"}:
+        usage = await ensure_usage_record(db, order.user_id)
+        usage.subscription_status = "cancelled"
+        await db.commit()
+    elif event_type in {"subscription.halted", "subscription.pending"}:
+        usage = await ensure_usage_record(db, order.user_id)
+        usage.subscription_status = "past_due"
+        await db.commit()
+
+    return {"ok": True}
 
 
 @app.get("/api/projects")

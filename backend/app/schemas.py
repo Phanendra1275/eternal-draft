@@ -125,3 +125,41 @@ class ExportStatusResponse(BaseModel):
     downloadUrl: Optional[str] = None
     filename: Optional[str] = None
     error: Optional[str] = None
+
+
+class BillingCheckoutRequest(BaseModel):
+    planId: Literal["feel_it", "week_pass", "editor", "editor_pro", "editor_max", "autotrim_120"]
+    purchaseMode: Literal["once", "subscription", "addon"]
+    billingCycle: Literal["once", "monthly", "yearly"] = "once"
+
+
+class BillingVerifyRequest(BaseModel):
+    orderRecordId: str
+    razorpayOrderId: Optional[str] = None
+    razorpaySubscriptionId: Optional[str] = None
+    razorpayPaymentId: str
+    razorpaySignature: str
+
+
+class BillingOrderSummary(BaseModel):
+    id: str
+    planId: str
+    purchaseMode: str
+    billingCycle: str
+    amountInr: int
+    status: str
+    createdAt: Optional[str] = None
+
+
+class BillingStatusResponse(BaseModel):
+    planId: str
+    billingCycle: Optional[str] = None
+    subscriptionStatus: str = "inactive"
+    currentPeriodEnd: Optional[str] = None
+    feelItUsed: bool = False
+    minutesUsed: float = 0.0
+    minutesLimit: float = 2.0
+    autoTrimUsed: float = 0.0
+    autoTrimLimit: float = 2.0
+    autoTrimBonus: float = 0.0
+    recentOrders: list[BillingOrderSummary] = Field(default_factory=list)

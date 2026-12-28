@@ -21,7 +21,7 @@ interface MarketingNavbarProps {
   active?: NavTabId;
 }
 
-export const MarketingNavbar: React.FC<MarketingNavbarProps> = () => {
+export const MarketingNavbar: React.FC<MarketingNavbarProps> = ({ active }) => {
   const { notifyLocked, toastNode } = useLockedNotice();
 
   return (
@@ -55,15 +55,16 @@ export const MarketingNavbar: React.FC<MarketingNavbarProps> = () => {
             <Link href="/#autotrim" className="hover:text-slate-900 dark:hover:text-white transition">
               Auto Trim
             </Link>
-            <button
-              type="button"
-              onClick={() => notifyLocked("Pricing")}
-              title="Locked during Public Beta"
-              className="inline-flex items-center gap-1 text-slate-500 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300 cursor-not-allowed transition"
+            <Link
+              href="/pricing"
+              className={`transition ${
+                active === "pricing"
+                  ? "text-[#0369A1] dark:text-[#49B0EA] font-semibold"
+                  : "hover:text-slate-900 dark:hover:text-white"
+              }`}
             >
-              <span>Pricing</span>
-              <Lock className="w-3 h-3 opacity-80" />
-            </button>
+              Pricing
+            </Link>
             <button
               type="button"
               onClick={() => notifyLocked("Creator Program")}
