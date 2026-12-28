@@ -126,9 +126,9 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
   };
 
   return (
-    <main className="flex-1 flex flex-col bg-[#08090A] overflow-hidden">
+    <main className="flex-1 flex flex-col bg-[#F4F6F9] dark:bg-[#08090A] overflow-hidden">
       {/* Canvas Toolbar */}
-      <div className="h-12 border-b border-white/[0.08] px-4 flex items-center justify-between gap-4 bg-[#111315]/60">
+      <div className="h-12 border-b border-slate-200 dark:border-white/[0.08] px-4 flex items-center justify-between gap-4 bg-white/80 dark:bg-[#111315]/60">
         <div className="flex items-center gap-1.5">
           {(
             [
@@ -146,8 +146,8 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
                 onClick={() => onAspectChange(item.ratio)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-medium flex items-center gap-1.5 transition ${
                   active
-                    ? "bg-[#49B0EA]/15 text-[#49B0EA] border border-[#49B0EA]/40"
-                    : "text-zinc-400 hover:text-zinc-200 border border-transparent"
+                    ? "bg-sky-600/12 text-[#0369A1] border border-sky-600/35 dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] dark:border-[#49B0EA]/40"
+                    : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-zinc-200 border border-transparent"
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -160,7 +160,7 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
         {/* Audio-Only Canvas Background Picker */}
         {mediaType === "audio" && (
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-zinc-400 mr-1 hidden md:inline">Canvas:</span>
+            <span className="text-[11px] text-slate-600 dark:text-zinc-400 mr-1 hidden md:inline">Canvas:</span>
             {AUDIO_CANVAS_PRESETS.map((preset) => (
               <button
                 key={preset.label}
@@ -170,8 +170,8 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
                 style={{ background: preset.value }}
                 className={`w-5 h-5 rounded-full border transition ${
                   styleConfig.canvasBg === preset.value
-                    ? "border-amber-400 scale-110"
-                    : "border-zinc-700"
+                    ? "border-amber-500 dark:border-amber-400 scale-110"
+                    : "border-slate-300 dark:border-zinc-700"
                 }`}
               />
             ))}
@@ -187,8 +187,8 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
               onClick={() => setPlaybackRate(spd)}
               className={`px-2 py-1 rounded-md text-[11px] font-mono font-semibold transition ${
                 playbackRate === spd
-                  ? "bg-zinc-800 text-amber-300"
-                  : "text-zinc-500 hover:text-zinc-200"
+                  ? "bg-slate-200 text-amber-800 dark:bg-zinc-800 dark:text-amber-300"
+                  : "text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200"
               }`}
             >
               {spd}x
@@ -200,7 +200,7 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
       {/* Remotion Player Stage */}
       <div className="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-hidden">
         <div
-          className="relative rounded-2xl overflow-hidden border border-zinc-800 shadow-[0_0_50px_rgba(0,0,0,0.8)] bg-black flex items-center justify-center"
+          className="relative rounded-2xl overflow-hidden border border-slate-900/15 dark:border-zinc-800 shadow-[0_18px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_0_50px_rgba(0,0,0,0.8)] bg-black flex items-center justify-center"
           style={{
             aspectRatio:
               styleConfig.aspectRatio === "9:16"
@@ -236,23 +236,23 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
       </div>
 
       {/* Timeline & Scrubbing Bar with Visual Cut Markers */}
-      <div className="border-t border-zinc-800/90 bg-[#111114] px-4 py-3 space-y-2">
+      <div className="border-t border-slate-200 dark:border-zinc-800/90 bg-[#ECEFF4] dark:bg-[#111114] px-4 py-3 space-y-2">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={togglePlay}
-            className="w-9 h-9 rounded-full bg-[#49B0EA] hover:bg-[#0EA5E9] text-[#05080F] flex items-center justify-center transition shrink-0"
+            className="w-9 h-9 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] flex items-center justify-center transition shrink-0"
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5" />}
           </button>
 
-          <span className="text-xs font-mono text-zinc-300 w-24 shrink-0">
+          <span className="text-xs font-mono text-slate-700 dark:text-zinc-300 w-24 shrink-0">
             {formatClock(currentTime)} / {formatClock(duration)}
           </span>
 
           {/* Interactive Scrubber with Cut Markers */}
           <div
-            className="relative flex-1 h-8 rounded-lg bg-zinc-900 border border-zinc-800 cursor-pointer overflow-hidden"
+            className="relative flex-1 h-8 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 cursor-pointer overflow-hidden"
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
@@ -269,7 +269,7 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
                   <div
                     key={i}
                     style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                    className="absolute top-0 bottom-0 bg-red-500/35 border-x border-red-400/50"
+                    className="absolute top-0 bottom-0 bg-red-500/30 dark:bg-red-500/35 border-x border-red-500/50 dark:border-red-400/50"
                     title={`Cut (${cut.kind}): ${cut.start.toFixed(2)}s - ${cut.end.toFixed(2)}s`}
                   />
                 );
@@ -279,7 +279,7 @@ export const CenterPlayer: React.FC<CenterPlayerProps> = ({
             {duration > 0 && (
               <div
                 style={{ left: `${Math.min(100, (currentTime / duration) * 100)}%` }}
-                className="absolute top-0 bottom-0 w-0.5 bg-amber-400 shadow-[0_0_8px_#FACC15]"
+                className="absolute top-0 bottom-0 w-0.5 bg-amber-500 dark:bg-amber-400 shadow-[0_0_8px_#FACC15]"
               />
             )}
           </div>

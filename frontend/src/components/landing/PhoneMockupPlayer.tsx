@@ -37,8 +37,8 @@ export const PhoneMockupPlayer: React.FC<PhoneMockupPlayerProps> = ({
         className="absolute -right-[3px] top-[148px] w-[3px] h-16 rounded-r-sm bg-gradient-to-b from-[#3A3E45] to-[#1F2227] shadow-sm"
       />
 
-      {/* Outer Titanium Chassis */}
-      <div className="rounded-[48px] p-[10px] bg-gradient-to-b from-[#2A2D32] via-[#141619] to-[#23262B] ring-1 ring-white/15 shadow-[0_30px_80px_-15px_rgba(73, 176, 234,0.14)]">
+      {/* Outer Titanium Chassis (intentionally dark hardware frame in both themes) */}
+      <div className="rounded-[48px] p-[10px] bg-gradient-to-b from-[#2A2D32] via-[#141619] to-[#23262B] ring-1 ring-slate-900/15 dark:ring-white/15 shadow-[0_28px_64px_-15px_rgba(15,23,42,0.28)] dark:shadow-[0_30px_80px_-15px_rgba(73,176,234,0.16)]">
         {/* Inner Screen */}
         <div className="relative w-full aspect-[9/19.2] rounded-[38px] overflow-hidden bg-black">
           {/* Looping 9:16 Creator Demo Video */}

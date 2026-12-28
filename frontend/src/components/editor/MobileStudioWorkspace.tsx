@@ -41,6 +41,7 @@ import {
   SafeZonePlatform,
 } from "@/components/editor/SafeZoneOverlay";
 import { StudioInspector } from "@/components/editor/StudioInspector";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { CAPTION_LANGUAGE_OPTIONS, TARGET_TRANSLATION_LANGUAGES } from "@/lib/languages";
 import {
   AspectRatio,
@@ -579,18 +580,18 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
   };
 
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#07090D] text-zinc-100 select-none overscroll-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F6F9] dark:bg-[#07090D] text-slate-900 dark:text-zinc-100 select-none overscroll-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {/* 1. Compact Native App Top Bar (48px) */}
-      <header className="h-12 shrink-0 px-2 border-b border-white/[0.08] bg-[#0A0D12]/95 backdrop-blur-xl flex items-center justify-between gap-1.5 z-30">
+      <header className="h-12 shrink-0 px-2 border-b border-slate-200 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0D12]/95 backdrop-blur-xl flex items-center justify-between gap-1.5 z-30">
         <div className="flex items-center min-w-0">
           <Link
             href="/projects"
             aria-label="Back to Projects"
-            className="w-10 h-10 rounded-full active:bg-white/10 flex items-center justify-center text-zinc-200 shrink-0"
+            className="w-9 h-9 rounded-full active:bg-slate-200 dark:active:bg-white/10 flex items-center justify-center text-slate-700 dark:text-zinc-200 shrink-0"
           >
             <ChevronLeft className="w-5 h-5" />
           </Link>
-          <span className="text-[13px] font-semibold text-white truncate max-w-[96px] sm:max-w-[140px]">
+          <span className="text-[13px] font-semibold text-slate-900 dark:text-white truncate max-w-[96px] sm:max-w-[140px]">
             {project.title}
           </span>
           <button
@@ -601,7 +602,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             }}
             disabled={!canUndo}
             aria-label="Undo"
-            className="w-10 h-10 rounded-full active:bg-white/10 disabled:opacity-30 flex items-center justify-center text-zinc-200 shrink-0"
+            className="w-8 h-8 rounded-full active:bg-slate-200 dark:active:bg-white/10 disabled:opacity-30 flex items-center justify-center text-slate-700 dark:text-zinc-200 shrink-0"
           >
             <Undo2 className="w-4 h-4" />
           </button>
@@ -613,24 +614,25 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             }}
             disabled={!canRedo}
             aria-label="Redo"
-            className="w-10 h-10 rounded-full active:bg-white/10 disabled:opacity-30 flex items-center justify-center text-zinc-200 shrink-0"
+            className="w-8 h-8 rounded-full active:bg-slate-200 dark:active:bg-white/10 disabled:opacity-30 flex items-center justify-center text-slate-700 dark:text-zinc-200 shrink-0"
           >
             <Redo2 className="w-4 h-4" />
           </button>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          <ThemeToggle size="sm" className="rounded-full" />
           <button
             type="button"
             onClick={() => setActiveSheet("media")}
-            className="h-8 px-2.5 rounded-full border border-white/10 bg-[#12161E] text-[10px] font-mono text-zinc-200 whitespace-nowrap"
+            className="h-8 px-2.5 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#12161E] text-[10px] font-mono text-slate-800 dark:text-zinc-200 whitespace-nowrap"
           >
             {ratioLabel} · {resLabel}
           </button>
           <button
             type="button"
             onClick={onOpenExport}
-            className="h-8 px-3.5 rounded-full bg-[#38BDF8] active:bg-[#0EA5E9] text-[#05080F] text-[11px] font-bold flex items-center gap-1 shrink-0"
+            className="h-8 px-3.5 rounded-full bg-[#0369A1] active:bg-[#075985] text-white dark:bg-[#38BDF8] dark:active:bg-[#0EA5E9] dark:text-[#05080F] text-[11px] font-bold flex items-center gap-1 shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export</span>
@@ -646,8 +648,8 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           onClick={onToggleSafeZone}
           className={`absolute top-2.5 left-2.5 z-20 h-7 px-2.5 rounded-full backdrop-blur-md border text-[10px] font-medium flex items-center gap-1 transition ${
             safeZone
-              ? "border-[#38BDF8]/70 bg-[#38BDF8]/20 text-[#B9E6FD]"
-              : "border-white/15 bg-black/55 text-zinc-200"
+              ? "border-[#0284C7] bg-sky-600/15 text-[#0369A1] dark:border-[#38BDF8]/70 dark:bg-[#38BDF8]/20 dark:text-[#B9E6FD]"
+              : "border-slate-200 bg-white/85 text-slate-700 dark:border-white/15 dark:bg-black/55 dark:text-zinc-200"
           }`}
         >
           {safeZone ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
@@ -655,14 +657,14 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
         </button>
 
         {safeZone && (
-          <div className="absolute top-11 left-2.5 z-20 flex items-center rounded-full border border-white/15 bg-black/70 backdrop-blur-md p-0.5 text-[9px]">
+          <div className="absolute top-11 left-2.5 z-20 flex items-center rounded-full border border-slate-200 dark:border-white/15 bg-white/90 dark:bg-black/70 backdrop-blur-md p-0.5 text-[9px]">
             {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
               <button
                 key={p}
                 type="button"
                 onClick={() => onSetSafeZonePlatform(p)}
                 className={`px-2 py-0.5 rounded-full font-semibold ${
-                  safeZonePlatform === p ? "bg-[#38BDF8] text-[#05080F]" : "text-zinc-300"
+                  safeZonePlatform === p ? "bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#05080F]" : "text-slate-600 dark:text-zinc-300"
                 }`}
               >
                 {SAFE_ZONE_SPECS[p].shortLabel}
@@ -672,7 +674,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
         )}
 
         <div
-          className="absolute top-2.5 right-2.5 z-20 flex items-center rounded-full border border-white/15 bg-black/60 backdrop-blur-md p-0.5 text-[10px]"
+          className="absolute top-2.5 right-2.5 z-20 flex items-center rounded-full border border-slate-200 dark:border-white/15 bg-white/85 dark:bg-black/60 backdrop-blur-md p-0.5 text-[10px]"
           role="group"
           aria-label="Caption snap position"
         >
@@ -693,7 +695,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   haptic(6);
                 }}
                 className={`px-2 py-0.5 rounded-full font-semibold transition ${
-                  active ? "bg-[#38BDF8] text-[#05080F]" : "text-zinc-300"
+                  active ? "bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#05080F]" : "text-slate-600 dark:text-zinc-300"
                 }`}
               >
                 {preset.label}
@@ -709,7 +711,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             onSelectWords([]);
             setSelectedVideoClip(false);
           }}
-          className="relative h-full rounded-xl overflow-hidden border border-white/[0.12] shadow-[0_16px_42px_rgba(0,0,0,0.85)] bg-black"
+          className="relative h-full rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/[0.12] shadow-[0_14px_34px_rgba(15,23,42,0.22)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.85)] bg-black"
           style={{
             backgroundColor: project.styleConfig.canvasBg || "#0b0b0d",
             aspectRatio:
@@ -787,10 +789,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
       </div>
 
       {/* Compact Transport Strip (36px-40px) */}
-      <div className="h-10 shrink-0 px-3 border-y border-white/[0.07] bg-[#0A0D12] flex items-center justify-between gap-2">
+      <div className="h-10 shrink-0 px-3 border-y border-slate-200 dark:border-white/[0.07] bg-[#ECEFF4] dark:bg-[#0A0D12] flex items-center justify-between gap-2">
         <span className="font-mono text-[11px] tabular-nums min-w-[92px]">
-          <span className="text-white font-semibold">{fmtTC(currentTime)}</span>
-          <span className="text-zinc-500"> / {fmtTC(safeDur)}</span>
+          <span className="text-slate-900 dark:text-white font-semibold">{fmtTC(currentTime)}</span>
+          <span className="text-slate-500 dark:text-zinc-500"> / {fmtTC(safeDur)}</span>
         </span>
 
         <div className="flex items-center gap-1.5">
@@ -798,7 +800,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             type="button"
             onClick={() => stepFrame(-1)}
             aria-label="Previous frame"
-            className="w-8 h-8 rounded-full active:bg-white/10 text-zinc-300 flex items-center justify-center"
+            className="w-8 h-8 rounded-full active:bg-slate-200 dark:active:bg-white/10 text-slate-700 dark:text-zinc-300 flex items-center justify-center"
           >
             <SkipBack className="w-3.5 h-3.5" />
           </button>
@@ -809,7 +811,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
               haptic(6);
             }}
             aria-label={isPlaying ? "Pause" : "Play"}
-            className="w-10 h-10 -my-1 rounded-full bg-[#38BDF8] active:bg-[#0EA5E9] text-[#05080F] flex items-center justify-center shadow-[0_0_16px_rgba(56,189,248,0.4)]"
+            className="w-10 h-10 -my-1 rounded-full bg-[#0369A1] active:bg-[#075985] text-white dark:bg-[#38BDF8] dark:active:bg-[#0EA5E9] dark:text-[#05080F] flex items-center justify-center shadow-[0_4px_14px_rgba(3,105,161,0.3)] dark:shadow-[0_0_16px_rgba(56,189,248,0.4)]"
           >
             {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5 fill-current" />}
           </button>
@@ -817,7 +819,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             type="button"
             onClick={() => stepFrame(1)}
             aria-label="Next frame"
-            className="w-8 h-8 rounded-full active:bg-white/10 text-zinc-300 flex items-center justify-center"
+            className="w-8 h-8 rounded-full active:bg-slate-200 dark:active:bg-white/10 text-slate-700 dark:text-zinc-300 flex items-center justify-center"
           >
             <SkipForward className="w-3.5 h-3.5" />
           </button>
@@ -827,15 +829,15 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           type="button"
           onClick={onToggleFullscreen}
           aria-label={isFullscreen ? "Exit fullscreen" : "Fullscreen preview"}
-          className="w-8 h-8 rounded-full active:bg-white/10 text-zinc-300 flex items-center justify-center ml-auto"
+          className="w-8 h-8 rounded-full active:bg-slate-200 dark:active:bg-white/10 text-slate-700 dark:text-zinc-300 flex items-center justify-center ml-auto"
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
       </div>
 
       {/* 3. Native Mobile Center-Playhead Scrolling Timeline (CapCut / VN Style) */}
-      <div className="flex-1 min-h-[210px] relative bg-[#07090D] overflow-hidden flex flex-col">
-        {/* Scrollable Track Area Wrapper (playhead, mute & zoom pill scoped strictly inside tracks!) */}
+      <div className="flex-1 min-h-[210px] relative bg-[#F4F6F9] dark:bg-[#07090D] overflow-hidden flex flex-col">
+        {/* Scrollable Track Area Wrapper */}
         <div className="flex-1 relative min-h-0 overflow-hidden flex flex-col">
         {/* Left-edge sticky mute speaker button centered vertically over V1 lane */}
         <button
@@ -847,31 +849,31 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           aria-label={audioMuted ? "Unmute video audio" : "Mute video audio"}
           className={`absolute left-2 top-[90px] z-30 w-8 h-8 rounded-full border backdrop-blur-md flex items-center justify-center shadow-lg ${
             audioMuted
-              ? "border-red-500/60 bg-red-500/20 text-red-300"
-              : "border-white/20 bg-black/75 text-white"
+              ? "border-red-500/60 bg-red-500/20 text-red-700 dark:text-red-300"
+              : "border-slate-300 bg-white/90 text-slate-800 dark:border-white/20 dark:bg-black/75 dark:text-white"
           }`}
         >
           {audioMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
         </button>
 
-        {/* One-handed +/- zoom pill (sits cleanly inside track area, never covers action strip) */}
-        <div className="absolute right-2 bottom-2 z-30 flex items-center rounded-full border border-white/15 bg-black/75 backdrop-blur-md p-0.5">
+        {/* One-handed +/- zoom pill */}
+        <div className="absolute right-2 bottom-2 z-30 flex items-center rounded-full border border-slate-300 dark:border-white/15 bg-white/90 dark:bg-black/75 backdrop-blur-md p-0.5 shadow-sm">
           <button
             type="button"
             onClick={() => adjustZoom(-25)}
             aria-label="Zoom out timeline"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-200 active:bg-white/10"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-700 dark:text-zinc-200 active:bg-slate-200 dark:active:bg-white/10"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[9px] font-mono text-zinc-400 px-1 tabular-nums">
+          <span className="text-[9px] font-mono text-slate-500 dark:text-zinc-400 px-1 tabular-nums">
             {pxPerSecond}
           </span>
           <button
             type="button"
             onClick={() => adjustZoom(25)}
             aria-label="Zoom in timeline"
-            className="w-7 h-7 rounded-full flex items-center justify-center text-zinc-200 active:bg-white/10"
+            className="w-7 h-7 rounded-full flex items-center justify-center text-slate-700 dark:text-zinc-200 active:bg-slate-200 dark:active:bg-white/10"
           >
             <Plus className="w-3.5 h-3.5" />
           </button>
@@ -879,8 +881,8 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
 
         {/* Fixed Center Playhead Needle */}
         <div className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center">
-          <div className="w-2.5 h-2.5 bg-white rotate-45 mt-0.5 rounded-[2px] shadow-[0_0_8px_rgba(255,255,255,0.65)] shrink-0" />
-          <div className="w-[2px] flex-1 bg-white shadow-[0_0_10px_rgba(56,189,248,0.6)]" />
+          <div className="w-2.5 h-2.5 bg-[#0369A1] dark:bg-white rotate-45 mt-0.5 rounded-[2px] shadow-[0_0_8px_rgba(3,105,161,0.5)] dark:shadow-[0_0_8px_rgba(255,255,255,0.65)] shrink-0" />
+          <div className="w-[2px] flex-1 bg-[#0369A1] dark:bg-white shadow-[0_0_10px_rgba(2,132,199,0.45)] dark:shadow-[0_0_10px_rgba(56,189,248,0.6)]" />
         </div>
 
         {/* Scrollable Track Container with 50vw leading/trailing padding */}
@@ -907,23 +909,23 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             }}
           >
             {/* Time Ruler (22px) */}
-            <div className="relative h-[22px] shrink-0 border-b border-white/[0.06]" style={{ width: `${trackWidthPx}px` }}>
+            <div className="relative h-[22px] shrink-0 border-b border-slate-200 dark:border-white/[0.06]" style={{ width: `${trackWidthPx}px` }}>
               {ticks.map((t) => (
                 <div
                   key={t}
                   style={{ left: `${t * pxPerSecond}px` }}
                   className="absolute top-0 bottom-0 flex flex-col justify-between items-start pointer-events-none"
                 >
-                  <span className="font-mono text-[9px] text-zinc-400 leading-none">
+                  <span className="font-mono text-[9px] text-slate-500 dark:text-zinc-400 leading-none">
                     {String(Math.floor(t / 60)).padStart(2, "0")}:
                     {String(Math.floor(t % 60)).padStart(2, "0")}
                   </span>
-                  <div className="w-1 h-1 rounded-full bg-white/30" />
+                  <div className="w-1 h-1 rounded-full bg-slate-300 dark:bg-white/30" />
                 </div>
               ))}
             </div>
 
-            {/* CC Caption Track (44px tall pills with thick 16px white drag-trim handles when selected) */}
+            {/* CC Caption Track */}
             <div className="relative h-[44px] shrink-0" style={{ width: `${trackWidthPx}px` }}>
               {project.words.length === 0 || !captionsOn ? (
                 <button
@@ -933,7 +935,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     if (!captionsOn) onToggleCaptions();
                     setActiveSheet("captions");
                   }}
-                  className="w-full h-full rounded-xl border border-dashed border-[#38BDF8]/45 bg-[#38BDF8]/[0.06] px-3 flex items-center text-[11px] font-medium text-[#7DD3FC]"
+                  className="w-full h-full rounded-xl border border-dashed border-sky-600/45 bg-sky-600/[0.07] text-[#0369A1] dark:border-[#38BDF8]/45 dark:bg-[#38BDF8]/[0.06] dark:text-[#7DD3FC] px-3 flex items-center text-[11px] font-medium"
                 >
                   {captionsOn ? "Tap to inspect or generate captions" : "Captions hidden — tap to show"}
                 </button>
@@ -952,10 +954,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                       style={{ left: `${leftPx}px`, width: `${widthPx}px` }}
                       className={`absolute top-0 bottom-0 rounded-lg flex items-center justify-center overflow-visible transition-colors ${
                         w.isCut
-                          ? "bg-red-500/25 border border-red-400/50 text-red-200 line-through"
+                          ? "bg-red-100 border border-red-400/70 text-red-800 dark:bg-red-500/25 dark:border-red-400/50 dark:text-red-200 line-through"
                           : isSelected
-                            ? "bg-[#38BDF8] ring-2 ring-white text-[#04121D] z-20 shadow-[0_0_18px_rgba(56,189,248,0.45)]"
-                            : "bg-[#38BDF8]/88 border border-[#07090D]/50 text-[#04121D] z-10"
+                            ? "bg-[#0369A1] ring-2 ring-slate-900 text-white dark:bg-[#38BDF8] dark:ring-white dark:text-[#04121D] z-20 shadow-[0_0_16px_rgba(3,105,161,0.4)] dark:shadow-[0_0_18px_rgba(56,189,248,0.45)]"
+                            : "bg-sky-200 border border-sky-400/70 text-sky-950 dark:bg-[#38BDF8]/88 dark:border-[#07090D]/50 dark:text-[#04121D] z-10"
                       }`}
                     >
                       {isSelected && (
@@ -1004,8 +1006,8 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                 haptic(6);
               }}
               style={{ width: `${trackWidthPx}px` }}
-              className={`relative h-[48px] shrink-0 rounded-xl overflow-hidden bg-[#11151C] flex border-2 transition ${
-                selectedVideoClip ? "border-white shadow-[0_0_16px_rgba(255,255,255,0.2)]" : "border-white/[0.12]"
+              className={`relative h-[48px] shrink-0 rounded-xl overflow-hidden bg-slate-200 dark:bg-[#11151C] flex border-2 transition ${
+                selectedVideoClip ? "border-[#0284C7] dark:border-white shadow-[0_0_16px_rgba(2,132,199,0.28)] dark:shadow-[0_0_16px_rgba(255,255,255,0.2)]" : "border-slate-300 dark:border-white/[0.12]"
               }`}
             >
               {filmstripFrames.length > 0
@@ -1031,7 +1033,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     ) : (
                       <div
                         key={i}
-                        className="flex-1 h-full border-r border-black/40 bg-gradient-to-b from-zinc-700/35 to-zinc-900/70"
+                        className="flex-1 h-full border-r border-slate-300/60 dark:border-black/40 bg-gradient-to-b from-slate-200 to-slate-300 dark:from-zinc-700/35 dark:to-zinc-900/70"
                       />
                     )
                   )}
@@ -1040,10 +1042,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
               )}
             </div>
 
-            {/* A1 Audio Waveform Track (34px tall, synced pixel-for-pixel under V1 with tappable Auto-Trim cuts) */}
+            {/* A1 Audio Waveform Track */}
             <div
               style={{ width: `${trackWidthPx}px` }}
-              className={`relative h-[34px] shrink-0 rounded-lg bg-[#0D1118] border border-white/[0.08] px-0.5 flex items-center gap-px overflow-hidden ${
+              className={`relative h-[34px] shrink-0 rounded-lg bg-white dark:bg-[#0D1118] border border-slate-200 dark:border-white/[0.08] px-0.5 flex items-center gap-px overflow-hidden ${
                 audioMuted ? "opacity-35" : waveformLoading ? "animate-pulse" : ""
               }`}
             >
@@ -1051,7 +1053,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                 <div
                   key={i}
                   style={{ height: `${h}%` }}
-                  className="flex-1 bg-[#38BDF8]/80 rounded-full min-w-[1px]"
+                  className="flex-1 bg-[#0284C7]/75 dark:bg-[#38BDF8]/80 rounded-full min-w-[1px]"
                 />
               ))}
 
@@ -1083,18 +1085,18 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
         </div>
         </div>
 
-        {/* 4. Contextual Selection Action Strip (floats cleanly above bottom tab dock) */}
+        {/* 4. Contextual Selection Action Strip */}
         {showActionBar && !activeSheet && (
-          <div className="shrink-0 border-t border-white/[0.08] bg-[#0D1118]/95 backdrop-blur-xl px-2.5 py-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="shrink-0 border-t border-slate-200 dark:border-white/[0.08] bg-white/95 dark:bg-[#0D1118]/95 backdrop-blur-xl px-2.5 py-2 flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
               type="button"
               onClick={() => {
                 onSplitAtPlayhead();
                 haptic(8);
               }}
-              className="h-9 px-3 rounded-full border border-white/12 bg-[#151B26] text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0 active:bg-white/10"
+              className="h-9 px-3 rounded-full border border-slate-200 dark:border-white/12 bg-slate-100 dark:bg-[#151B26] text-[11px] font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 shrink-0 active:bg-slate-200 dark:active:bg-white/10"
             >
-              <Scissors className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <Scissors className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#38BDF8]" />
               <span>Split</span>
             </button>
             {selectedWord && (
@@ -1104,18 +1106,18 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   setInlineEditWord(selectedWord);
                   setInlineDraft(selectedWord.text);
                 }}
-                className="h-9 px-3 rounded-full border border-white/12 bg-[#151B26] text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0 active:bg-white/10"
+                className="h-9 px-3 rounded-full border border-slate-200 dark:border-white/12 bg-slate-100 dark:bg-[#151B26] text-[11px] font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 shrink-0 active:bg-slate-200 dark:active:bg-white/10"
               >
-                <Pencil className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <Pencil className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#38BDF8]" />
                 <span>Edit Text</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setActiveSheet("style")}
-              className="h-9 px-3 rounded-full border border-white/12 bg-[#151B26] text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0 active:bg-white/10"
+              className="h-9 px-3 rounded-full border border-slate-200 dark:border-white/12 bg-slate-100 dark:bg-[#151B26] text-[11px] font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 shrink-0 active:bg-slate-200 dark:active:bg-white/10"
             >
-              <Palette className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <Palette className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#38BDF8]" />
               <span>Style</span>
             </button>
             <button
@@ -1124,9 +1126,9 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                 onFillGaps();
                 haptic(8);
               }}
-              className="h-9 px-3 rounded-full border border-white/12 bg-[#151B26] text-[11px] font-semibold text-white flex items-center gap-1.5 shrink-0 active:bg-white/10"
+              className="h-9 px-3 rounded-full border border-slate-200 dark:border-white/12 bg-slate-100 dark:bg-[#151B26] text-[11px] font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 shrink-0 active:bg-slate-200 dark:active:bg-white/10"
             >
-              <Link2 className="w-3.5 h-3.5 text-[#38BDF8]" />
+              <Link2 className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#38BDF8]" />
               <span>Fill Gaps</span>
             </button>
             {selectedWordIds.length > 0 && (
@@ -1136,7 +1138,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   onDeleteSelected();
                   haptic(10);
                 }}
-                className="h-9 px-3 rounded-full border border-red-500/35 bg-red-500/15 text-[11px] font-semibold text-red-300 flex items-center gap-1.5 shrink-0 active:bg-red-500/25"
+                className="h-9 px-3 rounded-full border border-red-500/35 bg-red-500/10 text-[11px] font-semibold text-red-700 dark:text-red-300 flex items-center gap-1.5 shrink-0 active:bg-red-500/20"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Delete</span>
@@ -1145,19 +1147,19 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           </div>
         )}
 
-        {/* 5. Half-Height Glass Bottom Sheet (keeps top video preview 100% visible!) */}
+        {/* 5. Half-Height Glass Bottom Sheet */}
         {activeSheet && (
-          <div className="absolute inset-x-0 bottom-0 z-40 h-[min(46dvh,100%)] rounded-t-2xl border-t border-white/15 bg-[#0C1016]/96 backdrop-blur-2xl shadow-[0_-18px_48px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
+          <div className="absolute inset-x-0 bottom-0 z-40 h-[min(46dvh,100%)] rounded-t-2xl border-t border-slate-200 dark:border-white/15 bg-white/97 dark:bg-[#0C1016]/96 backdrop-blur-2xl shadow-[0_-18px_48px_rgba(15,23,42,0.18)] dark:shadow-[0_-18px_48px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
             {/* Drag Handle Pill + Header */}
-            <div className="shrink-0 px-4 pt-2 pb-2 border-b border-white/[0.07] flex flex-col items-center gap-1.5">
+            <div className="shrink-0 px-4 pt-2 pb-2 border-b border-slate-200 dark:border-white/[0.07] flex flex-col items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setActiveSheet(null)}
                 aria-label="Close panel"
-                className="w-10 h-1 rounded-full bg-white/25"
+                className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25"
               />
               <div className="w-full flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider font-mono-label text-zinc-200">
+                <span className="text-xs font-bold uppercase tracking-wider font-mono-label text-slate-800 dark:text-zinc-200">
                   {activeSheet === "captions"
                     ? "Captions"
                     : activeSheet === "templates"
@@ -1173,7 +1175,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveSheet(null)}
-                  className="w-7 h-7 rounded-full bg-white/5 text-zinc-300 flex items-center justify-center"
+                  className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-zinc-300 flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -1235,25 +1237,25 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                         type="button"
                         onClick={onToggleCaptions}
                         className={`w-9 h-5 rounded-full transition relative ${
-                          captionsOn ? "bg-[#38BDF8]" : "bg-zinc-700"
+                          captionsOn ? "bg-[#0369A1] dark:bg-[#38BDF8]" : "bg-slate-300 dark:bg-zinc-700"
                         }`}
                       >
                         <span
-                          className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition ${
+                          className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition ${
                             captionsOn ? "left-4" : "left-0.5"
                           }`}
                         />
                       </button>
-                      <span className="text-xs font-medium text-zinc-200">
+                      <span className="text-xs font-medium text-slate-800 dark:text-zinc-200">
                         {project.words.length} words · {project.language}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={onSave}
-                      className="h-8 px-3 rounded-full border border-white/15 bg-[#151B26] text-[11px] font-semibold text-white flex items-center gap-1"
+                      className="h-8 px-3 rounded-full border border-slate-200 dark:border-white/15 bg-slate-100 dark:bg-[#151B26] text-[11px] font-semibold text-slate-900 dark:text-white flex items-center gap-1"
                     >
-                      <Save className="w-3 h-3 text-[#38BDF8]" />
+                      <Save className="w-3 h-3 text-[#0369A1] dark:text-[#38BDF8]" />
                       Save
                     </button>
                   </div>
@@ -1269,7 +1271,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                         onSetScriptDraft(opt.defaultScriptMode);
                       }
                     }}
-                    className="w-full h-9 rounded-lg border border-white/10 bg-[#12161E] px-2.5 text-xs text-zinc-100"
+                    className="w-full h-9 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#12161E] px-2.5 text-xs text-slate-900 dark:text-zinc-100"
                   >
                     {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -1285,8 +1287,8 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                         onClick={() => onSetScriptDraft(m)}
                         className={`flex-1 py-1.5 rounded-lg border text-[10px] font-semibold capitalize ${
                           scriptDraft === m
-                            ? "border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]"
-                            : "border-white/10 bg-[#12161E] text-zinc-400"
+                            ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#38BDF8] dark:bg-[#38BDF8]/15 dark:text-[#38BDF8]"
+                            : "border-slate-200 bg-slate-50 text-slate-600 dark:border-white/10 dark:bg-[#12161E] dark:text-zinc-400"
                         }`}
                       >
                         {m === "romanized" ? "Roman" : m === "original" ? "Native" : "Translate"}
@@ -1296,7 +1298,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                       type="button"
                       disabled={isReprocessing}
                       onClick={onReprocessLanguage}
-                      className="h-8 px-2.5 rounded-lg bg-[#38BDF8] text-[#05080F] text-[10px] font-bold flex items-center gap-1 disabled:opacity-60"
+                      className="h-8 px-2.5 rounded-lg bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#05080F] text-[10px] font-bold flex items-center gap-1 disabled:opacity-60"
                     >
                       <RefreshCw className={`w-3 h-3 ${isReprocessing ? "animate-spin" : ""}`} />
                       Go
@@ -1306,7 +1308,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     <select
                       value={targetLangDraft}
                       onChange={(e) => onSetTargetLangDraft(e.target.value)}
-                      className="w-full h-8 rounded-lg border border-white/10 bg-[#12161E] px-2 text-xs text-zinc-100"
+                      className="w-full h-8 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#12161E] px-2 text-xs text-slate-900 dark:text-zinc-100"
                     >
                       {TARGET_TRANSLATION_LANGUAGES.map((lang) => (
                         <option key={lang} value={lang}>
@@ -1316,7 +1318,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     </select>
                   )}
                   {reprocessError && (
-                    <p className="text-[11px] text-red-400">{reprocessError}</p>
+                    <p className="text-[11px] text-red-600 dark:text-red-400">{reprocessError}</p>
                   )}
 
                   {/* Word-chip transcript */}
@@ -1337,10 +1339,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                           }}
                           className={`px-2 py-1 rounded-lg text-xs ${
                             w.isCut
-                              ? "bg-red-500/15 text-zinc-500 line-through"
+                              ? "bg-red-500/12 text-slate-400 dark:text-zinc-500 line-through"
                               : active
-                                ? "bg-[#38BDF8] text-[#04121D] font-bold"
-                                : "bg-[#151B26] text-zinc-200 border border-white/[0.08]"
+                                ? "bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#04121D] font-bold"
+                                : "bg-slate-100 text-slate-800 border border-slate-200 dark:bg-[#151B26] dark:text-zinc-200 dark:border-white/[0.08]"
                           }`}
                         >
                           {w.text}
@@ -1353,10 +1355,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
 
               {activeSheet === "autotrim" && (
                 <div className="p-3.5 space-y-3">
-                  <div className="rounded-xl border border-[#38BDF8]/30 bg-[#38BDF8]/10 p-3 flex items-center justify-between">
+                  <div className="rounded-xl border border-sky-600/30 bg-sky-600/10 dark:border-[#38BDF8]/30 dark:bg-[#38BDF8]/10 p-3 flex items-center justify-between">
                     <div>
-                      <div className="font-mono-label text-[9px] text-[#7DD3FC]">TIME SAVED</div>
-                      <div className="text-lg font-mono font-bold text-[#38BDF8]">
+                      <div className="font-mono-label text-[9px] text-[#0369A1] dark:text-[#7DD3FC]">TIME SAVED</div>
+                      <div className="text-lg font-mono font-bold text-[#0369A1] dark:text-[#38BDF8]">
                         {totalSavedSec.toFixed(1)}s
                       </div>
                     </div>
@@ -1364,14 +1366,14 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                       <button
                         type="button"
                         onClick={onCutAllDetected}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#38BDF8] text-[#05080F] text-[10px] font-bold"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#05080F] text-[10px] font-bold"
                       >
                         Cut all
                       </button>
                       <button
                         type="button"
                         onClick={onRestoreAllCuts}
-                        className="px-2.5 py-1.5 rounded-lg border border-white/15 bg-[#12161E] text-[10px] font-medium text-zinc-200 flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#12161E] text-[10px] font-medium text-slate-700 dark:text-zinc-200 flex items-center gap-1"
                       >
                         <RotateCcw className="w-3 h-3" />
                         Restore
@@ -1381,26 +1383,26 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
 
                   {flaggedWords.length > 0 && (
                     <div className="space-y-1.5">
-                      <div className="font-mono-label text-[9px] text-zinc-500 uppercase">
+                      <div className="font-mono-label text-[9px] text-slate-500 dark:text-zinc-500 uppercase">
                         Fillers &amp; Repeats ({flaggedWords.length})
                       </div>
                       {flaggedWords.map((w) => (
                         <div
                           key={w.id}
-                          className="rounded-xl border border-white/10 bg-[#12161E] px-3 py-2 flex items-center justify-between text-xs"
+                          className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#12161E] px-3 py-2 flex items-center justify-between text-xs"
                         >
                           <button type="button" onClick={() => onSeek(w.start)} className="text-left">
-                            <span className={w.isCut ? "line-through text-zinc-500" : "text-white"}>
+                            <span className={w.isCut ? "line-through text-slate-400 dark:text-zinc-500" : "text-slate-900 dark:text-white"}>
                               {w.text}
                             </span>
-                            <span className="ml-2 font-mono text-[10px] text-zinc-500">
+                            <span className="ml-2 font-mono text-[10px] text-slate-500 dark:text-zinc-500">
                               {w.start.toFixed(1)}s
                             </span>
                           </button>
                           <button
                             type="button"
                             onClick={() => onToggleWordCut(w.id)}
-                            className="px-2.5 py-1 rounded-md bg-white/10 text-[10px] font-semibold"
+                            className="px-2.5 py-1 rounded-md bg-slate-200/80 text-slate-800 dark:bg-white/10 dark:text-zinc-100 text-[10px] font-semibold"
                           >
                             {w.isCut ? "Restore" : "Cut"}
                           </button>
@@ -1410,27 +1412,27 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   )}
 
                   <div className="space-y-1.5">
-                    <div className="font-mono-label text-[9px] text-zinc-500 uppercase">
+                    <div className="font-mono-label text-[9px] text-slate-500 dark:text-zinc-500 uppercase">
                       Silences ({project.silences.length})
                     </div>
                     {project.silences.map((s) => (
                       <div
                         key={s.id}
                         className={`rounded-xl border px-3 py-2 flex items-center justify-between text-xs ${
-                          s.isCut ? "border-red-500/35 bg-red-500/10" : "border-white/10 bg-[#12161E]"
+                          s.isCut ? "border-red-500/35 bg-red-500/10" : "border-slate-200 bg-slate-50 dark:border-white/10 dark:bg-[#12161E]"
                         }`}
                       >
                         <button
                           type="button"
                           onClick={() => onSeek(s.start)}
-                          className="font-mono text-[11px] text-zinc-200"
+                          className="font-mono text-[11px] text-slate-800 dark:text-zinc-200"
                         >
                           {s.start.toFixed(1)}s → {s.end.toFixed(1)}s ({(s.end - s.start).toFixed(1)}s)
                         </button>
                         <button
                           type="button"
                           onClick={() => onToggleSilenceCut(s.id)}
-                          className="px-2.5 py-1 rounded-md bg-white/10 text-[10px] font-semibold"
+                          className="px-2.5 py-1 rounded-md bg-slate-200/80 text-slate-800 dark:bg-white/10 dark:text-zinc-100 text-[10px] font-semibold"
                         >
                           {s.isCut ? "Restore" : "Cut"}
                         </button>
@@ -1443,22 +1445,22 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
               {activeSheet === "media" && (
                 <div className="p-3.5 space-y-4">
                   <div className="grid grid-cols-2 gap-2.5">
-                    <div className="rounded-xl border border-[#38BDF8] bg-[#12161E] p-1 space-y-1">
-                      <div className="aspect-[16/10] rounded-lg overflow-hidden bg-zinc-900 relative flex items-center justify-center">
+                    <div className="rounded-xl border border-[#0284C7] dark:border-[#38BDF8] bg-slate-50 dark:bg-[#12161E] p-1 space-y-1">
+                      <div className="aspect-[16/10] rounded-lg overflow-hidden bg-slate-800 dark:bg-zinc-900 relative flex items-center justify-center">
                         {!thumbFailed ? (
                           <img src={thumbUrl} alt={project.title} onError={onThumbError} className="w-full h-full object-cover" />
                         ) : (
-                          <Film className="w-5 h-5 text-zinc-500" />
+                          <Film className="w-5 h-5 text-zinc-300 dark:text-zinc-500" />
                         )}
                       </div>
-                      <div className="text-[10px] font-semibold text-white truncate px-1 pb-0.5">
+                      <div className="text-[10px] font-semibold text-slate-900 dark:text-white truncate px-1 pb-0.5">
                         {project.title}
                       </div>
                     </div>
                     <button
                       type="button"
                       onClick={onOpenUpload}
-                      className="rounded-xl border border-dashed border-white/20 bg-[#10141B] flex flex-col items-center justify-center gap-1 text-zinc-400"
+                      className="rounded-xl border border-dashed border-slate-300 dark:border-white/20 bg-slate-50 dark:bg-[#10141B] flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-zinc-400"
                     >
                       <Plus className="w-4 h-4" />
                       <span className="text-[10px] font-medium">New media</span>
@@ -1466,7 +1468,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="font-mono-label text-[10px] text-zinc-400 uppercase">
+                    <div className="font-mono-label text-[10px] text-slate-600 dark:text-zinc-400 uppercase">
                       Aspect Ratio
                     </div>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -1477,8 +1479,8 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                           onClick={() => onUpdateStyle({ aspectRatio: r })}
                           className={`py-2 rounded-lg border text-[10px] font-mono font-semibold ${
                             project.styleConfig.aspectRatio === r
-                              ? "border-[#38BDF8] bg-[#38BDF8]/15 text-[#38BDF8]"
-                              : "border-white/10 bg-[#12161E] text-zinc-300"
+                              ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#38BDF8] dark:bg-[#38BDF8]/15 dark:text-[#38BDF8]"
+                              : "border-slate-200 bg-slate-50 text-slate-700 dark:border-white/10 dark:bg-[#12161E] dark:text-zinc-300"
                           }`}
                         >
                           {r === "original" ? "Orig" : r}
@@ -1488,7 +1490,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="font-mono-label text-[10px] text-zinc-400 uppercase">
+                    <div className="font-mono-label text-[10px] text-slate-600 dark:text-zinc-400 uppercase">
                       Canvas Background
                     </div>
                     <div className="flex items-center gap-2">
@@ -1500,7 +1502,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                           style={{ backgroundColor: hex }}
                           aria-label={`Background ${hex}`}
                           className={`w-8 h-8 rounded-full border-2 ${
-                            project.styleConfig.canvasBg === hex ? "border-[#38BDF8]" : "border-white/20"
+                            project.styleConfig.canvasBg === hex ? "border-[#0284C7] dark:border-[#38BDF8]" : "border-slate-300 dark:border-white/20"
                           }`}
                         />
                       ))}
@@ -1508,7 +1510,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                         type="color"
                         value={project.styleConfig.canvasBg || "#0b0b0d"}
                         onChange={(e) => onUpdateStyle({ canvasBg: e.target.value })}
-                        className="w-8 h-8 rounded-full bg-transparent border border-white/20 cursor-pointer"
+                        className="w-8 h-8 rounded-full bg-transparent border border-slate-300 dark:border-white/20 cursor-pointer"
                       />
                     </div>
                   </div>
@@ -1522,7 +1524,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
       {/* 6. Native Bottom App Tab Bar (58px, frosted glass) */}
       <nav
         aria-label="Mobile studio tools"
-        className="h-[58px] shrink-0 border-t border-white/[0.1] bg-[#0A0D12]/95 backdrop-blur-2xl grid grid-cols-6 z-40"
+        className="h-[58px] shrink-0 border-t border-slate-200 dark:border-white/[0.1] bg-white/95 dark:bg-[#0A0D12]/95 backdrop-blur-2xl grid grid-cols-6 z-40"
       >
         {(
           [
@@ -1542,7 +1544,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
               type="button"
               onClick={() => toggleSheet(tab.id)}
               className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition ${
-                active ? "text-[#38BDF8]" : "text-zinc-400 active:text-white"
+                active ? "text-[#0369A1] dark:text-[#38BDF8]" : "text-slate-500 active:text-slate-900 dark:text-zinc-400 dark:active:text-white"
               }`}
             >
               <Icon className="w-4 h-4" />
@@ -1555,16 +1557,16 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
       {/* Inline Caption Typo Editor Sheet */}
       {inlineEditWord && (
         <div
-          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end p-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
+          className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/75 backdrop-blur-sm flex items-end p-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
           onClick={() => setInlineEditWord(null)}
         >
           <div
-            className="w-full rounded-2xl border border-white/15 bg-[#11151C] p-4 space-y-3 shadow-2xl"
+            className="w-full rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11151C] p-4 space-y-3 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-white">Edit caption word</span>
-              <span className="font-mono text-[10px] text-zinc-400">
+              <span className="text-xs font-bold text-slate-900 dark:text-white">Edit caption word</span>
+              <span className="font-mono text-[10px] text-slate-500 dark:text-zinc-400">
                 {inlineEditWord.start.toFixed(2)}s → {inlineEditWord.end.toFixed(2)}s
               </span>
             </div>
@@ -1576,20 +1578,20 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                 if (e.key === "Enter") commitInlineEdit();
                 if (e.key === "Escape") setInlineEditWord(null);
               }}
-              className="w-full h-11 rounded-xl border border-[#38BDF8] bg-[#07090D] px-3 text-sm text-white focus:outline-none"
+              className="w-full h-11 rounded-xl border border-[#0284C7] dark:border-[#38BDF8] bg-slate-50 dark:bg-[#07090D] px-3 text-sm text-slate-900 dark:text-white focus:outline-none"
             />
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setInlineEditWord(null)}
-                className="h-10 rounded-full border border-white/15 text-xs font-semibold text-zinc-300"
+                className="h-10 rounded-full border border-slate-300 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-300"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={commitInlineEdit}
-                className="h-10 rounded-full bg-[#38BDF8] text-[#05080F] text-xs font-bold"
+                className="h-10 rounded-full bg-[#0369A1] text-white dark:bg-[#38BDF8] dark:text-[#05080F] text-xs font-bold"
               >
                 Save word
               </button>

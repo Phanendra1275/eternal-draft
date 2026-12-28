@@ -65,6 +65,7 @@ import { UploadDropzone } from "@/components/landing/UploadDropzone";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 import { WorkspaceFeedbackModal } from "@/components/WorkspaceFeedbackModal";
 import { WorkspaceAvatarMenu } from "@/components/WorkspaceAvatarMenu";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { CaptionComposition } from "@/components/remotion/CaptionComposition";
 import { MultiTrackTimeline } from "@/components/editor/MultiTrackTimeline";
 import { MobileStudioWorkspace } from "@/components/editor/MobileStudioWorkspace";
@@ -840,12 +841,12 @@ export default function EditorPage({
   if (loading) {
     return (
       <div
-        className="h-screen flex flex-col bg-[#08090A] text-zinc-100 overflow-hidden"
+        className="h-screen flex flex-col bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 overflow-hidden"
         aria-busy="true"
         aria-label="Loading Eternal Draft Studio"
       >
         {/* Header Skeleton */}
-        <header className="h-12 border-b border-white/[0.08] bg-[#0A0C0E] px-4 flex items-center justify-between shrink-0">
+        <header className="h-12 border-b border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0A0C0E] px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-3">
             <img
               src="/eternal-draft-icon.png"
@@ -860,15 +861,15 @@ export default function EditorPage({
           <div className="flex items-center gap-2">
             <div className="h-7 w-16 rounded-full skeleton-shimmer" />
             <div className="h-7 w-24 rounded-lg skeleton-shimmer hidden sm:block" />
-            <div className="h-7 w-20 rounded-lg bg-[#49B0EA]/20" />
+            <div className="h-7 w-20 rounded-lg bg-sky-600/20 dark:bg-[#49B0EA]/20" />
           </div>
         </header>
 
         {/* Main Workspace Skeleton */}
         <div className="flex-1 flex overflow-hidden">
           {/* Left Icon Rail */}
-          <div className="hidden lg:flex w-14 shrink-0 border-r border-white/[0.08] bg-[#0B0D0F] flex-col items-center py-3 gap-3">
-            <div className="w-10 h-11 rounded-xl bg-[#49B0EA]/25" />
+          <div className="hidden lg:flex w-14 shrink-0 border-r border-slate-200 dark:border-white/[0.08] bg-[#ECEFF4] dark:bg-[#0B0D0F] flex-col items-center py-3 gap-3">
+            <div className="w-10 h-11 rounded-xl bg-sky-600/25 dark:bg-[#49B0EA]/25" />
             <div className="w-10 h-10 rounded-xl skeleton-shimmer" />
             <div className="w-10 h-10 rounded-xl skeleton-shimmer" />
             <div className="w-10 h-10 rounded-xl skeleton-shimmer" />
@@ -877,29 +878,29 @@ export default function EditorPage({
           <div className="flex-1 flex flex-col overflow-hidden">
             <div className="flex-1 flex overflow-hidden">
               {/* Left Drawer Skeleton */}
-              <div className="hidden lg:flex w-[260px] xl:w-[290px] shrink-0 border-r border-white/[0.08] bg-[#0C0E10] p-4 flex-col gap-4">
+              <div className="hidden lg:flex w-[260px] xl:w-[290px] shrink-0 border-r border-slate-200 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#0C0E10] p-4 flex-col gap-4">
                 <div className="h-4 w-16 rounded skeleton-shimmer" />
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="aspect-[4/3] rounded-xl skeleton-shimmer border border-white/[0.08]" />
-                  <div className="aspect-[4/3] rounded-xl border border-dashed border-white/10" />
+                  <div className="aspect-[4/3] rounded-xl skeleton-shimmer border border-slate-200 dark:border-white/[0.08]" />
+                  <div className="aspect-[4/3] rounded-xl border border-dashed border-slate-300 dark:border-white/10" />
                 </div>
               </div>
 
               {/* Center Stage Skeleton */}
               <div className="flex-1 studio-dot-grid flex flex-col items-center justify-center p-6 gap-4">
-                <div className="relative h-full max-h-[440px] aspect-[9/16] rounded-2xl border border-white/10 bg-[#0D1012] overflow-hidden flex flex-col items-center justify-center gap-3 shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
+                <div className="relative h-full max-h-[440px] aspect-[9/16] rounded-2xl border border-slate-300 dark:border-white/10 bg-white dark:bg-[#0D1012] overflow-hidden flex flex-col items-center justify-center gap-3 shadow-[0_18px_48px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.75)]">
                   <div className="absolute inset-0 skeleton-shimmer opacity-50" />
-                  <div className="relative z-10 w-10 h-10 rounded-full border-2 border-[#49B0EA]/25 border-t-[#49B0EA] animate-spin" />
-                  <span className="relative z-10 font-mono-label text-[10px] tracking-[0.14em] uppercase text-zinc-400">
+                  <div className="relative z-10 w-10 h-10 rounded-full border-2 border-sky-600/25 border-t-[#0369A1] dark:border-[#49B0EA]/25 dark:border-t-[#49B0EA] animate-spin" />
+                  <span className="relative z-10 font-mono-label text-[10px] tracking-[0.14em] uppercase text-slate-600 dark:text-zinc-400">
                     Loading Studio
                   </span>
                 </div>
-                <div className="w-40 h-[3px] rounded-full bg-white/[0.08] loading-bar-indeterminate" />
+                <div className="w-40 h-[3px] rounded-full bg-slate-200 dark:bg-white/[0.08] loading-bar-indeterminate" />
               </div>
 
               {/* Right Inspector Skeleton */}
-              <div className="hidden lg:flex w-[320px] xl:w-[360px] shrink-0 border-l border-white/[0.08] bg-[#0C0E10] p-4 flex-col gap-5">
-                <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
+              <div className="hidden lg:flex w-[320px] xl:w-[360px] shrink-0 border-l border-slate-200 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#0C0E10] p-4 flex-col gap-5">
+                <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/[0.06]">
                   <div className="h-4 w-20 rounded skeleton-shimmer" />
                   <div className="h-3.5 w-12 rounded skeleton-shimmer" />
                 </div>
@@ -916,12 +917,12 @@ export default function EditorPage({
             </div>
 
             {/* Timeline Skeleton */}
-            <div className="border-t border-white/[0.08] bg-[#0A0C0E] p-3 space-y-2 shrink-0">
+            <div className="border-t border-slate-200 dark:border-white/[0.08] bg-[#ECEFF4] dark:bg-[#0A0C0E] p-3 space-y-2 shrink-0">
               <div className="flex items-center justify-between">
                 <div className="h-6 w-28 rounded-md skeleton-shimmer" />
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded skeleton-shimmer" />
-                  <div className="w-9 h-9 rounded-full bg-[#49B0EA]/25" />
+                  <div className="w-9 h-9 rounded-full bg-sky-600/25 dark:bg-[#49B0EA]/25" />
                   <div className="w-6 h-6 rounded skeleton-shimmer" />
                 </div>
                 <div className="h-5 w-32 rounded skeleton-shimmer hidden sm:block" />
@@ -940,11 +941,11 @@ export default function EditorPage({
 
   if (error || !project) {
     return (
-      <div className="min-h-screen bg-[#08090A] flex flex-col items-center justify-center gap-4 text-zinc-300">
-        <p className="text-sm text-red-400">{error || "Project not found"}</p>
+      <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#08090A] flex flex-col items-center justify-center gap-4 text-slate-700 dark:text-zinc-300">
+        <p className="text-sm text-red-700 dark:text-red-300">{error || "Project not found"}</p>
         <Link
           href="/projects"
-          className="px-4 py-2 rounded-full bg-[#49B0EA] text-[#05080F] text-xs font-bold"
+          className="px-4 py-2 rounded-full bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] text-xs font-bold"
         >
           Back to Projects
         </Link>
@@ -974,7 +975,7 @@ export default function EditorPage({
         {/* Remotion Player Container */}
         <div
           ref={stageRef}
-          className="relative rounded-2xl overflow-hidden border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.88)] bg-black flex items-center justify-center transition-transform duration-150"
+          className="relative rounded-2xl overflow-hidden border border-slate-900/15 dark:border-white/[0.12] shadow-[0_18px_48px_rgba(15,23,42,0.2)] dark:shadow-[0_24px_64px_rgba(0,0,0,0.88)] bg-black flex items-center justify-center transition-transform duration-150"
           style={{
             backgroundColor: project.styleConfig.canvasBg || "#0b0b0d",
             aspectRatio:
@@ -1214,15 +1215,15 @@ export default function EditorPage({
         </div>
       </div>
 
-      {/* Bottom Canvas Control Bar (matches reference NLE layout) */}
-      <div className="h-11 px-3 sm:px-4 border-t border-white/[0.06] bg-[#0A0C0E]/95 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+      {/* Bottom Canvas Control Bar */}
+      <div className="h-11 px-3 sm:px-4 border-t border-slate-200 dark:border-white/[0.06] bg-white/95 dark:bg-[#0A0C0E]/95 flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex rounded-full bg-[#111315] border border-white/10 p-0.5 text-[10px]">
+          <div className="flex rounded-full bg-slate-100 dark:bg-[#111315] border border-slate-200 dark:border-white/10 p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setApplyAutoTrim(false)}
               className={`px-3 py-1 rounded-full font-semibold transition ${
-                !applyAutoTrim ? "bg-[#1A3547] text-[#B9E6FD] border border-[#49B0EA]/50" : "text-zinc-400 hover:text-white"
+                !applyAutoTrim ? "bg-white text-[#0369A1] border border-sky-600/40 shadow-xs dark:bg-[#1A3547] dark:text-[#B9E6FD] dark:border-[#49B0EA]/50" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
               }`}
             >
               Original
@@ -1231,7 +1232,7 @@ export default function EditorPage({
               type="button"
               onClick={() => setApplyAutoTrim(true)}
               className={`px-3 py-1 rounded-full font-semibold transition ${
-                applyAutoTrim ? "bg-[#49B0EA] text-[#05080F]" : "text-zinc-400 hover:text-white"
+                applyAutoTrim ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F]" : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
               }`}
             >
               Auto-trimmed
@@ -1239,7 +1240,7 @@ export default function EditorPage({
           </div>
 
           <div
-            className="hidden sm:flex items-center rounded-full border border-white/[0.08] bg-[#111315] p-0.5 text-[10px]"
+            className="hidden sm:flex items-center rounded-full border border-slate-200 dark:border-white/[0.08] bg-slate-100 dark:bg-[#111315] p-0.5 text-[10px]"
             role="group"
             aria-label="Caption vertical position"
           >
@@ -1258,8 +1259,8 @@ export default function EditorPage({
                   onClick={() => updateStyle({ yPosition: preset.y, xPosition: 0 })}
                   className={`px-2.5 py-0.5 rounded-full font-medium transition ${
                     active
-                      ? "bg-[#49B0EA]/20 text-[#87D2FA] font-semibold"
-                      : "text-zinc-500 hover:text-zinc-200"
+                      ? "bg-sky-600/15 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#87D2FA] font-semibold"
+                      : "text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200"
                   }`}
                 >
                   {preset.label}
@@ -1270,7 +1271,7 @@ export default function EditorPage({
 
           {safeZone && (
             <div
-              className="flex items-center rounded-full border border-white/10 bg-[#111315] p-0.5 text-[10px]"
+              className="flex items-center rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#111315] p-0.5 text-[10px]"
               role="group"
               aria-label="Safe zone platform"
             >
@@ -1283,8 +1284,8 @@ export default function EditorPage({
                     onClick={() => setSafeZonePlatform(p)}
                     className={`px-2 py-0.5 rounded-full font-medium transition ${
                       active
-                        ? "bg-[#49B0EA] text-[#05080F] font-semibold"
-                        : "text-zinc-400 hover:text-white"
+                        ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] font-semibold"
+                        : "text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white"
                     }`}
                   >
                     {SAFE_ZONE_SPECS[p].shortLabel}
@@ -1299,7 +1300,7 @@ export default function EditorPage({
           <button
             type="button"
             onClick={() => setPreviewZoom((z) => Math.max(50, z - 10))}
-            className="w-7 h-7 rounded-md hover:bg-white/5 text-zinc-500 hover:text-white flex items-center justify-center transition"
+            className="w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white flex items-center justify-center transition"
             title="Zoom out preview"
           >
             <ZoomOut className="w-3.5 h-3.5" />
@@ -1307,7 +1308,7 @@ export default function EditorPage({
           <button
             type="button"
             onClick={() => setPreviewZoom(100)}
-            className="min-w-[38px] text-center font-mono text-[10px] text-zinc-400 hover:text-white tabular-nums transition"
+            className="min-w-[38px] text-center font-mono text-[10px] text-slate-600 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white tabular-nums transition"
             title="Reset preview zoom"
           >
             {previewZoom}%
@@ -1315,7 +1316,7 @@ export default function EditorPage({
           <button
             type="button"
             onClick={() => setPreviewZoom((z) => Math.min(180, z + 10))}
-            className="w-7 h-7 rounded-md hover:bg-white/5 text-zinc-500 hover:text-white flex items-center justify-center transition"
+            className="w-7 h-7 rounded-md hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white flex items-center justify-center transition"
             title="Zoom in preview"
           >
             <ZoomIn className="w-3.5 h-3.5" />
@@ -1326,8 +1327,8 @@ export default function EditorPage({
             onClick={() => setShowGrid((g) => !g)}
             className={`w-7 h-7 rounded-md border flex items-center justify-center transition ${
               showGrid
-                ? "border-[#49B0EA]/60 bg-[#49B0EA]/15 text-[#49B0EA]"
-                : "border-transparent hover:bg-white/5 text-zinc-500 hover:text-white"
+                ? "border-[#0284C7]/60 bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA]/60 dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                : "border-transparent hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-white"
             }`}
             title="Toggle rule-of-thirds grid"
           >
@@ -1339,8 +1340,8 @@ export default function EditorPage({
             onClick={() => setSafeZone((s) => !s)}
             className={`h-8 px-2.5 rounded-lg border text-[10px] font-medium flex items-center gap-1.5 transition ${
               safeZone
-                ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#87D2FA]"
-                : "border-white/10 bg-[#111315] text-zinc-400 hover:text-white"
+                ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#87D2FA]"
+                : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-400 dark:hover:text-white"
             }`}
             title="Toggle platform safe zone overlay"
           >
@@ -1462,13 +1463,13 @@ export default function EditorPage({
         onDeleteSelected={handleDeleteSelected}
       />
     ) : (
-    <div className="h-screen flex flex-col bg-[#08090A] text-zinc-100 overflow-hidden">
+    <div className="h-screen flex flex-col bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 overflow-hidden">
       {/* 1. Top Studio Header Bar */}
-      <header className="h-12 border-b border-white/[0.08] bg-[#0A0C0E] px-3 sm:px-4 flex items-center justify-between gap-4 shrink-0">
+      <header className="h-12 border-b border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#0A0C0E] px-3 sm:px-4 flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <Link
             href="/projects"
-            className="w-8 h-8 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center justify-center transition"
             title="Back to Projects"
           >
             <ArrowLeft className="w-4 h-4" />
@@ -1476,7 +1477,7 @@ export default function EditorPage({
           <img
             src="/eternal-draft-icon.png"
             alt="Eternal Draft"
-            className="w-5 h-5 rounded-[5px] object-cover shrink-0"
+            className="w-5 h-5 rounded-[5px] object-cover shrink-0 shadow-xs dark:shadow-none"
           />
           <div className="min-w-0">
             <input
@@ -1485,20 +1486,20 @@ export default function EditorPage({
                 setProject((prev) => (prev ? { ...prev, title: e.target.value } : prev))
               }
               onBlur={() => handleSave()}
-              className="bg-transparent text-sm font-semibold text-white focus:outline-none truncate max-w-[200px]"
+              className="bg-transparent text-sm font-semibold text-slate-900 dark:text-white focus:outline-none truncate max-w-[200px]"
             />
-            <div className="text-[10px] text-zinc-500">Free plan</div>
+            <div className="text-[10px] text-slate-500 dark:text-zinc-500">Free plan</div>
           </div>
           <button
             type="button"
             onClick={() => handleSave()}
-            className="w-7 h-7 rounded-lg hover:bg-white/5 text-zinc-500 hover:text-zinc-200 flex items-center justify-center"
+            className="w-7 h-7 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200 flex items-center justify-center"
             title="Save project"
           >
             {isSaving ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#49B0EA]" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#0369A1] dark:text-[#49B0EA]" />
             ) : savedNotice ? (
-              <Check className="w-3.5 h-3.5 text-[#49B0EA]" />
+              <Check className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
             ) : (
               <Save className="w-3.5 h-3.5" />
             )}
@@ -1506,11 +1507,12 @@ export default function EditorPage({
         </div>
 
         <div className="flex items-center gap-2">
+          <ThemeToggle />
           <button
             type="button"
             onClick={() => setFeedbackOpen(true)}
             title="Send feedback"
-            className="hidden sm:flex w-8 h-8 rounded-lg border border-white/10 bg-[#111315] items-center justify-center text-zinc-400 hover:text-white transition"
+            className="hidden sm:flex w-8 h-8 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] hover:bg-slate-100 dark:hover:bg-[#16191C] items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition"
           >
             <Flag className="w-3.5 h-3.5" />
           </button>
@@ -1521,7 +1523,7 @@ export default function EditorPage({
             onChange={(e) =>
               updateStyle({ aspectRatio: e.target.value as AspectRatio })
             }
-            className="h-8 px-3 rounded-full border border-white/10 bg-[#111315] text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-[#49B0EA]"
+            className="h-8 px-3 rounded-full border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#111315] text-[11px] font-mono text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
           >
             <option value="9:16">9:16</option>
             <option value="original">Original</option>
@@ -1536,8 +1538,8 @@ export default function EditorPage({
             onClick={() => setPlayerRight((v) => !v)}
             className={`hidden lg:flex h-8 px-3 rounded-lg border text-xs font-medium items-center gap-1.5 transition ${
               playerRight
-                ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                : "border-white/10 bg-[#111315] text-zinc-300 hover:text-white"
+                ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                : "border-slate-200 bg-white text-slate-700 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-300 dark:hover:text-white"
             }`}
           >
             <LayoutPanelLeft className="w-3.5 h-3.5" />
@@ -1548,7 +1550,7 @@ export default function EditorPage({
           <button
             type="button"
             onClick={() => setExportOpen(true)}
-            className="h-8 px-3 sm:px-4 rounded-lg bg-[#49B0EA] hover:bg-[#87D2FA] text-[#05080F] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
+            className="h-8 px-3 sm:px-4 rounded-lg bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#87D2FA] dark:text-[#05080F] text-xs font-bold flex items-center gap-1.5 transition shrink-0"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Export</span>
@@ -1559,7 +1561,7 @@ export default function EditorPage({
       </header>
 
       {/* Mobile / Tablet Studio Switcher Bar (< lg) */}
-      <div className="lg:hidden grid grid-cols-3 border-b border-white/[0.08] bg-[#0B0D0F] shrink-0">
+      <div className="lg:hidden grid grid-cols-3 border-b border-slate-200 dark:border-white/[0.08] bg-[#ECEFF4] dark:bg-[#0B0D0F] shrink-0">
         {(
           [
             { id: "preview", label: "Preview" },
@@ -1573,8 +1575,8 @@ export default function EditorPage({
             onClick={() => setMobilePane(tab.id)}
             className={`h-10 text-xs font-semibold border-b-2 transition ${
               mobilePane === tab.id
-                ? "border-[#49B0EA] text-[#49B0EA]"
-                : "border-transparent text-zinc-400"
+                ? "border-[#0284C7] text-[#0369A1] dark:border-[#49B0EA] dark:text-[#49B0EA]"
+                : "border-transparent text-slate-500 dark:text-zinc-400"
             }`}
           >
             {tab.label}
@@ -1586,7 +1588,7 @@ export default function EditorPage({
       <div className="flex-1 flex overflow-hidden">
         {/* 2. Far-Left Vertical Icon Rail */}
         <nav
-          className={`w-12 sm:w-14 shrink-0 border-r border-white/[0.08] bg-[#0B0D0F] flex-col items-center py-3 gap-2 ${
+          className={`w-12 sm:w-14 shrink-0 border-r border-slate-200 dark:border-white/[0.08] bg-[#ECEFF4] dark:bg-[#0B0D0F] flex-col items-center py-3 gap-2 ${
             mobilePane === "tools" ? "flex" : "hidden lg:flex"
           }`}
         >
@@ -1607,8 +1609,8 @@ export default function EditorPage({
                 onClick={() => setRailTab(item.id)}
                 className={`w-11 py-2.5 rounded-xl flex flex-col items-center gap-1 text-[9px] font-semibold transition ${
                   active
-                    ? "bg-[#49B0EA] text-[#05080F] shadow-[0_0_18px_rgba(73,176,234,0.3)]"
-                    : "text-zinc-500 hover:text-zinc-200 hover:bg-white/[0.04]"
+                    ? "bg-[#0369A1] text-white shadow-[0_6px_16px_rgba(3,105,161,0.28)] dark:bg-[#49B0EA] dark:text-[#05080F] dark:shadow-[0_0_18px_rgba(73,176,234,0.3)]"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-zinc-500 dark:hover:text-zinc-200 dark:hover:bg-white/[0.04]"
                 }`}
               >
                 <Icon className="w-4 h-4" />
@@ -1625,16 +1627,16 @@ export default function EditorPage({
             <div className="flex-1 flex overflow-hidden">
               {/* 3. Dynamic Left Tool Drawer */}
               <aside
-                className={`w-full lg:w-[260px] xl:w-[290px] shrink-0 border-r border-white/[0.08] bg-[#0C0E10] flex-col overflow-hidden ${
+                className={`w-full lg:w-[260px] xl:w-[290px] shrink-0 border-r border-slate-200 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#0C0E10] flex-col overflow-hidden ${
                   mobilePane === "tools" ? "flex flex-1 lg:flex-none" : "hidden lg:flex"
                 }`}
               >
                 {railTab === "media" && (
                   <div className="p-4 space-y-4">
-                    <div className="text-sm font-semibold text-white">Media</div>
+                    <div className="text-sm font-semibold text-slate-900 dark:text-white">Media</div>
                     <div className="grid grid-cols-2 gap-2.5">
-                      <div className="rounded-xl border border-[#49B0EA] bg-[#111315] overflow-hidden p-1 space-y-1.5 shadow-[0_0_14px_rgba(73,176,234,0.16)]">
-                        <div className="aspect-[16/10] rounded-lg bg-gradient-to-br from-zinc-800 to-zinc-950 relative flex items-center justify-center overflow-hidden">
+                      <div className="rounded-xl border border-[#0284C7] dark:border-[#49B0EA] bg-white dark:bg-[#111315] overflow-hidden p-1 space-y-1.5 shadow-[0_6px_16px_rgba(2,132,199,0.14)] dark:shadow-[0_0_14px_rgba(73,176,234,0.16)]">
+                        <div className="aspect-[16/10] rounded-lg bg-gradient-to-br from-slate-700 to-slate-900 dark:from-zinc-800 dark:to-zinc-950 relative flex items-center justify-center overflow-hidden">
                           {!thumbFailed ? (
                             <img
                               src={thumbUrl}
@@ -1643,20 +1645,20 @@ export default function EditorPage({
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Film className="w-5 h-5 text-zinc-500" />
+                            <Film className="w-5 h-5 text-zinc-300 dark:text-zinc-500" />
                           )}
                           <span className="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/80 text-[9px] font-mono text-white">
                             {formatShortTime(project.duration)}
                           </span>
                         </div>
-                        <div className="text-[10px] font-semibold text-zinc-100 truncate px-0.5 pb-0.5">
+                        <div className="text-[10px] font-semibold text-slate-900 dark:text-zinc-100 truncate px-0.5 pb-0.5">
                           {project.title}
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setUploadOpen(true)}
-                        className="rounded-xl border border-dashed border-white/15 hover:border-[#49B0EA]/50 bg-[#0D1012] flex flex-col items-center justify-center gap-1 p-2 text-zinc-500 hover:text-zinc-200 transition"
+                        className="rounded-xl border border-dashed border-slate-300 hover:border-[#0284C7] bg-white hover:bg-slate-50 dark:border-white/15 dark:hover:border-[#49B0EA]/50 dark:bg-[#0D1012] flex flex-col items-center justify-center gap-1 p-2 text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200 transition"
                       >
                         <Plus className="w-4 h-4" />
                         <span className="text-[10px] font-medium">Add media</span>
@@ -1667,11 +1669,11 @@ export default function EditorPage({
 
                 {railTab === "text" && (
                   <div className="flex-1 flex flex-col overflow-hidden">
-                    <div className="p-3.5 border-b border-white/[0.06] space-y-2.5 shrink-0">
+                    <div className="p-3.5 border-b border-slate-200 dark:border-white/[0.06] space-y-2.5 shrink-0">
                       <div className="flex items-center justify-between">
                         <div>
-                          <div className="text-xs font-semibold text-white">Captions</div>
-                          <div className="text-[10px] text-zinc-500 font-mono">
+                          <div className="text-xs font-semibold text-slate-900 dark:text-white">Captions</div>
+                          <div className="text-[10px] text-slate-500 dark:text-zinc-500 font-mono">
                             {transcriptLines.length} lines · {project.language} · {project.scriptMode}
                           </div>
                         </div>
@@ -1679,11 +1681,11 @@ export default function EditorPage({
                           type="button"
                           onClick={() => setCaptionsOn((v) => !v)}
                           className={`w-9 h-5 rounded-full transition relative ${
-                            captionsOn ? "bg-[#49B0EA]" : "bg-zinc-700"
+                            captionsOn ? "bg-[#0369A1] dark:bg-[#49B0EA]" : "bg-slate-300 dark:bg-zinc-700"
                           }`}
                         >
                           <span
-                            className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition ${
+                            className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow-xs transition ${
                               captionsOn ? "left-4" : "left-0.5"
                             }`}
                           />
@@ -1695,8 +1697,8 @@ export default function EditorPage({
                           onClick={() => setTextDrawerMode("edit")}
                           className={`py-1.5 rounded-lg border text-center text-[10px] font-semibold transition ${
                             textDrawerMode === "edit"
-                              ? "bg-[#49B0EA]/15 border-[#49B0EA]/40 text-[#49B0EA]"
-                              : "bg-[#111315] border-white/10 text-zinc-400 hover:text-zinc-200"
+                              ? "bg-sky-600/12 border-sky-600/40 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/40 dark:text-[#49B0EA]"
+                              : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 dark:bg-[#111315] dark:border-white/10 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           Edit captions
@@ -1706,8 +1708,8 @@ export default function EditorPage({
                           onClick={() => setTextDrawerMode("settings")}
                           className={`py-1.5 rounded-lg border text-center text-[10px] font-semibold transition ${
                             textDrawerMode === "settings"
-                              ? "bg-[#49B0EA]/15 border-[#49B0EA]/40 text-[#49B0EA]"
-                              : "bg-[#111315] border-white/10 text-zinc-400 hover:text-zinc-200"
+                              ? "bg-sky-600/12 border-sky-600/40 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/40 dark:text-[#49B0EA]"
+                              : "bg-white border-slate-200 text-slate-600 hover:text-slate-900 dark:bg-[#111315] dark:border-white/10 dark:text-zinc-400 dark:hover:text-zinc-200"
                           }`}
                         >
                           Settings
@@ -1725,7 +1727,7 @@ export default function EditorPage({
                               setScriptDraft(opt.defaultScriptMode);
                             }
                           }}
-                          className="flex-1 min-w-0 h-8 rounded-lg border border-white/10 bg-[#111315] px-2 text-[10px] text-zinc-200 focus:outline-none focus:border-[#49B0EA]"
+                          className="flex-1 min-w-0 h-8 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] px-2 text-[10px] text-slate-800 dark:text-zinc-200 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
                         >
                           {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -1737,7 +1739,7 @@ export default function EditorPage({
                           type="button"
                           disabled={isReprocessing}
                           onClick={handleReprocessLanguage}
-                          className="h-8 px-2.5 rounded-lg bg-[#49B0EA] hover:bg-[#87D2FA] disabled:opacity-60 text-[#05080F] text-[10px] font-bold flex items-center gap-1 shrink-0 transition"
+                          className="h-8 px-2.5 rounded-lg bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#87D2FA] dark:text-[#05080F] disabled:opacity-60 text-[10px] font-bold flex items-center gap-1 shrink-0 transition"
                           title="Re-generate captions in selected language"
                         >
                           <RefreshCw className={`w-3 h-3 ${isReprocessing ? "animate-spin" : ""}`} />
@@ -1749,7 +1751,7 @@ export default function EditorPage({
                     {textDrawerMode === "settings" ? (
                       <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
                         <div className="space-y-1.5">
-                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400">
                             Spoken Language &amp; Script
                           </label>
                           <select
@@ -1762,7 +1764,7 @@ export default function EditorPage({
                                 setScriptDraft(opt.defaultScriptMode);
                               }
                             }}
-                            className="w-full h-9 rounded-lg border border-white/10 bg-[#111315] px-2.5 text-xs text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
+                            className="w-full h-9 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] px-2.5 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
                           >
                             {CAPTION_LANGUAGE_OPTIONS.map((opt) => (
                               <option key={opt.value} value={opt.value}>
@@ -1773,7 +1775,7 @@ export default function EditorPage({
                         </div>
 
                         <div className="space-y-1.5">
-                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400">
                             Script Mode
                           </label>
                           <div className="grid grid-cols-3 gap-1.5">
@@ -1790,8 +1792,8 @@ export default function EditorPage({
                                 onClick={() => setScriptDraft(opt.id)}
                                 className={`py-1.5 rounded-lg border text-[10px] font-semibold transition ${
                                   scriptDraft === opt.id
-                                    ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                                    : "border-white/10 bg-[#111315] text-zinc-400 hover:text-white"
+                                    ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                                    : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-400 dark:hover:text-white"
                                 }`}
                               >
                                 {opt.label}
@@ -1802,13 +1804,13 @@ export default function EditorPage({
 
                         {scriptDraft === "translated" && (
                           <div className="space-y-1.5">
-                            <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                            <label className="font-mono-label text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400">
                               Target Language
                             </label>
                             <select
                               value={targetLangDraft}
                               onChange={(e) => setTargetLangDraft(e.target.value)}
-                              className="w-full h-9 rounded-lg border border-white/10 bg-[#111315] px-2.5 text-xs text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
+                              className="w-full h-9 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] px-2.5 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
                             >
                               {TARGET_TRANSLATION_LANGUAGES.map((lang) => (
                                 <option key={lang} value={lang}>
@@ -1820,7 +1822,7 @@ export default function EditorPage({
                         )}
 
                         {reprocessError && (
-                          <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-2 text-[10px] text-red-300">
+                          <div className="rounded-lg border border-red-600/30 bg-red-500/10 px-2.5 py-2 text-[10px] text-red-700 dark:border-red-500/30 dark:text-red-300">
                             {reprocessError}
                           </div>
                         )}
@@ -1829,14 +1831,14 @@ export default function EditorPage({
                           type="button"
                           disabled={isReprocessing}
                           onClick={handleReprocessLanguage}
-                          className="w-full h-9 rounded-lg bg-[#49B0EA] hover:bg-[#87D2FA] disabled:opacity-60 text-[#05080F] text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
+                          className="w-full h-9 rounded-lg bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#87D2FA] dark:text-[#05080F] disabled:opacity-60 text-[11px] font-bold flex items-center justify-center gap-1.5 transition"
                         >
                           <RefreshCw className={`w-3.5 h-3.5 ${isReprocessing ? "animate-spin" : ""}`} />
                           {isReprocessing ? "Re-generating captions..." : "Re-generate captions"}
                         </button>
 
-                        <div className="pt-3 border-t border-white/[0.06] space-y-2">
-                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                        <div className="pt-3 border-t border-slate-200 dark:border-white/[0.06] space-y-2">
+                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400">
                             Capitalization
                           </label>
                           <div className="grid grid-cols-3 gap-1.5">
@@ -1853,8 +1855,8 @@ export default function EditorPage({
                                 onClick={() => updateStyle({ textTransform: opt.id })}
                                 className={`py-1.5 rounded-lg border text-[10px] font-semibold transition ${
                                   project.styleConfig.textTransform === opt.id
-                                    ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                                    : "border-white/10 bg-[#111315] text-zinc-400 hover:text-white"
+                                    ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                                    : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-400 dark:hover:text-white"
                                 }`}
                               >
                                 {opt.label}
@@ -1864,7 +1866,7 @@ export default function EditorPage({
                         </div>
 
                         <div className="space-y-2">
-                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-zinc-400">
+                          <label className="font-mono-label text-[10px] uppercase tracking-wider text-slate-600 dark:text-zinc-400">
                             Words Per Line
                           </label>
                           <div className="grid grid-cols-5 gap-1">
@@ -1875,8 +1877,8 @@ export default function EditorPage({
                                 onClick={() => updateStyle({ wordsPerLine: n })}
                                 className={`py-1.5 rounded-lg border text-[11px] font-mono font-semibold transition ${
                                   project.styleConfig.wordsPerLine === n
-                                    ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                                    : "border-white/10 bg-[#111315] text-zinc-400 hover:text-white"
+                                    ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                                    : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-400 dark:hover:text-white"
                                 }`}
                               >
                                 {n}
@@ -1896,9 +1898,9 @@ export default function EditorPage({
                       {transcriptLines.map((line) => (
                         <div
                           key={line.index}
-                          className="rounded-xl border border-white/[0.06] bg-[#111315] p-2.5 space-y-1.5"
+                          className="rounded-xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#111315] p-2.5 space-y-1.5 shadow-2xs dark:shadow-none"
                         >
-                          <div className="font-mono text-[9px] text-zinc-500">
+                          <div className="font-mono text-[9px] text-slate-500 dark:text-zinc-500">
                             {line.index} · {formatShortTime(line.start)} → {formatShortTime(line.end)}
                           </div>
                           <div className="flex flex-wrap gap-1">
@@ -1931,7 +1933,7 @@ export default function EditorPage({
                                       if (e.key === "Enter") (e.target as HTMLInputElement).blur();
                                       if (e.key === "Escape") setEditingWordId(null);
                                     }}
-                                    className="px-1.5 py-0.5 rounded bg-black border border-[#49B0EA] text-xs text-white w-24 focus:outline-none"
+                                    className="px-1.5 py-0.5 rounded bg-slate-50 dark:bg-black border border-[#0284C7] dark:border-[#49B0EA] text-xs text-slate-900 dark:text-white w-24 focus:outline-none"
                                   />
                                 );
                               }
@@ -1946,10 +1948,10 @@ export default function EditorPage({
                                   }}
                                   className={`px-1.5 py-0.5 rounded text-xs transition ${
                                     word.isCut
-                                      ? "bg-red-500/15 text-zinc-500 line-through"
+                                      ? "bg-red-500/12 text-slate-400 dark:text-zinc-500 line-through"
                                       : active
-                                        ? "bg-[#49B0EA] text-[#05080F] font-bold"
-                                        : "bg-[#08090A] text-zinc-200 hover:bg-white/10"
+                                        ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] font-bold"
+                                        : "bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-[#08090A] dark:text-zinc-200 dark:hover:bg-white/10"
                                   }`}
                                 >
                                   {word.text}
@@ -1961,16 +1963,16 @@ export default function EditorPage({
                       ))}
                     </div>
 
-                    <div className="p-3 border-t border-white/[0.06] shrink-0">
-                      <div className="font-mono-label text-[9px] text-zinc-500 truncate mb-2">
+                    <div className="p-3 border-t border-slate-200 dark:border-white/[0.06] shrink-0">
+                      <div className="font-mono-label text-[9px] text-slate-500 dark:text-zinc-500 truncate mb-2">
                         LAYER 1 · {project.title.toUpperCase()} · {Math.round(project.duration)}S
                       </div>
                       <button
                         type="button"
                         onClick={() => handleSave()}
-                        className="w-full py-2 rounded-lg border border-white/10 bg-[#111315] hover:bg-[#16191C] text-[11px] font-medium text-zinc-200 flex items-center justify-center gap-1.5"
+                        className="w-full py-2 rounded-lg border border-slate-200 dark:border-white/10 bg-white hover:bg-slate-100 dark:bg-[#111315] dark:hover:bg-[#16191C] text-[11px] font-medium text-slate-800 dark:text-zinc-200 flex items-center justify-center gap-1.5 transition"
                       >
-                        <Save className="w-3.5 h-3.5 text-[#49B0EA]" />
+                        <Save className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
                         Save transcript edits
                       </button>
                     </div>
@@ -1985,10 +1987,10 @@ export default function EditorPage({
                   );
                   return (
                     <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-                      <div className="rounded-xl border border-[#49B0EA]/30 bg-[#49B0EA]/10 p-3 flex items-center justify-between">
+                      <div className="rounded-xl border border-sky-600/30 bg-sky-600/10 dark:border-[#49B0EA]/30 dark:bg-[#49B0EA]/10 p-3 flex items-center justify-between">
                         <div>
-                          <div className="font-mono-label text-[9px] text-[#49B0EA]">TIME SAVED</div>
-                          <div className="text-lg font-mono font-bold text-[#49B0EA]">
+                          <div className="font-mono-label text-[9px] text-[#0369A1] dark:text-[#49B0EA]">TIME SAVED</div>
+                          <div className="text-lg font-mono font-bold text-[#0369A1] dark:text-[#49B0EA]">
                             {totalSavedSec.toFixed(1)}s
                           </div>
                         </div>
@@ -2005,7 +2007,7 @@ export default function EditorPage({
                                 : prev
                             )
                           }
-                          className="text-[10px] text-zinc-300 hover:text-white flex items-center gap-1"
+                          className="text-[10px] text-slate-700 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white flex items-center gap-1"
                         >
                           <RotateCcw className="w-3 h-3" />
                           Restore all
@@ -2030,25 +2032,25 @@ export default function EditorPage({
                                 : prev
                             )
                           }
-                          className="py-1.5 rounded-lg bg-[#49B0EA]/15 border border-[#49B0EA]/40 text-[10px] font-semibold text-[#49B0EA] hover:bg-[#49B0EA]/25 transition"
+                          className="py-1.5 rounded-lg bg-sky-600/12 border border-sky-600/35 text-[10px] font-semibold text-[#0369A1] hover:bg-sky-600/20 dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/40 dark:text-[#49B0EA] dark:hover:bg-[#49B0EA]/25 transition"
                         >
                           Cut all detected
                         </button>
                         <button
                           type="button"
                           onClick={() => setRailTab("silence")}
-                          className="py-1.5 rounded-lg bg-[#111315] border border-white/10 text-[10px] font-medium text-zinc-300 hover:text-white transition"
+                          className="py-1.5 rounded-lg bg-white border border-slate-200 text-[10px] font-medium text-slate-700 hover:text-slate-900 dark:bg-[#111315] dark:border-white/10 dark:text-zinc-300 dark:hover:text-white transition"
                         >
                           Silences ({project.silences.length})
                         </button>
                       </div>
 
-                      <div className="font-mono-label text-[9px] tracking-[0.12em] text-zinc-500 uppercase pt-1">
-                        Fillers & Repeats ({flaggedWords.length})
+                      <div className="font-mono-label text-[9px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase pt-1">
+                        Fillers &amp; Repeats ({flaggedWords.length})
                       </div>
 
                       {flaggedWords.length === 0 ? (
-                        <div className="rounded-xl border border-white/[0.06] bg-[#111315] p-3 text-[11px] text-zinc-400">
+                        <div className="rounded-xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#111315] p-3 text-[11px] text-slate-600 dark:text-zinc-400">
                           No filler or repeated words detected in this clip.
                         </div>
                       ) : (
@@ -2057,8 +2059,8 @@ export default function EditorPage({
                             key={w.id}
                             className={`rounded-xl border px-3 py-2 flex items-center justify-between text-xs ${
                               w.isCut
-                                ? "border-red-500/30 bg-red-500/10"
-                                : "border-white/10 bg-[#111315]"
+                                ? "border-red-500/35 bg-red-500/10"
+                                : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#111315]"
                             }`}
                           >
                             <button
@@ -2066,10 +2068,10 @@ export default function EditorPage({
                               onClick={() => handleSeek(w.start)}
                               className="min-w-0 text-left"
                             >
-                              <div className={`text-[11px] font-medium truncate ${w.isCut ? "line-through text-zinc-400" : "text-zinc-100"}`}>
+                              <div className={`text-[11px] font-medium truncate ${w.isCut ? "line-through text-slate-500 dark:text-zinc-400" : "text-slate-900 dark:text-zinc-100"}`}>
                                 {w.text}
                               </div>
-                              <div className="font-mono text-[9px] text-zinc-500">
+                              <div className="font-mono text-[9px] text-slate-500 dark:text-zinc-500">
                                 {w.start.toFixed(1)}s · {w.cutReason || "filler"}
                               </div>
                             </button>
@@ -2087,7 +2089,7 @@ export default function EditorPage({
                                     : prev
                                 )
                               }
-                              className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-zinc-200 shrink-0"
+                              className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800 dark:bg-white/10 dark:text-zinc-200 shrink-0"
                             >
                               {w.isCut ? "Restore" : "Cut"}
                             </button>
@@ -2100,10 +2102,10 @@ export default function EditorPage({
 
                 {railTab === "silence" && (
                   <div className="flex-1 overflow-y-auto p-3.5 space-y-3">
-                    <div className="rounded-xl border border-[#49B0EA]/30 bg-[#49B0EA]/10 p-3 flex items-center justify-between">
+                    <div className="rounded-xl border border-sky-600/30 bg-sky-600/10 dark:border-[#49B0EA]/30 dark:bg-[#49B0EA]/10 p-3 flex items-center justify-between">
                       <div>
-                        <div className="font-mono-label text-[9px] text-[#49B0EA]">SILENCE CUT</div>
-                        <div className="text-lg font-mono font-bold text-[#49B0EA]">
+                        <div className="font-mono-label text-[9px] text-[#0369A1] dark:text-[#49B0EA]">SILENCE CUT</div>
+                        <div className="text-lg font-mono font-bold text-[#0369A1] dark:text-[#49B0EA]">
                           {project.silences
                             .filter((s) => s.isCut)
                             .reduce((sum, s) => sum + (s.end - s.start), 0)
@@ -2123,7 +2125,7 @@ export default function EditorPage({
                               : prev
                           )
                         }
-                        className="text-[10px] text-zinc-300 hover:text-white flex items-center gap-1"
+                        className="text-[10px] text-slate-700 hover:text-slate-900 dark:text-zinc-300 dark:hover:text-white flex items-center gap-1"
                       >
                         <RotateCcw className="w-3 h-3" />
                         Restore all
@@ -2142,13 +2144,13 @@ export default function EditorPage({
                             : prev
                         )
                       }
-                      className="w-full py-1.5 rounded-lg bg-[#49B0EA]/15 border border-[#49B0EA]/40 text-[10px] font-semibold text-[#49B0EA] hover:bg-[#49B0EA]/25 transition"
+                      className="w-full py-1.5 rounded-lg bg-sky-600/12 border border-sky-600/35 text-[10px] font-semibold text-[#0369A1] hover:bg-sky-600/20 dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/40 dark:text-[#49B0EA] dark:hover:bg-[#49B0EA]/25 transition"
                     >
                       Cut all silences ({project.silences.length})
                     </button>
 
                     {project.silences.length === 0 ? (
-                      <div className="rounded-xl border border-white/[0.06] bg-[#111315] p-3 text-[11px] text-zinc-400">
+                      <div className="rounded-xl border border-slate-200 dark:border-white/[0.06] bg-white dark:bg-[#111315] p-3 text-[11px] text-slate-600 dark:text-zinc-400">
                         No long silent pauses detected in this clip.
                       </div>
                     ) : null}
@@ -2158,8 +2160,8 @@ export default function EditorPage({
                         key={s.id}
                         className={`rounded-xl border px-3 py-2 flex items-center justify-between text-xs ${
                           s.isCut
-                            ? "border-red-500/30 bg-red-500/10"
-                            : "border-white/10 bg-[#111315]"
+                            ? "border-red-500/35 bg-red-500/10"
+                            : "border-slate-200 bg-white dark:border-white/10 dark:bg-[#111315]"
                         }`}
                       >
                         <button
@@ -2167,8 +2169,8 @@ export default function EditorPage({
                           onClick={() => handleSeek(s.start)}
                           className="flex items-center gap-2 text-left"
                         >
-                          <VolumeX className="w-3.5 h-3.5 text-red-400" />
-                          <span className="font-mono text-[11px] text-zinc-200">
+                          <VolumeX className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
+                          <span className="font-mono text-[11px] text-slate-800 dark:text-zinc-200">
                             {s.start.toFixed(1)}s → {s.end.toFixed(1)}s
                           </span>
                         </button>
@@ -2186,7 +2188,7 @@ export default function EditorPage({
                                 : prev
                             )
                           }
-                          className="text-[10px] font-semibold px-2 py-0.5 rounded bg-white/10 text-zinc-200"
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded bg-slate-200/80 text-slate-800 dark:bg-white/10 dark:text-zinc-200"
                         >
                           {s.isCut ? "Restore" : "Cut"}
                         </button>
@@ -2200,10 +2202,10 @@ export default function EditorPage({
               <div
                 className={
                   playerRight
-                    ? `order-2 flex-1 overflow-hidden border-r border-white/[0.08] ${
+                    ? `order-2 flex-1 overflow-hidden border-r border-slate-200 dark:border-white/[0.08] ${
                         mobilePane === "inspector" ? "block" : "hidden lg:block"
                       }`
-                    : `order-3 w-full lg:w-[320px] xl:w-[360px] shrink-0 border-l border-white/[0.08] overflow-hidden ${
+                    : `order-3 w-full lg:w-[320px] xl:w-[360px] shrink-0 border-l border-slate-200 dark:border-white/[0.08] overflow-hidden ${
                         mobilePane === "inspector" ? "block flex-1 lg:flex-none" : "hidden lg:block"
                       }`
                 }
@@ -2224,7 +2226,7 @@ export default function EditorPage({
               <div
                 className={
                   playerRight
-                    ? `order-3 w-full lg:w-[340px] xl:w-[400px] shrink-0 overflow-hidden flex-col border-l border-white/[0.08] ${
+                    ? `order-3 w-full lg:w-[340px] xl:w-[400px] shrink-0 overflow-hidden flex-col border-l border-slate-200 dark:border-white/[0.08] ${
                         mobilePane === "preview" ? "flex flex-1 lg:flex-none" : "hidden lg:flex"
                       }`
                     : `order-2 flex-1 flex-col overflow-hidden ${
@@ -2280,15 +2282,15 @@ export default function EditorPage({
 
       {/* Fullscreen Theater Preview */}
       {isFullscreen && (
-        <div className="fixed inset-0 z-50 bg-[#08090A] flex flex-col">
-          <div className="h-12 px-5 border-b border-white/10 flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-300">
-              {project.title} — Fullscreen Preview (Esc to exit)
+        <div className="fixed inset-0 z-50 bg-[#F4F6F9] dark:bg-[#08090A] flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <div className="h-12 px-4 sm:px-5 border-b border-slate-200 dark:border-white/10 bg-white dark:bg-[#0A0C0E] flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700 dark:text-zinc-300 truncate">
+              {isMobile ? project.title : `${project.title} — Fullscreen Preview (Esc to exit)`}
             </span>
             <button
               type="button"
               onClick={() => setIsFullscreen(false)}
-              className="px-3 py-1.5 rounded-full border border-white/15 text-xs text-zinc-200 hover:bg-white/5 flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-full border border-slate-300 dark:border-white/15 text-xs text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-white/5 flex items-center gap-1.5 shrink-0"
             >
               <X className="w-3.5 h-3.5" />
               Exit
@@ -2300,9 +2302,9 @@ export default function EditorPage({
 
       {/* 3-State Export Modal */}
       {exportOpen && (() => {
-        const modalCard = "bg-[#111315] border-white/10 text-white";
-        const subSurface = "bg-[#08090A] border-white/10 text-zinc-300";
-        const mutedText = "text-zinc-400";
+        const modalCard = "bg-white border-slate-200 text-slate-900 dark:bg-[#111315] dark:border-white/10 dark:text-white";
+        const subSurface = "bg-slate-50 border-slate-200 text-slate-700 dark:bg-[#08090A] dark:border-white/10 dark:text-zinc-300";
+        const mutedText = "text-slate-500 dark:text-zinc-400";
         const isCompleted = exportStatus?.status === "completed";
         const isRenderingState =
           isExporting ||
@@ -2310,18 +2312,18 @@ export default function EditorPage({
           exportStatus?.status === "compositing";
 
         return (
-          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/50 backdrop-blur-md flex items-center justify-center p-4">
             <div className={`w-full max-w-md rounded-2xl border p-6 shadow-2xl space-y-5 ${modalCard}`}>
               {/* Header */}
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-sm font-bold">
-                  <Download className="w-4 h-4 text-[#49B0EA]" />
+                  <Download className="w-4 h-4 text-[#0369A1] dark:text-[#49B0EA]" />
                   <span>Export</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setExportOpen(false)}
-                  className={`p-1 rounded-lg transition ${mutedText} hover:text-[#49B0EA]`}
+                  className={`p-1 rounded-lg transition ${mutedText} hover:text-[#0369A1] dark:hover:text-[#49B0EA]`}
                   aria-label="Close export modal"
                 >
                   <X className="w-4 h-4" />
@@ -2344,13 +2346,13 @@ export default function EditorPage({
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Waves className="w-6 h-6 text-[#49B0EA]" />
+                        <Waves className="w-6 h-6 text-[#0369A1] dark:text-[#49B0EA]" />
                       )}
                     </div>
 
                     <div className="flex-1 min-w-0 space-y-3">
                       <div className="flex items-center gap-2.5">
-                        <span className="inline-flex w-6 h-6 items-center justify-center rounded-lg bg-[#49B0EA]/15 text-[#49B0EA] shrink-0">
+                        <span className="inline-flex w-6 h-6 items-center justify-center rounded-lg bg-sky-600/12 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] shrink-0">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
                         </span>
                         <p className="text-sm font-semibold truncate">
@@ -2360,9 +2362,9 @@ export default function EditorPage({
                         </p>
                       </div>
 
-                      <div className="w-full h-2 rounded-full overflow-hidden bg-white/10">
+                      <div className="w-full h-2 rounded-full overflow-hidden bg-slate-200 dark:bg-white/10">
                         <div
-                          className="h-full bg-[#49B0EA] progress-shimmer rounded-full transition-all duration-300"
+                          className="h-full bg-[#0369A1] dark:bg-[#49B0EA] progress-shimmer rounded-full transition-all duration-300"
                           style={{ width: `${Math.max(4, exportStatus.percent)}%` }}
                         />
                       </div>
@@ -2372,7 +2374,7 @@ export default function EditorPage({
                         {exportStatus.etaSeconds > 0 ? ` · ~${exportStatus.etaSeconds}s left` : ""}
                       </p>
                       {exportFallbackNote && (
-                        <p className="text-[10px] text-[#7DD3FC] leading-snug">
+                        <p className="text-[10px] text-[#0369A1] dark:text-[#7DD3FC] leading-snug">
                           {exportFallbackNote}
                         </p>
                       )}
@@ -2382,7 +2384,7 @@ export default function EditorPage({
                   <button
                     type="button"
                     onClick={handleCancelExport}
-                    className="w-full h-10 rounded-full border text-xs font-semibold transition border-white/15 text-zinc-200 hover:bg-white/5"
+                    className="w-full h-10 rounded-full border text-xs font-semibold transition border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-white/15 dark:text-zinc-200 dark:hover:bg-white/5"
                   >
                     Cancel
                   </button>
@@ -2390,7 +2392,7 @@ export default function EditorPage({
               ) : isCompleted && exportStatus ? (
                 /* STATE 3: Export Complete & Direct Download */
                 <div className="flex flex-col items-center text-center space-y-4 pt-1">
-                  <div className="w-12 h-12 rounded-full bg-[#49B0EA]/15 border border-[#49B0EA]/30 flex items-center justify-center text-[#49B0EA]">
+                  <div className="w-12 h-12 rounded-full bg-sky-600/12 border border-sky-600/30 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/30 dark:text-[#49B0EA] flex items-center justify-center">
                     <Check className="w-6 h-6" />
                   </div>
 
@@ -2412,7 +2414,7 @@ export default function EditorPage({
                   <button
                     type="button"
                     onClick={handleDirectDownload}
-                    className="w-full h-11 rounded-full bg-[#49B0EA] hover:bg-[#0EA5E9] text-[#05080F] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full h-11 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                   >
                     <Download className="w-4 h-4" />
                     Download
@@ -2421,7 +2423,7 @@ export default function EditorPage({
                   <button
                     type="button"
                     onClick={handleResetExportModal}
-                    className={`text-xs underline underline-offset-4 transition ${mutedText} hover:text-[#49B0EA]`}
+                    className={`text-xs underline underline-offset-4 transition ${mutedText} hover:text-[#0369A1] dark:hover:text-[#49B0EA]`}
                   >
                     Export again with different settings
                   </button>
@@ -2440,8 +2442,8 @@ export default function EditorPage({
                         onClick={() => setExportFormat("mp4")}
                         className={`py-2 rounded-lg text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
                           exportFormat === "mp4"
-                            ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                            : `${subSurface} opacity-80 hover:opacity-100`
+                            ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                            : `${subSurface} opacity-85 hover:opacity-100`
                         }`}
                       >
                         <Film className="w-3.5 h-3.5" />
@@ -2452,8 +2454,8 @@ export default function EditorPage({
                         onClick={() => setExportFormat("srt")}
                         className={`py-2 rounded-lg text-xs font-semibold border transition flex items-center justify-center gap-1.5 ${
                           exportFormat === "srt"
-                            ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                            : `${subSurface} opacity-80 hover:opacity-100`
+                            ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                            : `${subSurface} opacity-85 hover:opacity-100`
                         }`}
                       >
                         <FileCode2 className="w-3.5 h-3.5" />
@@ -2494,8 +2496,8 @@ export default function EditorPage({
                               onClick={() => setExportResolution(opt.id)}
                               className={`py-2 px-2 rounded-lg border text-center transition ${
                                 exportResolution === opt.id
-                                  ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                                  : `${subSurface} opacity-80 hover:opacity-100`
+                                  ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                                  : `${subSurface} opacity-85 hover:opacity-100`
                               }`}
                             >
                               <div className="text-xs font-bold leading-tight">{opt.label}</div>
@@ -2512,8 +2514,8 @@ export default function EditorPage({
                           onClick={() => setRenderMode("remotion")}
                           className={`py-1.5 rounded-lg text-[11px] font-semibold border transition ${
                             renderMode === "remotion"
-                              ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                              : `${subSurface} opacity-75 hover:opacity-100`
+                              ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                              : `${subSurface} opacity-80 hover:opacity-100`
                           }`}
                         >
                           Remotion HQ · Templates
@@ -2523,8 +2525,8 @@ export default function EditorPage({
                           onClick={() => setRenderMode("fast_ass")}
                           className={`py-1.5 rounded-lg text-[11px] font-semibold border transition ${
                             renderMode === "fast_ass"
-                              ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                              : `${subSurface} opacity-75 hover:opacity-100`
+                              ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                              : `${subSurface} opacity-80 hover:opacity-100`
                           }`}
                         >
                           Fast Draft · Basic
@@ -2537,7 +2539,7 @@ export default function EditorPage({
                           type="checkbox"
                           checked={enhanceColors}
                           onChange={(e) => setEnhanceColors(e.target.checked)}
-                          className="accent-[#49B0EA] w-4 h-4"
+                          className="accent-[#0369A1] dark:accent-[#49B0EA] w-4 h-4"
                         />
                       </label>
                     </>
@@ -2549,13 +2551,13 @@ export default function EditorPage({
                       type="checkbox"
                       checked={applyAutoTrim}
                       onChange={(e) => setApplyAutoTrim(e.target.checked)}
-                      className="accent-[#49B0EA] w-4 h-4"
+                      className="accent-[#0369A1] dark:accent-[#49B0EA] w-4 h-4"
                     />
                   </label>
 
                   {exportError && (
-                    <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300 space-y-1 break-words">
-                      <div className="font-semibold text-red-400">Export error</div>
+                    <div className="rounded-xl border border-red-600/35 bg-red-500/10 p-3 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300 space-y-1 break-words">
+                      <div className="font-semibold text-red-600 dark:text-red-400">Export error</div>
                       <div className="font-mono text-[11px] leading-relaxed select-text">
                         {exportError}
                       </div>
@@ -2565,7 +2567,7 @@ export default function EditorPage({
                   <button
                     type="button"
                     onClick={handleExportVideo}
-                    className="w-full h-11 rounded-full bg-[#49B0EA] hover:bg-[#0EA5E9] text-[#05080F] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
+                    className="w-full h-11 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer"
                   >
                     {exportFormat === "srt" ? (
                       <>
@@ -2586,12 +2588,12 @@ export default function EditorPage({
         );
       })()}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="relative w-full max-w-2xl">
             <button
               type="button"
               onClick={() => setUploadOpen(false)}
-              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-[#111315] border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center"
+              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center shadow-sm"
               aria-label="Close upload modal"
             >
               <X className="w-4 h-4" />

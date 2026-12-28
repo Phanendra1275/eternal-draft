@@ -46,7 +46,7 @@ interface StudioInspectorProps {
 function sliderFillStyle(val: number, min: number, max: number): React.CSSProperties {
   const pct = max > min ? Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100)) : 0;
   return {
-    background: `linear-gradient(to right, #49B0EA 0%, #49B0EA ${pct}%, rgba(255,255,255,0.12) ${pct}%, rgba(255,255,255,0.12) 100%)`,
+    background: `linear-gradient(to right, var(--accent-emerald) 0%, var(--accent-emerald) ${pct}%, var(--slider-track) ${pct}%, var(--slider-track) 100%)`,
   };
 }
 
@@ -165,20 +165,20 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
       { label: "LEFT", val: mediaTransform.cropLeft ?? 0, key: "cropLeft" as const },
     ];
     return (
-      <div className="h-full flex flex-col bg-[#0C0E10] overflow-y-auto p-4 space-y-5">
-        <div className="flex items-center justify-between pb-3 border-b border-white/[0.06]">
-          <span className="text-sm font-bold text-white">Transform</span>
+      <div className="h-full flex flex-col bg-[#F8FAFC] dark:bg-[#0C0E10] overflow-y-auto p-4 space-y-5">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/[0.06]">
+          <span className="text-sm font-bold text-slate-900 dark:text-white">Transform</span>
           <button
             type="button"
             onClick={onResetTransform}
-            className="text-xs text-zinc-400 hover:text-white flex items-center gap-1 transition"
+            className="text-xs text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1 transition"
           >
             <RotateCcw className="w-3 h-3" />
             Reset
           </button>
         </div>
 
-        <p className="text-[11px] text-zinc-500 leading-relaxed">
+        <p className="text-[11px] text-slate-500 dark:text-zinc-500 leading-relaxed">
           The frame stays fixed — the media moves inside it. Drag the video in the preview, corner dots scale it.
         </p>
 
@@ -187,8 +187,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           {sliders.map((s) => (
             <div key={s.key} className="space-y-1.5">
               <div className="flex items-center justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">{s.label}</span>
-                <span className="text-zinc-200 tabular-nums">
+                <span className="text-slate-600 dark:text-zinc-400">{s.label}</span>
+                <span className="text-slate-900 dark:text-zinc-200 tabular-nums">
                   {Math.round(s.val)}
                   {s.unit}
                 </span>
@@ -207,16 +207,16 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
         </div>
 
         {/* CROP Section (4 Independent Edge Sliders) */}
-        <div className="pt-4 border-t border-white/[0.06] space-y-3.5">
-          <div className="font-mono-label text-[10px] tracking-[0.14em] text-zinc-500 uppercase">
+        <div className="pt-4 border-t border-slate-200 dark:border-white/[0.06] space-y-3.5">
+          <div className="font-mono-label text-[10px] tracking-[0.14em] text-slate-500 dark:text-zinc-500 uppercase">
             CROP
           </div>
           <div className="space-y-3">
             {cropSliders.map((c) => (
               <div key={c.key} className="space-y-1.5">
                 <div className="flex items-center justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                  <span className="text-zinc-400">{c.label}</span>
-                  <span className="text-zinc-200 tabular-nums">{Math.round(c.val)}%</span>
+                  <span className="text-slate-600 dark:text-zinc-400">{c.label}</span>
+                  <span className="text-slate-900 dark:text-zinc-200 tabular-nums">{Math.round(c.val)}%</span>
                 </div>
                 <input
                   type="range"
@@ -233,8 +233,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
         </div>
 
         {/* QUICK FIT Section */}
-        <div className="pt-4 border-t border-white/[0.06] space-y-2.5 pb-2">
-          <div className="font-mono-label text-[10px] tracking-[0.14em] text-zinc-500 uppercase">
+        <div className="pt-4 border-t border-slate-200 dark:border-white/[0.06] space-y-2.5 pb-2">
+          <div className="font-mono-label text-[10px] tracking-[0.14em] text-slate-500 dark:text-zinc-500 uppercase">
             QUICK FIT
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -257,8 +257,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               }
               className={`h-9 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition ${
                 (mediaTransform.fitMode ?? "contain") === "contain"
-                  ? "border-[#49B0EA]/60 bg-[#49B0EA]/10 text-[#49B0EA]"
-                  : "border-white/10 bg-[#111315] hover:bg-[#16191C] text-zinc-200"
+                  ? "border-[#0284C7]/60 bg-sky-600/10 text-[#0369A1] dark:border-[#49B0EA]/60 dark:bg-[#49B0EA]/10 dark:text-[#49B0EA]"
+                  : "border-slate-200 bg-white hover:bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-[#111315] dark:hover:bg-[#16191C] dark:text-zinc-200"
               }`}
             >
               <Minimize2 className="w-3.5 h-3.5" />
@@ -283,8 +283,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               }
               className={`h-9 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 transition ${
                 mediaTransform.fitMode === "cover"
-                  ? "border-[#49B0EA]/60 bg-[#49B0EA]/10 text-[#49B0EA]"
-                  : "border-white/10 bg-[#111315] hover:bg-[#16191C] text-zinc-200"
+                  ? "border-[#0284C7]/60 bg-sky-600/10 text-[#0369A1] dark:border-[#49B0EA]/60 dark:bg-[#49B0EA]/10 dark:text-[#49B0EA]"
+                  : "border-slate-200 bg-white hover:bg-slate-100 text-slate-700 dark:border-white/10 dark:bg-[#111315] dark:hover:bg-[#16191C] dark:text-zinc-200"
               }`}
             >
               <Maximize2 className="w-3.5 h-3.5" />
@@ -298,10 +298,10 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
   // TEXT / AUTO-TRIM / SILENCE -> Templates & Text Sub-Tabs (Screenshots 4, 5 & 6)
   return (
-    <div className="h-full flex flex-col bg-[#0C0E10] overflow-hidden">
+    <div className="h-full flex flex-col bg-[#F8FAFC] dark:bg-[#0C0E10] overflow-hidden">
       {/* Sub-Tabs */}
       {!hideSubTabs && (
-      <div className="grid grid-cols-2 border-b border-white/[0.08] shrink-0">
+      <div className="grid grid-cols-2 border-b border-slate-200 dark:border-white/[0.08] shrink-0">
         {(["templates", "text"] as const).map((tab) => {
           const active = subTab === tab;
           return (
@@ -311,8 +311,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               onClick={() => setSubTab(tab)}
               className={`h-11 text-xs font-semibold capitalize border-b-2 transition ${
                 active
-                  ? "border-[#49B0EA] text-white"
-                  : "border-transparent text-zinc-500 hover:text-zinc-200"
+                  ? "border-[#0284C7] text-slate-900 dark:border-[#49B0EA] dark:text-white"
+                  : "border-transparent text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200"
               }`}
             >
               {tab === "templates" ? "Templates" : "Text"}
@@ -325,12 +325,12 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
       {subTab === "templates" ? (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Scope Row */}
-          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-white/[0.06] shrink-0">
+          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
             <div className="flex items-center gap-2">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-zinc-500">
+              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500">
                 APPLY TO
               </span>
-              <div className="flex rounded-lg bg-[#08090A] border border-white/10 p-0.5">
+              <div className="flex rounded-lg bg-slate-100 dark:bg-[#08090A] border border-slate-200 dark:border-white/10 p-0.5">
                 {(["all", "selected"] as const).map((scope) => (
                   <button
                     key={scope}
@@ -338,8 +338,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                     onClick={() => setApplyScope(scope)}
                     className={`px-2.5 py-1 rounded-md text-[10px] font-semibold capitalize transition ${
                       applyScope === scope
-                        ? "bg-[#49B0EA]/20 text-[#49B0EA]"
-                        : "text-zinc-500 hover:text-zinc-200"
+                        ? "bg-sky-600/15 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#49B0EA]"
+                        : "text-slate-500 hover:text-slate-900 dark:text-zinc-500 dark:hover:text-zinc-200"
                     }`}
                   >
                     {scope}
@@ -352,7 +352,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               <button
                 type="button"
                 onClick={() => setPresetsOpen((o) => !o)}
-                className="px-2.5 py-1 rounded-lg border border-white/10 bg-[#111315] hover:border-white/25 text-[10px] text-zinc-200 flex items-center gap-1 transition"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] hover:border-slate-300 dark:hover:border-white/25 text-[10px] text-slate-700 dark:text-zinc-200 flex items-center gap-1 transition"
               >
                 <span>
                   {presetCategory === "all"
@@ -365,10 +365,10 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                           ? "Signature"
                           : "TXTFX"}
                 </span>
-                <ChevronDown className="w-3 h-3 text-zinc-400" />
+                <ChevronDown className="w-3 h-3 text-slate-500 dark:text-zinc-400" />
               </button>
               {presetsOpen && (
-                <div className="absolute right-0 top-8 z-30 w-40 rounded-xl border border-white/10 bg-[#111315] shadow-2xl p-1 space-y-0.5">
+                <div className="absolute right-0 top-8 z-30 w-40 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] shadow-xl dark:shadow-2xl p-1 space-y-0.5">
                   {(
                     [
                       { id: "all", label: "All Templates" },
@@ -387,8 +387,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       }}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] flex items-center justify-between transition ${
                         presetCategory === opt.id
-                          ? "bg-[#49B0EA]/15 text-[#49B0EA] font-semibold"
-                          : "text-zinc-300 hover:bg-white/[0.06]"
+                          ? "bg-sky-600/12 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] font-semibold"
+                          : "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.06]"
                       }`}
                     >
                       <span>{opt.label}</span>
@@ -401,7 +401,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           </div>
 
           {applyScope === "selected" && (
-            <div className="px-4 py-1.5 border-b border-white/[0.06] bg-[#49B0EA]/[0.06] text-[10px] text-[#87D2FA]">
+            <div className="px-4 py-1.5 border-b border-slate-200 dark:border-white/[0.06] bg-sky-600/[0.07] dark:bg-[#49B0EA]/[0.06] text-[10px] text-[#0369A1] dark:text-[#87D2FA]">
               Caption styles apply to the active caption track globally.
             </div>
           )}
@@ -410,7 +410,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           <div className="flex-1 overflow-y-auto p-4 space-y-5">
             {totalMatchingTemplates === 0 && (
               <div className="py-10 text-center space-y-2">
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-slate-600 dark:text-zinc-400">
                   {favoritesOnly
                     ? "No favorite templates yet."
                     : "No templates match your search."}
@@ -422,7 +422,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                     setPresetCategory("all");
                     setSearchQuery("");
                   }}
-                  className="text-[11px] text-[#49B0EA] hover:underline"
+                  className="text-[11px] text-[#0369A1] dark:text-[#49B0EA] hover:underline"
                 >
                   Show all templates
                 </button>
@@ -430,9 +430,9 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
             )}
             {showMotionOrbit && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-zinc-500 uppercase">
+                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
                   <span>{MOTION_ORBIT_META.category}</span>
-                  <span className="text-[#49B0EA]">NEW</span>
+                  <span className="text-[#0369A1] dark:text-[#49B0EA]">NEW</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
                   <div className="group relative text-left space-y-1.5">
@@ -477,24 +477,24 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       <div
                         className={`aspect-[16/10] rounded-xl border bg-gradient-to-br from-[#0F0C1F] via-[#09090B] to-[#1A0E1B] overflow-hidden flex items-center justify-center transition ${
                           styleConfig.templateId === MOTION_ORBIT_META.id
-                            ? "border-[#49B0EA] ring-1 ring-[#49B0EA]/50"
-                            : "border-white/10 hover:border-white/25"
+                            ? "border-[#0284C7] ring-1 ring-[#0284C7]/50 dark:border-[#49B0EA] dark:ring-[#49B0EA]/50"
+                            : "border-slate-900/15 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/25"
                         }`}
                       >
                         <MotionOrbitPreviewGlyph compact />
                       </div>
                       <div className="flex items-center justify-between gap-1 text-[10px]">
-                        <span className="flex items-center gap-1.5 text-zinc-200 truncate">
+                        <span className="flex items-center gap-1.5 text-slate-800 dark:text-zinc-200 truncate">
                           <span
                             className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                               styleConfig.templateId === MOTION_ORBIT_META.id
-                                ? "bg-[#49B0EA]"
-                                : "bg-[#A3E635]"
+                                ? "bg-[#0284C7] dark:bg-[#49B0EA]"
+                                : "bg-[#65A30D] dark:bg-[#A3E635]"
                             }`}
                           />
                           <span className="truncate font-medium">{MOTION_ORBIT_META.name}</span>
                         </span>
-                        <span className="font-mono-label text-[8px] text-[#A3E635] shrink-0">
+                        <span className="font-mono-label text-[8px] text-[#4D7C0F] dark:text-[#A3E635] shrink-0 font-bold">
                           3-BEAT
                         </span>
                       </div>
@@ -506,7 +506,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             {filteredPromo.length > 0 && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-zinc-500 uppercase">
+                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
                   <span>Pro Hook Titles</span>
                   <span>{filteredPromo.length} / {PROMO_TEMPLATES.length}</span>
                 </div>
@@ -553,15 +553,15 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                         <div
                           className={`promo-shine-card aspect-[16/9] rounded-xl border bg-black px-2 py-2 flex items-center justify-center overflow-hidden transition ${
                             selected
-                              ? "border-[#49B0EA] ring-1 ring-[#49B0EA]/50"
-                              : "border-white/10 hover:border-white/25"
+                              ? "border-[#0284C7] ring-1 ring-[#0284C7]/50 dark:border-[#49B0EA] dark:ring-[#49B0EA]/50"
+                              : "border-slate-900/15 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/25"
                           }`}
                         >
                           <PromoPreviewGlyph tpl={tpl} compact />
                         </div>
-                        <div className="flex items-center gap-1.5 text-[10px] text-zinc-200 truncate">
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-800 dark:text-zinc-200 truncate">
                           {selected && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#49B0EA] shrink-0" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7] dark:bg-[#49B0EA] shrink-0" />
                           )}
                           <span className="truncate">{tpl.name}</span>
                         </div>
@@ -575,7 +575,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             {filteredFluxo.length > 0 && (
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-zinc-500 uppercase">
+                <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
                   <span>Signature Templates</span>
                   <span>{filteredFluxo.length} / {FLUXO_TEMPLATES.length}</span>
                 </div>
@@ -623,8 +623,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                             style={{ background: tpl.cardGlow }}
                             className={`aspect-[9/12] rounded-xl border p-2 flex flex-col justify-between overflow-hidden transition ${
                               selected
-                                ? "border-[#49B0EA] ring-1 ring-[#49B0EA]/50"
-                                : "border-white/10 hover:border-white/25"
+                                ? "border-[#0284C7] ring-1 ring-[#0284C7]/50 dark:border-[#49B0EA] dark:ring-[#49B0EA]/50"
+                                : "border-slate-900/15 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/25"
                             }`}
                           >
                             <div className="grid grid-cols-3 gap-0.5">
@@ -638,14 +638,14 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                             <div className="h-1" />
                           </div>
                           <div className="flex items-center justify-between gap-1 text-[10px]">
-                            <span className="flex items-center gap-1 text-zinc-200 truncate">
+                            <span className="flex items-center gap-1 text-slate-800 dark:text-zinc-200 truncate">
                               {selected && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-[#49B0EA] shrink-0" />
+                                <span className="w-1.5 h-1.5 rounded-full bg-[#0284C7] dark:bg-[#49B0EA] shrink-0" />
                               )}
                               <span className="truncate">{tpl.name}</span>
                             </span>
                             {tpl.isNew && (
-                              <span className="font-mono-label text-[8px] text-[#49B0EA] shrink-0">
+                              <span className="font-mono-label text-[8px] text-[#0369A1] dark:text-[#49B0EA] shrink-0 font-bold">
                                 NEW
                               </span>
                             )}
@@ -660,7 +660,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             {filteredTxtfx.length > 0 && (
             <div className="space-y-2.5">
-              <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-zinc-500 uppercase">
+              <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
                 <span>TXTFX Templates</span>
                 <span>{filteredTxtfx.length} / {TXTFX_PRESETS.length}</span>
               </div>
@@ -709,10 +709,10 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       className="w-full text-left space-y-1.5"
                     >
                       <div
-                        className={`aspect-[16/10] rounded-xl border bg-black skeleton-shimmer overflow-hidden flex items-center justify-center transition ${
+                        className={`aspect-[16/10] rounded-xl border bg-black overflow-hidden flex items-center justify-center transition ${
                           selected
-                            ? "border-[#49B0EA] ring-1 ring-[#49B0EA]/40"
-                            : "border-white/10 hover:border-white/25"
+                            ? "border-[#0284C7] ring-1 ring-[#0284C7]/50 dark:border-[#49B0EA] dark:ring-[#49B0EA]/40"
+                            : "border-slate-900/15 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/25"
                         }`}
                       >
                         <img
@@ -722,10 +722,10 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                           loading="lazy"
                         />
                       </div>
-                      <div className="flex items-center gap-1.5 text-[10px] text-zinc-300 truncate">
+                      <div className="flex items-center gap-1.5 text-[10px] text-slate-700 dark:text-zinc-300 truncate">
                         <span
                           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                            selected ? "bg-[#49B0EA]" : "bg-[#49B0EA]/40"
+                            selected ? "bg-[#0284C7] dark:bg-[#49B0EA]" : "bg-[#0284C7]/40 dark:bg-[#49B0EA]/40"
                           }`}
                         />
                         <span className="truncate">{tpl.name}</span>
@@ -740,15 +740,15 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           </div>
 
           {/* Bottom Search Bar */}
-          <div className="p-3 border-t border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#08090A]">
+          <div className="p-3 border-t border-slate-200 dark:border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#ECEFF4] dark:bg-[#08090A]">
             <div className="relative flex-1">
-              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search templates..."
-                className="w-full h-9 pl-8 pr-3 rounded-lg bg-[#111315] border border-white/10 text-xs text-zinc-100 placeholder:text-zinc-500 focus:outline-none focus:border-[#49B0EA]"
+                className="w-full h-9 pl-8 pr-3 rounded-lg bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-zinc-100 placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
               />
             </div>
             <button
@@ -756,8 +756,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               onClick={() => setFavoritesOnly((f) => !f)}
               className={`w-9 h-9 rounded-lg border flex items-center justify-center transition ${
                 favoritesOnly
-                  ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                  : "border-white/10 bg-[#111315] text-zinc-400 hover:text-white"
+                  ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                  : "border-slate-200 bg-white text-slate-500 hover:text-slate-900 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-400 dark:hover:text-white"
               }`}
               title="Favorites"
             >
@@ -766,14 +766,14 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           </div>
         </div>
       ) : (
-        /* TEXT SUB-TAB (Screenshot 6) */
+        /* TEXT SUB-TAB */
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
-          <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/[0.06]">
+          <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-200 dark:border-white/[0.06]">
             <div className="flex items-center gap-1.5">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-zinc-500">
+              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500">
                 APPLY TO
               </span>
-              <span className="px-2 py-0.5 rounded bg-[#49B0EA]/20 text-[#49B0EA] text-[10px] font-semibold">
+              <span className="px-2 py-0.5 rounded bg-sky-600/12 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#49B0EA] text-[10px] font-semibold">
                 All
               </span>
             </div>
@@ -798,8 +798,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                     styleConfig.yPosition,
                     styleConfig.fontSize
                   ).anyOverlap
-                    ? "border-amber-400/60 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25"
-                    : "border-[#49B0EA]/35 bg-[#49B0EA]/10 text-[#49B0EA] hover:bg-[#49B0EA]/20"
+                    ? "border-amber-600/50 bg-amber-500/12 text-amber-800 hover:bg-amber-500/20 dark:border-amber-400/60 dark:bg-amber-500/15 dark:text-amber-300 dark:hover:bg-amber-500/25"
+                    : "border-sky-600/35 bg-sky-600/10 text-[#0369A1] hover:bg-sky-600/20 dark:border-[#49B0EA]/35 dark:bg-[#49B0EA]/10 dark:text-[#49B0EA] dark:hover:bg-[#49B0EA]/20"
                 }`}
                 title="Snap captions inside the platform safe zone"
               >
@@ -809,7 +809,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               <button
                 type="button"
                 onClick={() => onUpdateStyle({ fontSize: 48, yPosition: 62 })}
-                className="text-[11px] text-[#49B0EA] hover:underline flex items-center gap-1"
+                className="text-[11px] text-[#0369A1] dark:text-[#49B0EA] hover:underline flex items-center gap-1"
               >
                 <Maximize2 className="w-3 h-3" />
                 Auto-fit
@@ -827,7 +827,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                     wordsPerLine: 3,
                   })
                 }
-                className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1"
+                className="text-[11px] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" />
                 Reset
@@ -836,13 +836,13 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           </div>
 
           <div className="space-y-1.5 relative">
-            <label className="font-mono-label text-[10px] tracking-[0.12em] text-zinc-500 uppercase">
+            <label className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
               FONT
             </label>
             <button
               type="button"
               onClick={() => setFontMenuOpen((v) => !v)}
-              className="w-full h-10 rounded-lg bg-[#111315] border border-white/10 hover:border-white/20 px-3 text-xs text-zinc-100 flex items-center justify-between transition focus:outline-none focus:border-[#49B0EA]"
+              className="w-full h-10 rounded-lg bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20 px-3 text-xs text-slate-900 dark:text-zinc-100 flex items-center justify-between transition focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
             >
               <span
                 className="truncate flex items-center gap-2"
@@ -850,15 +850,15 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
               >
                 <span>{styleConfig.fontFamily}</span>
                 {isTeluguFont(styleConfig.fontFamily) && (
-                  <span className="text-zinc-400 text-[13px]">నమస్కారం</span>
+                  <span className="text-slate-500 dark:text-zinc-400 text-[13px]">నమస్కారం</span>
                 )}
               </span>
-              <ChevronDown className={`w-3.5 h-3.5 text-zinc-400 shrink-0 transition-transform ${fontMenuOpen ? "rotate-180" : ""}`} />
+              <ChevronDown className={`w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0 transition-transform ${fontMenuOpen ? "rotate-180" : ""}`} />
             </button>
 
             {fontMenuOpen && (
-              <div className="absolute left-0 right-0 top-[62px] z-30 rounded-xl border border-white/15 bg-[#111315] shadow-2xl overflow-hidden">
-                <div className="p-2 border-b border-white/[0.08] flex flex-wrap gap-1 bg-[#0C0E10]">
+              <div className="absolute left-0 right-0 top-[62px] z-30 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#111315] shadow-2xl overflow-hidden">
+                <div className="p-2 border-b border-slate-200 dark:border-white/[0.08] flex flex-wrap gap-1 bg-slate-50 dark:bg-[#0C0E10]">
                   {(
                     [
                       { id: "all", label: "All Fonts" },
@@ -873,8 +873,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       onClick={() => setFontFilter(pill.id)}
                       className={`px-2 py-1 rounded-md text-[10px] font-semibold transition ${
                         fontFilter === pill.id
-                          ? "bg-[#49B0EA] text-[#05080F]"
-                          : "bg-white/[0.05] text-zinc-400 hover:text-white"
+                          ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F]"
+                          : "bg-slate-200/70 text-slate-600 hover:text-slate-900 dark:bg-white/[0.05] dark:text-zinc-400 dark:hover:text-white"
                       }`}
                     >
                       {pill.label}
@@ -904,8 +904,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                         }}
                         className={`w-full px-2.5 py-2 rounded-lg text-left flex items-center justify-between gap-2 transition ${
                           selected
-                            ? "bg-[#49B0EA]/15 text-[#49B0EA]"
-                            : "text-zinc-200 hover:bg-white/[0.06]"
+                            ? "bg-sky-600/12 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                            : "text-slate-800 hover:bg-slate-100 dark:text-zinc-200 dark:hover:bg-white/[0.06]"
                         }`}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -919,7 +919,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                         </div>
                         {telugu && (
                           <span
-                            className="text-[13px] text-zinc-300 shrink-0 leading-normal"
+                            className="text-[13px] text-slate-600 dark:text-zinc-300 shrink-0 leading-normal"
                             style={{ fontFamily: getFontCssStack(f) }}
                           >
                             నమస్కారం
@@ -937,8 +937,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           <div className="space-y-4">
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">SIZE</span>
-                <span className="text-zinc-200">{styleConfig.fontSize}PX</span>
+                <span className="text-slate-600 dark:text-zinc-400">SIZE</span>
+                <span className="text-slate-900 dark:text-zinc-200">{styleConfig.fontSize}PX</span>
               </div>
               <input
                 type="range"
@@ -953,10 +953,10 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">QUICK POSITION</span>
-                <span className="text-zinc-500">1-CLICK</span>
+                <span className="text-slate-600 dark:text-zinc-400">QUICK POSITION</span>
+                <span className="text-slate-500 dark:text-zinc-500">1-CLICK</span>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-lg border border-white/10 bg-[#08090A] p-0.5">
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#08090A] p-0.5">
                 {(
                   [
                     { label: "Top", y: 18 },
@@ -972,8 +972,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       onClick={() => onUpdateStyle({ yPosition: preset.y, xPosition: 0 })}
                       className={`py-1.5 rounded-md text-[11px] font-semibold transition ${
                         active
-                          ? "bg-[#49B0EA] text-[#05080F]"
-                          : "text-zinc-400 hover:text-white hover:bg-white/5"
+                          ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F]"
+                          : "text-slate-600 hover:text-slate-900 hover:bg-white/70 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5"
                       }`}
                     >
                       {preset.label}
@@ -985,8 +985,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">X POSITION</span>
-                <span className="text-zinc-200">{Math.round(styleConfig.xPosition ?? 0)}%</span>
+                <span className="text-slate-600 dark:text-zinc-400">X POSITION</span>
+                <span className="text-slate-900 dark:text-zinc-200">{Math.round(styleConfig.xPosition ?? 0)}%</span>
               </div>
               <input
                 type="range"
@@ -1001,8 +1001,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">Y POSITION</span>
-                <span className="text-zinc-200">{Math.round(styleConfig.yPosition)}%</span>
+                <span className="text-slate-600 dark:text-zinc-400">Y POSITION</span>
+                <span className="text-slate-900 dark:text-zinc-200">{Math.round(styleConfig.yPosition)}%</span>
               </div>
               <input
                 type="range"
@@ -1017,8 +1017,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">WORDS / LINE</span>
-                <span className="text-zinc-200">{styleConfig.wordsPerLine}</span>
+                <span className="text-slate-600 dark:text-zinc-400">WORDS / LINE</span>
+                <span className="text-slate-900 dark:text-zinc-200">{styleConfig.wordsPerLine}</span>
               </div>
               <input
                 type="range"
@@ -1033,8 +1033,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">SHINE / ANIM SPEED</span>
-                <span className="text-zinc-200">
+                <span className="text-slate-600 dark:text-zinc-400">SHINE / ANIM SPEED</span>
+                <span className="text-slate-900 dark:text-zinc-200">
                   {(styleConfig.animationSpeed ?? 1).toFixed(2)}x
                 </span>
               </div>
@@ -1053,8 +1053,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">INTENSITY</span>
-                <span className="text-zinc-200">
+                <span className="text-slate-600 dark:text-zinc-400">INTENSITY</span>
+                <span className="text-slate-900 dark:text-zinc-200">
                   {(styleConfig.intensity ?? 1).toFixed(1)}
                 </span>
               </div>
@@ -1071,8 +1071,8 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="space-y-1.5">
               <div className="flex justify-between font-mono-label text-[10px] tracking-[0.1em]">
-                <span className="text-zinc-400">GLOW RADIUS</span>
-                <span className="text-zinc-200">{styleConfig.glowIntensity ?? 16}PX</span>
+                <span className="text-slate-600 dark:text-zinc-400">GLOW RADIUS</span>
+                <span className="text-slate-900 dark:text-zinc-200">{styleConfig.glowIntensity ?? 16}PX</span>
               </div>
               <input
                 type="range"
@@ -1087,21 +1087,21 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
 
             <div className="grid grid-cols-2 gap-3 pt-1">
               <div className="space-y-1">
-                <label className="font-mono-label text-[10px] text-zinc-400">PRIMARY</label>
+                <label className="font-mono-label text-[10px] text-slate-600 dark:text-zinc-400">PRIMARY</label>
                 <input
                   type="color"
                   value={styleConfig.textColor}
                   onChange={(e) => onUpdateStyle({ textColor: e.target.value })}
-                  className="w-full h-9 rounded-lg bg-[#111315] border border-white/10 cursor-pointer p-1"
+                  className="w-full h-9 rounded-lg bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 cursor-pointer p-1"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-mono-label text-[10px] text-zinc-400">HIGHLIGHT</label>
+                <label className="font-mono-label text-[10px] text-slate-600 dark:text-zinc-400">HIGHLIGHT</label>
                 <input
                   type="color"
                   value={styleConfig.highlightColor}
                   onChange={(e) => onUpdateStyle({ highlightColor: e.target.value })}
-                  className="w-full h-9 rounded-lg bg-[#111315] border border-white/10 cursor-pointer p-1"
+                  className="w-full h-9 rounded-lg bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 cursor-pointer p-1"
                 />
               </div>
             </div>

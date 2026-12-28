@@ -224,6 +224,25 @@ export const metadata: Metadata = {
   },
 };
 
+const themeInitScript = `
+(function() {
+  try {
+    localStorage.removeItem("eternalcut-theme");
+    var t = localStorage.getItem("eternaldraft-theme");
+    var root = document.documentElement;
+    if (t === "light") {
+      root.classList.remove("dark");
+      root.setAttribute("data-theme", "light");
+      root.style.colorScheme = "light";
+    } else {
+      root.classList.add("dark");
+      root.setAttribute("data-theme", "dark");
+      root.style.colorScheme = "dark";
+    }
+  } catch (e) {}
+})();
+`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -232,6 +251,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`dark ${teluguFontVars}`} suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
@@ -239,7 +259,7 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen antialiased selection:bg-[#49B0EA] selection:text-[#05080F]" suppressHydrationWarning>
+      <body className="min-h-screen antialiased selection:bg-[#0369A1] selection:text-white dark:selection:bg-[#49B0EA] dark:selection:text-[#05080F]" suppressHydrationWarning>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

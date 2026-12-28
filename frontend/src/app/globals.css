@@ -1,13 +1,73 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Light theme tokens (default when `.dark` is absent on <html>) */
 :root {
+  color-scheme: light;
+  --bg-studio: #f4f6f9;
+  --bg-rail: #eceff4;
+  --bg-header: #ffffff;
+  --bg-header-glass: rgba(255, 255, 255, 0.88);
+  --bg-drawer: #f8fafc;
+  --panel-studio: #ffffff;
+  --elevated-studio: #eef2f6;
+  --input-bg: #ffffff;
+  --border-studio: rgba(15, 23, 42, 0.1);
+  --border-strong: rgba(15, 23, 42, 0.16);
+  --text-main: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --text-subtle: #64748b;
+  --accent-emerald: #0284c7;
+  --accent-text: #0369a1;
+  --accent-bg: #0369a1;
+  --accent-bg-hover: #075985;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(2, 132, 199, 0.1);
+  --accent-soft-border: rgba(2, 132, 199, 0.3);
+  --slider-track: rgba(15, 23, 42, 0.14);
+  --scrim-bg: rgba(15, 23, 42, 0.38);
+  --dot-grid-bg: #eef2f6;
+  --dot-grid-dot: rgba(15, 23, 42, 0.1);
+  --upload-glow: radial-gradient(circle at 85% 20%, rgba(2, 132, 199, 0.11), #ffffff 65%);
+  --skeleton-a: rgba(15, 23, 42, 0.045);
+  --skeleton-b: rgba(15, 23, 42, 0.095);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.22);
+}
+
+/* Dark theme tokens */
+.dark {
+  color-scheme: dark;
   --bg-studio: #08090a;
+  --bg-rail: #0b0d0f;
+  --bg-header: #0a0c0e;
+  --bg-header-glass: rgba(10, 12, 14, 0.88);
+  --bg-drawer: #0c0e10;
   --panel-studio: #111315;
   --elevated-studio: #16191c;
+  --input-bg: #08090a;
   --border-studio: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.14);
   --text-main: #fafafa;
+  --text-secondary: #e4e4e7;
   --text-muted: #a1a1aa;
-  --accent-emerald: #49B0EA;
+  --text-subtle: #8b8b96;
+  --accent-emerald: #49b0ea;
+  --accent-text: #49b0ea;
+  --accent-bg: #49b0ea;
+  --accent-bg-hover: #87d2fa;
+  --accent-fg: #05080f;
+  --accent-soft: rgba(73, 176, 234, 0.14);
+  --accent-soft-border: rgba(73, 176, 234, 0.35);
+  --slider-track: rgba(255, 255, 255, 0.12);
+  --scrim-bg: rgba(0, 0, 0, 0.72);
+  --dot-grid-bg: #08090a;
+  --dot-grid-dot: rgba(255, 255, 255, 0.065);
+  --upload-glow: radial-gradient(circle at 85% 20%, rgba(73, 176, 234, 0.12), #111315 65%);
+  --skeleton-a: rgba(255, 255, 255, 0.035);
+  --skeleton-b: rgba(255, 255, 255, 0.085);
+  --scrollbar-thumb: rgba(113, 113, 122, 0.35);
 }
 
 * {
@@ -29,7 +89,7 @@ body {
 
 /* Dashed upload card */
 .projects-upload-card {
-  background: radial-gradient(circle at 85% 20%, rgba(73, 176, 234, 0.12), #111315 65%);
+  background: var(--upload-glow);
 }
 
 /* Smooth right-to-left diagonal shine sheen on template preview cards */
@@ -83,8 +143,8 @@ body {
 
 /* Studio Editor subtle dot-matrix canvas backdrop */
 .studio-dot-grid {
-  background-color: #08090a;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.065) 1px, transparent 1px);
+  background-color: var(--dot-grid-bg);
+  background-image: radial-gradient(var(--dot-grid-dot) 1px, transparent 1px);
   background-size: 18px 18px;
 }
 
@@ -105,30 +165,30 @@ body {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #49b0ea;
-  border: 2px solid #08090a;
-  box-shadow: 0 0 0 1px rgba(73, 176, 234, 0.45), 0 1px 4px rgba(0, 0, 0, 0.6);
+  background: var(--accent-emerald);
+  border: 2px solid var(--panel-studio);
+  box-shadow: 0 0 0 1px var(--accent-soft-border), 0 1px 4px rgba(15, 23, 42, 0.25);
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
 .studio-slider::-webkit-slider-thumb:hover {
   transform: scale(1.15);
-  background: #87d2fa;
+  background: var(--accent-bg-hover);
 }
 
 .studio-slider::-moz-range-thumb {
   width: 12px;
   height: 12px;
   border-radius: 9999px;
-  background: #49b0ea;
-  border: 2px solid #08090a;
-  box-shadow: 0 0 0 1px rgba(73, 176, 234, 0.45), 0 1px 4px rgba(0, 0, 0, 0.6);
+  background: var(--accent-emerald);
+  border: 2px solid var(--panel-studio);
+  box-shadow: 0 0 0 1px var(--accent-soft-border), 0 1px 4px rgba(15, 23, 42, 0.25);
   transition: transform 120ms ease, background-color 120ms ease;
 }
 
 .studio-slider::-moz-range-thumb:hover {
   transform: scale(1.15);
-  background: #87d2fa;
+  background: var(--accent-bg-hover);
 }
 
 /* Smooth GPU-accelerated loading animations */
@@ -144,9 +204,9 @@ body {
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    rgba(255, 255, 255, 0.035) 25%,
-    rgba(255, 255, 255, 0.085) 50%,
-    rgba(255, 255, 255, 0.035) 75%
+    var(--skeleton-a) 25%,
+    var(--skeleton-b) 50%,
+    var(--skeleton-a) 75%
   );
   background-size: 200% 100%;
   animation: ed-skeleton-shimmer 1.5s ease-in-out infinite;
@@ -220,6 +280,16 @@ body {
 .cut-hatch {
   background-image: repeating-linear-gradient(
     -45deg,
+    rgba(220, 38, 38, 0.24),
+    rgba(220, 38, 38, 0.24) 5px,
+    rgba(239, 68, 68, 0.1) 5px,
+    rgba(239, 68, 68, 0.1) 10px
+  );
+}
+
+.dark .cut-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
     rgba(239, 68, 68, 0.28),
     rgba(239, 68, 68, 0.28) 5px,
     rgba(127, 29, 29, 0.25) 5px,
@@ -237,6 +307,6 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(113, 113, 122, 0.35);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }

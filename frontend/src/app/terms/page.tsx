@@ -82,35 +82,35 @@ const CLAUSES = [
 
 export default function TermsPage() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#08090A] text-zinc-100">
+    <div className="min-h-screen overflow-x-hidden bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100">
       <MarketingNavbar active="terms" />
 
       <main className="max-w-2xl mx-auto px-6 pt-32 pb-8">
-        <div className="space-y-4 pb-10 border-b border-white/[0.08]">
-          <div className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[#71717A]">
+        <div className="space-y-4 pb-10 border-b border-slate-200 dark:border-white/[0.08]">
+          <div className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-slate-500 dark:text-[#71717A]">
             LEGAL · LAST UPDATED DECEMBER 2026
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-[-0.03em] leading-tight">
             Terms of{" "}
-            <span className="font-serif-italic font-normal text-[#49B0EA]">Service.</span>
+            <span className="font-serif-italic font-normal text-[#0369A1] dark:text-[#49B0EA]">Service.</span>
           </h1>
-          <p className="text-sm sm:text-base leading-relaxed text-zinc-400">
+          <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400">
             Clear, straightforward rules for using Eternal Draft — written for creators, not lawyers.
           </p>
         </div>
 
         <div className="space-y-8 pt-10">
           {CLAUSES.map((clause) => (
-            <section key={clause.num} className="pb-8 border-b last:border-b-0 border-white/[0.08]">
+            <section key={clause.num} className="pb-8 border-b last:border-b-0 border-slate-200 dark:border-white/[0.08]">
               <h2 className="text-base sm:text-lg font-bold tracking-tight mb-2">
-                <span className="text-[#49B0EA] font-mono mr-2">{clause.num}.</span>
+                <span className="text-[#0369A1] dark:text-[#49B0EA] font-mono mr-2">{clause.num}.</span>
                 {clause.title}
               </h2>
-              <p className="text-sm leading-relaxed text-zinc-400">{clause.body}</p>
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-zinc-400">{clause.body}</p>
               {clause.linkHref && (
                 <Link
                   href={clause.linkHref}
-                  className="inline-block mt-2.5 text-xs font-semibold text-[#49B0EA] hover:underline underline-offset-4"
+                  className="inline-block mt-2.5 text-xs font-semibold text-[#0369A1] dark:text-[#49B0EA] hover:underline underline-offset-4"
                 >
                   {clause.linkLabel}
                 </Link>

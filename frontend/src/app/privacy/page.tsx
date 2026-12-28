@@ -47,19 +47,19 @@ const SECTIONS = [
 
 export default function PrivacyPage() {
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#08090A] text-zinc-100">
+    <div className="min-h-screen overflow-x-hidden bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100">
       <MarketingNavbar active="privacy" />
 
       <main className="max-w-2xl mx-auto px-6 pt-32 pb-8">
-        <div className="space-y-4 pb-10 border-b border-white/[0.08]">
-          <div className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[#71717A]">
+        <div className="space-y-4 pb-10 border-b border-slate-200 dark:border-white/[0.08]">
+          <div className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-slate-500 dark:text-[#71717A]">
             LEGAL · PRIVACY FIRST
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-[-0.03em] leading-tight">
             Privacy{" "}
-            <span className="font-serif-italic font-normal text-[#49B0EA]">Policy.</span>
+            <span className="font-serif-italic font-normal text-[#0369A1] dark:text-[#49B0EA]">Policy.</span>
           </h1>
-          <p className="text-sm sm:text-base leading-relaxed text-zinc-400">
+          <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-zinc-400">
             How Eternal Draft handles your videos, transcripts, and account data — transparently and
             under Indian DPDP data protection standards.
           </p>
@@ -67,12 +67,12 @@ export default function PrivacyPage() {
 
         <div className="space-y-8 pt-10">
           {SECTIONS.map((sec) => (
-            <section key={sec.num} className="pb-8 border-b last:border-b-0 border-white/[0.08]">
+            <section key={sec.num} className="pb-8 border-b last:border-b-0 border-slate-200 dark:border-white/[0.08]">
               <h2 className="text-base sm:text-lg font-bold tracking-tight mb-3">
-                <span className="text-[#49B0EA] font-mono mr-2">{sec.num}.</span>
+                <span className="text-[#0369A1] dark:text-[#49B0EA] font-mono mr-2">{sec.num}.</span>
                 {sec.title}
               </h2>
-              <ul className="space-y-2.5 text-sm leading-relaxed list-disc pl-5 text-zinc-400">
+              <ul className="space-y-2.5 text-sm leading-relaxed list-disc pl-5 text-slate-600 dark:text-zinc-400">
                 {sec.bullets.map((b) => (
                   <li key={b}>{b}</li>
                 ))}

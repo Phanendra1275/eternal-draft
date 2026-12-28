@@ -80,9 +80,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
   };
 
   return (
-    <aside className="w-full lg:w-[370px] xl:w-[400px] shrink-0 border-r border-white/[0.08] bg-[#111315] flex flex-col h-full overflow-hidden">
+    <aside className="w-full lg:w-[370px] xl:w-[400px] shrink-0 border-r border-slate-200 dark:border-white/[0.08] bg-[#F8FAFC] dark:bg-[#111315] flex flex-col h-full overflow-hidden">
       {/* Tab Bar */}
-      <div className="grid grid-cols-4 border-b border-white/[0.08] bg-[#08090A]/80 p-1.5 gap-1">
+      <div className="grid grid-cols-4 border-b border-slate-200 dark:border-white/[0.08] bg-[#ECEFF4] dark:bg-[#08090A]/80 p-1.5 gap-1">
         {(
           [
             { id: "transcript", label: "Transcript", icon: FileText },
@@ -100,8 +100,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
               onClick={() => setActiveTab(tab.id)}
               className={`flex flex-col items-center justify-center gap-1 py-2 rounded-lg text-[11px] font-medium transition ${
                 active
-                  ? "bg-[#16191C] text-[#49B0EA] shadow-sm"
-                  : "text-zinc-400 hover:text-zinc-200 hover:bg-white/5"
+                  ? "bg-white text-[#0369A1] dark:bg-[#16191C] dark:text-[#49B0EA] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900 hover:bg-white/60 dark:text-zinc-400 dark:hover:text-zinc-200 dark:hover:bg-white/5"
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -115,9 +115,9 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
       <div className="flex-1 overflow-y-auto p-4">
         {activeTab === "transcript" && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-zinc-400">
               <span>Click word to seek • Double-click to edit</span>
-              <span className="font-mono text-zinc-500">{words.length} words</span>
+              <span className="font-mono text-slate-500 dark:text-zinc-500">{words.length} words</span>
             </div>
 
             <div className="flex flex-wrap gap-1.5 leading-relaxed">
@@ -137,7 +137,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                         if (e.key === "Enter") commitEdit(word.id);
                         if (e.key === "Escape") setEditingWordId(null);
                       }}
-                      className="px-2 py-0.5 rounded bg-zinc-800 border border-amber-400 text-sm text-white focus:outline-none w-28"
+                      className="px-2 py-0.5 rounded bg-white dark:bg-zinc-800 border border-[#0284C7] dark:border-amber-400 text-sm text-slate-900 dark:text-white focus:outline-none w-28"
                     />
                   );
                 }
@@ -155,10 +155,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     }`}
                     className={`group relative inline-flex items-center gap-1 px-2 py-1 rounded-lg text-sm cursor-pointer select-none transition ${
                       word.isCut
-                        ? "bg-red-500/10 text-zinc-500 line-through border border-red-500/25"
+                        ? "bg-red-500/10 text-slate-400 dark:text-zinc-500 line-through border border-red-500/30 dark:border-red-500/25"
                         : isActive
-                          ? "bg-[#49B0EA] text-[#05080F] font-bold shadow-sm shadow-[#49B0EA]/25"
-                          : "bg-[#08090A] text-zinc-200 hover:bg-[#16191C] border border-white/[0.08]"
+                          ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] font-bold shadow-sm shadow-sky-600/20 dark:shadow-[#49B0EA]/25"
+                          : "bg-white text-slate-800 hover:bg-slate-100 border border-slate-200 dark:bg-[#08090A] dark:text-zinc-200 dark:hover:bg-[#16191C] dark:border-white/[0.08]"
                     }`}
                   >
                     <span>{word.text}</span>
@@ -169,7 +169,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                           e.stopPropagation();
                           onToggleWordCut(word.id);
                         }}
-                        className="ml-0.5 text-[10px] text-sky-400 hover:text-sky-300 no-underline"
+                        className="ml-0.5 text-[10px] text-[#0369A1] hover:text-[#075985] dark:text-sky-400 dark:hover:text-sky-300 no-underline"
                         title="Restore word"
                       >
                         <RotateCcw className="w-3 h-3" />
@@ -186,10 +186,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <div className="space-y-5">
             <div>
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                   TXTFX CEP Pack (22 Presets)
                 </span>
-                <span className="text-[10px] text-zinc-500">TXTFX Motion Engine</span>
+                <span className="text-[10px] text-slate-500 dark:text-zinc-500">TXTFX Motion Engine</span>
               </div>
               <div className="grid grid-cols-2 gap-2.5">
                 {TXTFX_PRESETS.map((tpl) => {
@@ -217,11 +217,11 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       }}
                       className={`rounded-xl border p-2 text-left transition flex flex-col justify-between ${
                         selected
-                          ? "border-amber-400 bg-amber-400/10"
-                          : "border-zinc-800 bg-zinc-900/70 hover:border-zinc-700"
+                          ? "border-[#0284C7] bg-sky-600/10 dark:border-amber-400 dark:bg-amber-400/10"
+                          : "border-slate-200 bg-white hover:border-slate-300 dark:border-zinc-800 dark:bg-zinc-900/70 dark:hover:border-zinc-700"
                       }`}
                     >
-                      <div className="w-full h-14 rounded-lg overflow-hidden bg-black mb-2 border border-zinc-800/80">
+                      <div className="w-full h-14 rounded-lg overflow-hidden bg-black mb-2 border border-slate-900/15 dark:border-zinc-800/80">
                         <img
                           src={tpl.gifUrl}
                           alt={tpl.name}
@@ -229,10 +229,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                           loading="lazy"
                         />
                       </div>
-                      <div className="text-[11px] font-semibold text-zinc-100 truncate">
+                      <div className="text-[11px] font-semibold text-slate-900 dark:text-zinc-100 truncate">
                         {tpl.name}
                       </div>
-                      <div className="text-[9px] text-zinc-500 line-clamp-1">{tpl.tagline}</div>
+                      <div className="text-[9px] text-slate-500 dark:text-zinc-500 line-clamp-1">{tpl.tagline}</div>
                     </button>
                   );
                 })}
@@ -245,14 +245,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
           <div className="space-y-4">
             {/* Font Family */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300">Font Family (50+ Creator Fonts)</label>
+              <label className="text-xs font-medium text-slate-700 dark:text-zinc-300">Font Family (50+ Creator Fonts)</label>
               <select
                 value={styleConfig.fontFamily}
                 onChange={(e) => {
                   loadGoogleFont(e.target.value);
                   onUpdateStyle({ fontFamily: e.target.value });
                 }}
-                className="w-full h-9 rounded-lg bg-zinc-900 border border-zinc-800 px-3 text-xs text-zinc-100 focus:outline-none focus:border-amber-400"
+                className="w-full h-9 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 px-3 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-[#0284C7] dark:focus:border-amber-400"
               >
                 {CREATOR_FONTS.map((font) => (
                   <option key={font} value={font}>
@@ -266,8 +266,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
-                  <span className="text-zinc-400">Size</span>
-                  <span className="font-mono text-zinc-200">{styleConfig.fontSize}px</span>
+                  <span className="text-slate-600 dark:text-zinc-400">Size</span>
+                  <span className="font-mono text-slate-900 dark:text-zinc-200">{styleConfig.fontSize}px</span>
                 </div>
                 <input
                   type="range"
@@ -275,13 +275,13 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   max={84}
                   value={styleConfig.fontSize}
                   onChange={(e) => onUpdateStyle({ fontSize: Number(e.target.value) })}
-                  className="w-full accent-amber-400"
+                  className="w-full accent-[#0284C7] dark:accent-amber-400"
                 />
               </div>
               <div className="space-y-1.5">
                 <div className="flex justify-between text-xs">
-                  <span className="text-zinc-400">Words / Line</span>
-                  <span className="font-mono text-zinc-200">{styleConfig.wordsPerLine}</span>
+                  <span className="text-slate-600 dark:text-zinc-400">Words / Line</span>
+                  <span className="font-mono text-slate-900 dark:text-zinc-200">{styleConfig.wordsPerLine}</span>
                 </div>
                 <input
                   type="range"
@@ -289,7 +289,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   max={5}
                   value={styleConfig.wordsPerLine}
                   onChange={(e) => onUpdateStyle({ wordsPerLine: Number(e.target.value) })}
-                  className="w-full accent-amber-400"
+                  className="w-full accent-[#0284C7] dark:accent-amber-400"
                 />
               </div>
             </div>
@@ -297,8 +297,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             {/* Vertical Y Position */}
             <div className="space-y-1.5">
               <div className="flex justify-between text-xs">
-                <span className="text-zinc-400">Vertical Position (Y-Offset)</span>
-                <span className="font-mono text-zinc-200">{styleConfig.yPosition}%</span>
+                <span className="text-slate-600 dark:text-zinc-400">Vertical Position (Y-Offset)</span>
+                <span className="font-mono text-slate-900 dark:text-zinc-200">{styleConfig.yPosition}%</span>
               </div>
               <input
                 type="range"
@@ -306,32 +306,32 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 max={90}
                 value={styleConfig.yPosition}
                 onChange={(e) => onUpdateStyle({ yPosition: Number(e.target.value) })}
-                className="w-full accent-amber-400"
+                className="w-full accent-[#0284C7] dark:accent-amber-400"
               />
             </div>
 
             {/* Colors */}
             <div className="grid grid-cols-3 gap-2.5">
               <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400 block">Primary</label>
+                <label className="text-[11px] text-slate-600 dark:text-zinc-400 block">Primary</label>
                 <input
                   type="color"
                   value={styleConfig.textColor}
                   onChange={(e) => onUpdateStyle({ textColor: e.target.value })}
-                  className="w-full h-9 rounded-lg bg-zinc-900 border border-zinc-800 cursor-pointer p-1"
+                  className="w-full h-9 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 cursor-pointer p-1"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400 block">Highlight</label>
+                <label className="text-[11px] text-slate-600 dark:text-zinc-400 block">Highlight</label>
                 <input
                   type="color"
                   value={styleConfig.highlightColor}
                   onChange={(e) => onUpdateStyle({ highlightColor: e.target.value })}
-                  className="w-full h-9 rounded-lg bg-zinc-900 border border-zinc-800 cursor-pointer p-1"
+                  className="w-full h-9 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 cursor-pointer p-1"
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-[11px] text-zinc-400 block">Box Bg</label>
+                <label className="text-[11px] text-slate-600 dark:text-zinc-400 block">Box Bg</label>
                 <input
                   type="color"
                   value={
@@ -343,7 +343,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       bgOpacity: styleConfig.bgOpacity === 0 ? 0.75 : styleConfig.bgOpacity,
                     })
                   }
-                  className="w-full h-9 rounded-lg bg-zinc-900 border border-zinc-800 cursor-pointer p-1"
+                  className="w-full h-9 rounded-lg bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 cursor-pointer p-1"
                 />
               </div>
             </div>
@@ -352,8 +352,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             <div className="space-y-3 pt-1">
               <div className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span className="text-zinc-400">Background Box Opacity</span>
-                  <span className="font-mono text-zinc-200">
+                  <span className="text-slate-600 dark:text-zinc-400">Background Box Opacity</span>
+                  <span className="font-mono text-slate-900 dark:text-zinc-200">
                     {Math.round(styleConfig.bgOpacity * 100)}%
                   </span>
                 </div>
@@ -369,15 +369,15 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                         styleConfig.bgColor === "transparent" ? "#09090B" : styleConfig.bgColor,
                     })
                   }
-                  className="w-full accent-amber-400"
+                  className="w-full accent-[#0284C7] dark:accent-amber-400"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-400">Stroke</span>
-                    <span className="font-mono text-zinc-200">{styleConfig.strokeWidth}px</span>
+                    <span className="text-slate-600 dark:text-zinc-400">Stroke</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">{styleConfig.strokeWidth}px</span>
                   </div>
                   <input
                     type="range"
@@ -385,13 +385,13 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     max={6}
                     value={styleConfig.strokeWidth}
                     onChange={(e) => onUpdateStyle({ strokeWidth: Number(e.target.value) })}
-                    className="w-full accent-amber-400"
+                    className="w-full accent-[#0284C7] dark:accent-amber-400"
                   />
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-400">Shadow Blur</span>
-                    <span className="font-mono text-zinc-200">{styleConfig.shadowBlur}px</span>
+                    <span className="text-slate-600 dark:text-zinc-400">Shadow Blur</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">{styleConfig.shadowBlur}px</span>
                   </div>
                   <input
                     type="range"
@@ -399,21 +399,21 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     max={30}
                     value={styleConfig.shadowBlur}
                     onChange={(e) => onUpdateStyle({ shadowBlur: Number(e.target.value) })}
-                    className="w-full accent-amber-400"
+                    className="w-full accent-[#0284C7] dark:accent-amber-400"
                   />
                 </div>
               </div>
             </div>
 
             {/* TXTFX Motion & Glow Controls */}
-            <div className="rounded-xl border border-zinc-800 bg-zinc-950/60 p-3 space-y-2.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-400">
+            <div className="rounded-xl border border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-950/60 p-3 space-y-2.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-amber-700 dark:text-amber-400">
                 TXTFX Motion Controls
               </div>
               <div className="space-y-1">
                 <div className="flex justify-between text-xs">
-                  <span className="text-zinc-400">Animation Speed</span>
-                  <span className="font-mono text-zinc-200">
+                  <span className="text-slate-600 dark:text-zinc-400">Animation Speed</span>
+                  <span className="font-mono text-slate-900 dark:text-zinc-200">
                     {(styleConfig.animationSpeed ?? 1).toFixed(2)}x
                   </span>
                 </div>
@@ -425,14 +425,14 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                   onChange={(e) =>
                     onUpdateStyle({ animationSpeed: Number(e.target.value) / 100 })
                   }
-                  className="w-full accent-amber-400"
+                  className="w-full accent-[#0284C7] dark:accent-amber-400"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-400">Intensity</span>
-                    <span className="font-mono text-zinc-200">
+                    <span className="text-slate-600 dark:text-zinc-400">Intensity</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">
                       {(styleConfig.intensity ?? 1).toFixed(1)}
                     </span>
                   </div>
@@ -444,13 +444,13 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onChange={(e) =>
                       onUpdateStyle({ intensity: Number(e.target.value) / 10 })
                     }
-                    className="w-full accent-amber-400"
+                    className="w-full accent-[#0284C7] dark:accent-amber-400"
                   />
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-zinc-400">Glow Radius</span>
-                    <span className="font-mono text-zinc-200">
+                    <span className="text-slate-600 dark:text-zinc-400">Glow Radius</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">
                       {styleConfig.glowIntensity ?? 16}px
                     </span>
                   </div>
@@ -462,7 +462,7 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onChange={(e) =>
                       onUpdateStyle({ glowIntensity: Number(e.target.value) })
                     }
-                    className="w-full accent-amber-400"
+                    className="w-full accent-[#0284C7] dark:accent-amber-400"
                   />
                 </div>
               </div>
@@ -470,8 +470,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
             {/* Text Transform */}
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-zinc-300 flex items-center gap-1.5">
-                <Palette className="w-3.5 h-3.5 text-amber-400" />
+              <label className="text-xs font-medium text-slate-700 dark:text-zinc-300 flex items-center gap-1.5">
+                <Palette className="w-3.5 h-3.5 text-[#0369A1] dark:text-amber-400" />
                 Case Transform
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -482,8 +482,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                     onClick={() => onUpdateStyle({ textTransform: t })}
                     className={`py-1.5 rounded-lg text-xs font-medium border capitalize transition ${
                       styleConfig.textTransform === t
-                        ? "border-amber-400 bg-amber-400/15 text-amber-300"
-                        : "border-zinc-800 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                        ? "border-[#0284C7] bg-sky-600/12 text-[#0369A1] dark:border-amber-400 dark:bg-amber-400/15 dark:text-amber-300"
+                        : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                     }`}
                   >
                     {t === "none" ? "Original" : t}
@@ -497,12 +497,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
         {activeTab === "autotrim" && (
           <div className="space-y-4">
             {/* Summary Banner */}
-            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-3.5 flex items-center justify-between">
+            <div className="rounded-xl border border-sky-600/30 bg-sky-600/10 dark:border-sky-500/30 dark:bg-sky-500/10 p-3.5 flex items-center justify-between">
               <div>
-                <div className="text-[11px] uppercase tracking-wider text-sky-300 font-semibold">
+                <div className="text-[11px] uppercase tracking-wider text-[#0369A1] dark:text-sky-300 font-semibold">
                   Time Saved
                 </div>
-                <div className="text-xl font-mono font-bold text-sky-400">
+                <div className="text-xl font-mono font-bold text-[#0369A1] dark:text-sky-400">
                   Saved {formatSavedTime(totalSavedSeconds)}
                 </div>
               </div>
@@ -511,8 +511,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                 onClick={() => onToggleAutoTrim(!applyAutoTrim)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   applyAutoTrim
-                    ? "bg-sky-400 text-zinc-950"
-                    : "bg-zinc-800 text-zinc-300"
+                    ? "bg-[#0369A1] text-white dark:bg-sky-400 dark:text-zinc-950"
+                    : "bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:text-zinc-300"
                 }`}
               >
                 {applyAutoTrim ? "Active" : "Bypassed"}
@@ -520,13 +520,13 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
             </div>
 
             <div className="flex items-center justify-between">
-              <span className="text-xs text-zinc-400">
+              <span className="text-xs text-slate-600 dark:text-zinc-400">
                 Toggle any segment to Restore or Cut
               </span>
               <button
                 type="button"
                 onClick={onRestoreAllCuts}
-                className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1"
+                className="text-[11px] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white flex items-center gap-1"
               >
                 <RotateCcw className="w-3 h-3" />
                 Restore All
@@ -535,20 +535,20 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
             {/* Silences (>0.4s) */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
+              <div className="text-xs font-semibold text-slate-800 dark:text-zinc-300 flex items-center justify-between">
                 <span>Silences (&gt;0.4s)</span>
-                <span className="text-[11px] text-zinc-500">{silences.length}</span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-500">{silences.length}</span>
               </div>
               {silences.length === 0 ? (
-                <div className="text-xs text-zinc-500 italic">No long silences detected.</div>
+                <div className="text-xs text-slate-500 dark:text-zinc-500 italic">No long silences detected.</div>
               ) : (
                 silences.map((s) => (
                   <div
                     key={s.id}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
                       s.isCut
-                        ? "border-red-500/30 bg-red-500/10"
-                        : "border-zinc-800 bg-zinc-900/60"
+                        ? "border-red-500/35 bg-red-500/10"
+                        : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60"
                     }`}
                   >
                     <button
@@ -556,12 +556,12 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onSeek(s.start)}
                       className="flex items-center gap-2 text-left"
                     >
-                      <VolumeX className="w-3.5 h-3.5 text-red-400 shrink-0" />
+                      <VolumeX className="w-3.5 h-3.5 text-red-600 dark:text-red-400 shrink-0" />
                       <div>
-                        <div className="font-mono text-zinc-200">
+                        <div className="font-mono text-slate-800 dark:text-zinc-200">
                           {s.start.toFixed(2)}s → {s.end.toFixed(2)}s
                         </div>
-                        <div className="text-[10px] text-zinc-500">
+                        <div className="text-[10px] text-slate-500 dark:text-zinc-500">
                           {(s.end - s.start).toFixed(2)}s pause
                         </div>
                       </div>
@@ -571,8 +571,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onToggleSilenceCut(s.id)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
                         s.isCut
-                          ? "bg-red-500/20 text-red-300 hover:bg-red-500/30"
-                          : "bg-sky-500/20 text-sky-300 hover:bg-sky-500/30"
+                          ? "bg-red-500/15 text-red-700 hover:bg-red-500/25 dark:bg-red-500/20 dark:text-red-300 dark:hover:bg-red-500/30"
+                          : "bg-sky-600/15 text-[#0369A1] hover:bg-sky-600/25 dark:bg-sky-500/20 dark:text-sky-300 dark:hover:bg-sky-500/30"
                       }`}
                     >
                       {s.isCut ? "Restore" : "Cut"}
@@ -584,20 +584,20 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
             {/* Filler Words */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
+              <div className="text-xs font-semibold text-slate-800 dark:text-zinc-300 flex items-center justify-between">
                 <span>Filler Words</span>
-                <span className="text-[11px] text-zinc-500">{fillerWords.length}</span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-500">{fillerWords.length}</span>
               </div>
               {fillerWords.length === 0 ? (
-                <div className="text-xs text-zinc-500 italic">No filler words detected.</div>
+                <div className="text-xs text-slate-500 dark:text-zinc-500 italic">No filler words detected.</div>
               ) : (
                 fillerWords.map((w) => (
                   <div
                     key={w.id}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
                       w.isCut
-                        ? "border-amber-500/30 bg-amber-500/10"
-                        : "border-zinc-800 bg-zinc-900/60"
+                        ? "border-amber-500/35 bg-amber-500/10"
+                        : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60"
                     }`}
                   >
                     <button
@@ -605,10 +605,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onSeek(w.start)}
                       className="text-left"
                     >
-                      <span className={`font-semibold ${w.isCut ? "line-through text-zinc-400" : "text-zinc-200"}`}>
+                      <span className={`font-semibold ${w.isCut ? "line-through text-slate-500 dark:text-zinc-400" : "text-slate-800 dark:text-zinc-200"}`}>
                         &ldquo;{w.text}&rdquo;
                       </span>
-                      <span className="ml-2 text-[10px] font-mono text-zinc-500">
+                      <span className="ml-2 text-[10px] font-mono text-slate-500 dark:text-zinc-500">
                         {w.start.toFixed(2)}s
                       </span>
                     </button>
@@ -617,8 +617,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onToggleWordCut(w.id)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
                         w.isCut
-                          ? "bg-amber-500/20 text-amber-300"
-                          : "bg-sky-500/20 text-sky-300"
+                          ? "bg-amber-500/15 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+                          : "bg-sky-600/15 text-[#0369A1] dark:bg-sky-500/20 dark:text-sky-300"
                       }`}
                     >
                       {w.isCut ? "Restore" : "Cut"}
@@ -630,20 +630,20 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
 
             {/* Repeated Takes */}
             <div className="space-y-2">
-              <div className="text-xs font-semibold text-zinc-300 flex items-center justify-between">
+              <div className="text-xs font-semibold text-slate-800 dark:text-zinc-300 flex items-center justify-between">
                 <span>Repeated Takes</span>
-                <span className="text-[11px] text-zinc-500">{repeatWords.length}</span>
+                <span className="text-[11px] text-slate-500 dark:text-zinc-500">{repeatWords.length}</span>
               </div>
               {repeatWords.length === 0 ? (
-                <div className="text-xs text-zinc-500 italic">No repeated takes detected.</div>
+                <div className="text-xs text-slate-500 dark:text-zinc-500 italic">No repeated takes detected.</div>
               ) : (
                 repeatWords.map((w) => (
                   <div
                     key={w.id}
                     className={`flex items-center justify-between rounded-xl border px-3 py-2 text-xs ${
                       w.isCut
-                        ? "border-purple-500/30 bg-purple-500/10"
-                        : "border-zinc-800 bg-zinc-900/60"
+                        ? "border-purple-500/35 bg-purple-500/10"
+                        : "border-slate-200 bg-white dark:border-zinc-800 dark:bg-zinc-900/60"
                     }`}
                   >
                     <button
@@ -651,10 +651,10 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onSeek(w.start)}
                       className="text-left"
                     >
-                      <span className={`font-semibold ${w.isCut ? "line-through text-zinc-400" : "text-zinc-200"}`}>
+                      <span className={`font-semibold ${w.isCut ? "line-through text-slate-500 dark:text-zinc-400" : "text-slate-800 dark:text-zinc-200"}`}>
                         {w.text}
                       </span>
-                      <span className="ml-2 text-[10px] font-mono text-zinc-500">
+                      <span className="ml-2 text-[10px] font-mono text-slate-500 dark:text-zinc-500">
                         {w.start.toFixed(2)}s
                       </span>
                     </button>
@@ -663,8 +663,8 @@ export const LeftPanel: React.FC<LeftPanelProps> = ({
                       onClick={() => onToggleWordCut(w.id)}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold ${
                         w.isCut
-                          ? "bg-purple-500/20 text-purple-300"
-                          : "bg-sky-500/20 text-sky-300"
+                          ? "bg-purple-500/15 text-purple-800 dark:bg-purple-500/20 dark:text-purple-300"
+                          : "bg-sky-600/15 text-[#0369A1] dark:bg-sky-500/20 dark:text-sky-300"
                       }`}
                     >
                       {w.isCut ? "Restore" : "Cut"}

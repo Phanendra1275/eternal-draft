@@ -184,30 +184,30 @@ export const UploadDropzone: React.FC = () => {
   const activeAspect = ASPECT_OPTIONS.find((a) => a.id === aspectRatio) || ASPECT_OPTIONS[0];
 
   return (
-    <div className="w-full rounded-2xl border border-white/10 bg-[#111315] p-5 sm:p-6 shadow-2xl">
+    <div className="w-full rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] p-5 sm:p-6 shadow-2xl">
       {/* Header */}
       <div className="mb-5">
-        <div className="font-mono-label text-[10px] tracking-[0.14em] uppercase text-zinc-500 mb-1">
+        <div className="font-mono-label text-[10px] tracking-[0.14em] uppercase text-slate-500 dark:text-zinc-500 mb-1">
           NEW PROJECT · STEP {step} OF 2
         </div>
-        <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-white">
+        <h2 className="text-xl sm:text-2xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
           {step === 1 ? "Upload media" : "Frame & background"}
         </h2>
       </div>
 
       {/* Processing View */}
       {isProcessing ? (
-        <div className="rounded-xl border border-white/10 bg-[#08090A] p-6">
+        <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08090A] p-6">
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
-              <Loader2 className="w-4 h-4 animate-spin text-[#49B0EA]" />
-              <span className="text-sm font-semibold text-zinc-100">{stepLabel}</span>
+              <Loader2 className="w-4 h-4 animate-spin text-[#0369A1] dark:text-[#49B0EA]" />
+              <span className="text-sm font-semibold text-slate-900 dark:text-zinc-100">{stepLabel}</span>
             </div>
-            <span className="text-xs font-mono text-[#49B0EA]">{progress}%</span>
+            <span className="text-xs font-mono text-[#0369A1] dark:text-[#49B0EA]">{progress}%</span>
           </div>
-          <div className="w-full h-2 rounded-full bg-white/10 overflow-hidden mb-4">
+          <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-white/10 overflow-hidden mb-4">
             <div
-              className="h-full bg-[#49B0EA] progress-shimmer rounded-full transition-all duration-300"
+              className="h-full bg-[#0369A1] dark:bg-[#49B0EA] progress-shimmer rounded-full transition-all duration-300"
               style={{ width: `${Math.max(4, progress)}%` }}
             />
           </div>
@@ -222,10 +222,10 @@ export const UploadDropzone: React.FC = () => {
                   key={s}
                   className={`flex items-center gap-1.5 text-[11px] rounded-lg px-2 py-1 border transition ${
                     done
-                      ? "border-[#49B0EA]/40 bg-[#49B0EA]/10 text-[#49B0EA]"
+                      ? "border-sky-600/35 bg-sky-600/10 text-[#0369A1] dark:border-[#49B0EA]/40 dark:bg-[#49B0EA]/10 dark:text-[#49B0EA]"
                       : active
-                        ? "border-[#49B0EA]/60 bg-[#49B0EA]/15 text-white animate-pulse"
-                        : "border-white/10 bg-[#111315] text-zinc-500"
+                        ? "border-[#0284C7] bg-sky-600/15 text-slate-900 dark:border-[#49B0EA]/60 dark:bg-[#49B0EA]/15 dark:text-white animate-pulse"
+                        : "border-slate-200 bg-white text-slate-500 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-500"
                   }`}
                 >
                   <CheckCircle2 className="w-3 h-3 shrink-0" />
@@ -240,8 +240,8 @@ export const UploadDropzone: React.FC = () => {
         <>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-[11px] font-mono-label uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Globe2 className="w-3.5 h-3.5 text-[#49B0EA]" />
+              <label className="text-[11px] font-mono-label uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+                <Globe2 className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
                 Spoken Language
               </label>
               <select
@@ -254,7 +254,7 @@ export const UploadDropzone: React.FC = () => {
                     setScriptMode(opt.defaultScriptMode);
                   }
                 }}
-                className="h-10 rounded-xl bg-[#08090A] border border-white/10 px-3 text-sm text-zinc-100 focus:outline-none focus:border-[#49B0EA]"
+                className="h-10 rounded-xl bg-slate-50 dark:bg-[#08090A] border border-slate-200 dark:border-white/10 px-3 text-sm text-slate-900 dark:text-zinc-100 focus:outline-none focus:border-[#0284C7] dark:focus:border-[#49B0EA]"
               >
                 {CAPTION_LANGUAGE_OPTIONS.map((l) => (
                   <option key={l.value} value={l.value}>
@@ -265,8 +265,8 @@ export const UploadDropzone: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <label className="text-[11px] font-mono-label uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                <Type className="w-3.5 h-3.5 text-[#49B0EA]" />
+              <label className="text-[11px] font-mono-label uppercase tracking-wider text-slate-600 dark:text-zinc-400 flex items-center gap-1.5">
+                <Type className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
                 Output Caption Script
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -283,12 +283,12 @@ export const UploadDropzone: React.FC = () => {
                     onClick={() => setScriptMode(opt.id)}
                     className={`rounded-xl border px-3 py-1.5 text-left transition ${
                       scriptMode === opt.id
-                        ? "border-[#49B0EA] bg-[#49B0EA]/15 text-[#49B0EA]"
-                        : "border-white/10 bg-[#08090A] text-zinc-300 hover:border-white/20"
+                        ? "border-[#0284C7] bg-sky-600/10 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA]"
+                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-white/10 dark:bg-[#08090A] dark:text-zinc-300 dark:hover:border-white/20"
                     }`}
                   >
                     <div className="text-xs font-semibold">{opt.label}</div>
-                    <div className="text-[10px] text-zinc-400 truncate">{opt.sub}</div>
+                    <div className="text-[10px] text-slate-500 dark:text-zinc-400 truncate">{opt.sub}</div>
                   </button>
                 ))}
               </div>
@@ -296,15 +296,15 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {scriptMode === "translated" && (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-white/10 bg-[#08090A] px-3.5 py-2">
-              <span className="text-xs text-zinc-400">Translate captions into:</span>
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08090A] px-3.5 py-2">
+              <span className="text-xs text-slate-600 dark:text-zinc-400">Translate captions into:</span>
               <select
                 value={targetLanguage}
                 onChange={(e) => setTargetLanguage(e.target.value)}
-                className="bg-transparent text-sm font-medium text-[#49B0EA] focus:outline-none"
+                className="bg-transparent text-sm font-medium text-[#0369A1] dark:text-[#49B0EA] focus:outline-none"
               >
                 {TARGET_TRANSLATION_LANGUAGES.map((t) => (
-                  <option key={t} value={t} className="bg-[#111315] text-zinc-100">
+                  <option key={t} value={t} className="bg-white text-slate-900 dark:bg-[#111315] dark:text-zinc-100">
                     {t}
                   </option>
                 ))}
@@ -326,8 +326,8 @@ export const UploadDropzone: React.FC = () => {
             onClick={() => inputRef.current?.click()}
             className={`cursor-pointer rounded-xl border-2 border-dashed p-7 text-center transition ${
               dragOver
-                ? "border-[#49B0EA] bg-[#49B0EA]/10"
-                : "border-white/15 bg-[#08090A]/70 hover:border-[#49B0EA]/50"
+                ? "border-[#0284C7] bg-sky-600/10 dark:border-[#49B0EA] dark:bg-[#49B0EA]/10"
+                : "border-slate-300 bg-slate-50/80 hover:border-[#0284C7]/60 dark:border-white/15 dark:bg-[#08090A]/70 dark:hover:border-[#49B0EA]/50"
             }`}
           >
             <input
@@ -339,27 +339,27 @@ export const UploadDropzone: React.FC = () => {
             />
             {selectedFile ? (
               <div className="flex flex-col items-center gap-2">
-                <div className="w-11 h-11 rounded-full bg-[#49B0EA]/15 text-[#49B0EA] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-sky-600/12 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] flex items-center justify-center">
                   {isAudioFile ? (
                     <FileAudio className="w-5 h-5" />
                   ) : (
                     <FileVideo className="w-5 h-5" />
                   )}
                 </div>
-                <div className="text-sm font-semibold text-zinc-100">{selectedFile.name}</div>
-                <div className="text-xs text-zinc-400">
+                <div className="text-sm font-semibold text-slate-900 dark:text-zinc-100">{selectedFile.name}</div>
+                <div className="text-xs text-slate-600 dark:text-zinc-400">
                   {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Click to swap file
                 </div>
               </div>
             ) : (
               <div className="flex flex-col items-center gap-2">
-                <div className="w-11 h-11 rounded-full bg-white/5 text-[#49B0EA] flex items-center justify-center">
+                <div className="w-11 h-11 rounded-full bg-slate-200/70 dark:bg-white/5 text-[#0369A1] dark:text-[#49B0EA] flex items-center justify-center">
                   <UploadCloud className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-medium text-zinc-200">
-                  Drop your video or audio here, or <span className="text-[#49B0EA]">browse</span>
+                <div className="text-sm font-medium text-slate-800 dark:text-zinc-200">
+                  Drop your video or audio here, or <span className="text-[#0369A1] dark:text-[#49B0EA] font-semibold">browse</span>
                 </div>
-                <div className="text-xs text-zinc-500">
+                <div className="text-xs text-slate-500 dark:text-zinc-500">
                   Supports .MP4, .MOV, .WEBM, .MP3, .WAV • Word-level sync + AI Auto-Trim
                 </div>
               </div>
@@ -367,7 +367,7 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {error && (
-            <div className="mt-3 rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs text-red-300">
+            <div className="mt-3 rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300">
               {error}
             </div>
           )}
@@ -376,7 +376,7 @@ export const UploadDropzone: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="mt-4 w-full h-11 rounded-full bg-[#49B0EA] hover:bg-[#0EA5E9] text-[#05080F] font-bold text-sm transition flex items-center justify-center gap-2"
+              className="mt-4 w-full h-11 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] font-bold text-sm transition flex items-center justify-center gap-2"
             >
               Continue to Frame &amp; background
               <ArrowRight className="w-4 h-4" />
@@ -387,10 +387,10 @@ export const UploadDropzone: React.FC = () => {
         /* STEP 2 OF 2: Frame & background */
         <div className="space-y-5">
           {/* Live Centered Preview Box */}
-          <div className="rounded-xl border border-white/10 bg-[#08090A] p-5 flex items-center justify-center min-h-[240px]">
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#08090A] p-5 flex items-center justify-center min-h-[240px]">
             <div
               style={{ backgroundColor }}
-              className={`relative rounded-xl overflow-hidden border border-white/15 shadow-lg flex items-center justify-center transition-all duration-200 ${activeAspect.previewClass} ${
+              className={`relative rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/15 shadow-lg flex items-center justify-center transition-all duration-200 ${activeAspect.previewClass} ${
                 aspectRatio === "16:9"
                   ? "w-full max-w-[340px]"
                   : aspectRatio === "1:1"
@@ -411,7 +411,7 @@ export const UploadDropzone: React.FC = () => {
               ) : (
                 <div className="flex flex-col items-center gap-2 px-4 text-center">
                   <FileAudio className="w-8 h-8 text-[#49B0EA]" />
-                  <span className="text-[11px] font-medium text-white/80 truncate max-w-[140px]">
+                  <span className="text-[11px] font-medium text-white/85 truncate max-w-[140px]">
                     {selectedFile?.name}
                   </span>
                 </div>
@@ -433,15 +433,15 @@ export const UploadDropzone: React.FC = () => {
                   onClick={() => setAspectRatio(opt.id)}
                   className={`rounded-xl border py-3 px-2 flex flex-col items-center justify-center gap-2 transition ${
                     active
-                      ? "border-[#49B0EA] bg-[#49B0EA]/10 text-[#49B0EA]"
-                      : "border-white/10 bg-[#08090A] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                      ? "border-[#0284C7] bg-sky-600/10 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/10 dark:text-[#49B0EA]"
+                      : "border-slate-200 bg-slate-50 text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-white/10 dark:bg-[#08090A] dark:text-zinc-400 dark:hover:border-white/20 dark:hover:text-zinc-200"
                   }`}
                 >
                   <div
                     style={{ width: opt.iconW, height: opt.iconH }}
                     className={`rounded-[3px] border-[1.5px] ${
                       opt.dashed ? "border-dashed" : "border-solid"
-                    } ${active ? "border-[#49B0EA]" : "border-current"}`}
+                    } ${active ? "border-[#0369A1] dark:border-[#49B0EA]" : "border-current"}`}
                   />
                   <span className="text-[11px] font-semibold leading-none">{opt.label}</span>
                 </button>
@@ -450,13 +450,13 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {/* Background Color Picker Row */}
-          <div className="rounded-xl border border-white/10 bg-[#08090A] p-3.5 flex items-center justify-between gap-4">
+          <div className="rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-[#08090A] p-3.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => colorInputRef.current?.click()}
                 style={{ backgroundColor }}
-                className="w-10 h-10 rounded-lg border border-white/20 shrink-0 shadow-inner cursor-pointer"
+                className="w-10 h-10 rounded-lg border border-slate-300 dark:border-white/20 shrink-0 shadow-inner cursor-pointer"
                 title="Pick background color"
               />
               <input
@@ -470,30 +470,30 @@ export const UploadDropzone: React.FC = () => {
                 className="sr-only"
               />
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-white">Background color</div>
-                <div className="text-[11px] text-zinc-500">
+                <div className="text-xs font-semibold text-slate-900 dark:text-white">Background color</div>
+                <div className="text-[11px] text-slate-500 dark:text-zinc-500">
                   This can be edited afterwards — nothing to worry about.
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#111315] px-2.5 py-1.5 shrink-0">
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] px-2.5 py-1.5 shrink-0">
               <input
                 type="text"
                 value={hexDraft}
                 onChange={(e) => handleHexChange(e.target.value)}
                 onBlur={() => setHexDraft(backgroundColor)}
                 aria-label="Background hex color"
-                className="w-[68px] bg-transparent font-mono text-xs text-zinc-100 focus:outline-none uppercase"
+                className="w-[68px] bg-transparent font-mono text-xs text-slate-900 dark:text-zinc-100 focus:outline-none uppercase"
               />
               <button
                 type="button"
                 onClick={handleCopyHex}
-                className="text-zinc-400 hover:text-[#49B0EA] transition"
+                className="text-slate-500 dark:text-zinc-400 hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition"
                 title="Copy hex code"
               >
                 {copiedHex ? (
-                  <Check className="w-3.5 h-3.5 text-[#49B0EA]" />
+                  <Check className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
                 ) : (
                   <Copy className="w-3.5 h-3.5" />
                 )}
@@ -502,7 +502,7 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3.5 py-2 text-xs text-red-300">
+            <div className="rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300">
               {error}
             </div>
           )}
@@ -512,18 +512,28 @@ export const UploadDropzone: React.FC = () => {
             <button
               type="button"
               onClick={() => setStep(1)}
-              className="h-11 px-5 rounded-full border border-white/15 bg-[#08090A] hover:bg-[#16191C] text-zinc-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shrink-0"
+              className="h-11 px-5 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#08090A] hover:bg-slate-100 dark:hover:bg-[#16191C] text-slate-700 dark:text-zinc-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
               Back
             </button>
             <button
               type="button"
+              disabled={isProcessing}
               onClick={handleStartProcessing}
-              className="flex-1 h-11 rounded-full bg-[#49B0EA] hover:bg-[#0EA5E9] text-[#05080F] font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2"
+              className="flex-1 h-11 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              Create project
-              <ArrowRight className="w-4 h-4" />
+              {isProcessing ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                <>
+                  Create project
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>
