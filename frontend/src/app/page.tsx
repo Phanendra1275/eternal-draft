@@ -64,27 +64,27 @@ export default function HomePage() {
       {/* 7. Smart Auto-Trim */}
       <AutoTrimSection />
 
-      {/* 8. Public Beta Locked Pricing Banner (Zero Prices Shown) */}
+      {/* 8. Plans & Pricing Banner */}
       <section className="max-w-5xl mx-auto px-6 py-24 border-t border-slate-200 dark:border-white/5">
         <div className="rounded-[28px] border border-sky-600/25 dark:border-[#49B0EA]/25 bg-white/95 dark:bg-[#111315]/90 backdrop-blur-xl p-8 sm:p-12 text-center space-y-6 shadow-sm dark:shadow-none">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-600/10 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] font-mono-label text-[10px] uppercase tracking-[0.14em] font-bold">
-            <Lock className="w-3 h-3" />
-            PUBLIC BETA · PRICING LOCKED
+            <Check className="w-3 h-3" />
+            PLANS &amp; PRICING · LIVE
           </div>
 
           <h2 className="text-3xl sm:text-5xl font-bold tracking-[-0.035em] text-slate-900 dark:text-white leading-[1.08]">
             Unbeatable value —{" "}
             <span className="font-serif-italic font-normal text-[#0369A1] dark:text-[#49B0EA]">
-              100% Free during Beta.
+              start free, upgrade anytime.
             </span>
           </h2>
 
           <div className="flex flex-wrap items-center justify-center gap-2.5 max-w-3xl mx-auto">
             {[
-              "All Languages Unlocked",
-              "All 22 TXTFX Styles",
-              "No Watermark (Up to 4K)",
-              "Native & Romanized Transliteration",
+              "2 Free Caption Minutes",
+              "18 Language Presets · 82 Fonts",
+              "Feel It Trial from ₹9",
+              "Clean Exports up to 4K",
               "Smart Auto-Trim",
             ].map((pill) => (
               <span
@@ -104,14 +104,12 @@ export default function HomePage() {
             >
               Start Captioning Free →
             </Link>
-            <button
-              type="button"
-              onClick={() => notifyLocked("Pricing")}
-              className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800 dark:text-zinc-500 dark:hover:text-zinc-300 cursor-not-allowed transition"
+            <Link
+              href="/pricing"
+              className="px-6 py-3.5 rounded-full border border-slate-300 dark:border-white/15 bg-white dark:bg-[#16191C] hover:bg-slate-100 dark:hover:bg-white/10 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white transition"
             >
-              <Lock className="w-3.5 h-3.5 text-[#0369A1] dark:text-[#49B0EA]" />
-              View Beta Status (Locked)
-            </button>
+              View Plans &amp; Pricing →
+            </Link>
           </div>
         </div>
       </section>
@@ -231,15 +229,9 @@ export default function HomePage() {
               <span>Creator Program</span>
               <Lock className="w-3 h-3 opacity-80" />
             </button>
-            <button
-              type="button"
-              onClick={() => notifyLocked("Pricing")}
-              title="Locked during Public Beta"
-              className="inline-flex items-center gap-1 text-slate-500 dark:text-zinc-500 hover:text-slate-800 dark:hover:text-zinc-300 cursor-not-allowed transition"
-            >
-              <span>Pricing</span>
-              <Lock className="w-3 h-3 opacity-80" />
-            </button>
+            <Link href="/pricing" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Pricing
+            </Link>
             <Link href="/changelog" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Version Log
             </Link>

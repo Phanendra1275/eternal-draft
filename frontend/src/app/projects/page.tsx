@@ -149,16 +149,13 @@ export default function ProjectsPage() {
               <div className="w-11 h-11 rounded-xl bg-sky-600/12 border border-sky-600/25 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/30 dark:text-[#49B0EA] flex items-center justify-center">
                 <UploadCloud className="w-5 h-5" />
               </div>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  notifyLocked("Pricing");
-                }}
+              <Link
+                href="/pricing"
+                onClick={(e) => e.stopPropagation()}
                 className="text-xs text-slate-500 dark:text-zinc-400 hover:text-[#0369A1] dark:hover:text-[#49B0EA] font-medium transition"
               >
                 Free plan · Explore plans →
-              </button>
+              </Link>
             </div>
 
             <div className="mt-8 space-y-2">
