@@ -28,17 +28,17 @@ export const NavAccountPill: React.FC = () => {
   return (
     <Link
       href="/projects"
-      className="hidden sm:inline-flex items-center gap-2 h-9 rounded-full border border-slate-200/90 dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.08] pl-1 pr-2.5 transition shrink-0"
+      className="hidden sm:inline-flex items-center gap-1.5 h-8 rounded-full border border-slate-200/90 dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.08] pl-1 pr-2 transition shrink-0"
       title="Studio Projects"
     >
       {avatarUrl ? (
         <img
           src={avatarUrl}
           alt={user.email ?? "Account"}
-          className="w-7 h-7 rounded-full object-cover shrink-0"
+          className="w-6 h-6 rounded-full object-cover shrink-0"
         />
       ) : (
-        <span className="w-7 h-7 rounded-full bg-sky-600/15 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#87D2FA] text-[11px] font-bold flex items-center justify-center shrink-0">
+        <span className="w-6 h-6 rounded-full bg-sky-600/15 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#87D2FA] text-[10px] font-bold flex items-center justify-center shrink-0">
           {(user.email?.[0] ?? "E").toUpperCase()}
         </span>
       )}

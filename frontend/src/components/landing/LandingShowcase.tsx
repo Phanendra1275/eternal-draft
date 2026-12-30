@@ -121,7 +121,7 @@ export const LanguageShowcaseSection: React.FC = () => {
                   onClick={() => setSelectedId(lang.id)}
                   className={`px-3 py-2 rounded-xl text-xs font-medium flex items-center justify-between gap-1.5 border transition cursor-pointer ${
                     active
-                      ? "bg-[#0369A1] text-white border-[#0369A1] dark:bg-[#49B0EA] dark:text-[#050505] dark:border-[#49B0EA] font-bold shadow-[0_6px_18px_rgba(3,105,161,0.22)] dark:shadow-[0_0_20px_rgba(73,176,234,0.28)]"
+                      ? "bg-[#0369A1] text-white border-[#0369A1] dark:bg-[#49B0EA] dark:text-[#05080F] dark:border-[#49B0EA] font-bold shadow-xs"
                       : "bg-white dark:bg-[#111315]/80 text-slate-800 dark:text-zinc-200 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 hover:bg-slate-50 dark:hover:bg-[#16191C]"
                   }`}
                 >

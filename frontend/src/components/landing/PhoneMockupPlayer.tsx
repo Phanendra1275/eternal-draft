@@ -115,11 +115,10 @@ export const PhoneMockupPlayer: React.FC<PhoneMockupPlayerProps> = ({
               key={wordKey}
               style={{
                 fontFamily: `"Pinyon Script", "Alex Brush", cursive`,
-                color: "#49B0EA",
-                textShadow:
-                  "0 4px 18px rgba(0,0,0,0.92), 0 0 20px rgba(73, 176, 234,0.65)",
+                color: "#FFFFFF",
+                textShadow: "0 4px 20px rgba(0,0,0,0.82)",
               }}
-              className="text-[50px] font-normal leading-none text-center lowercase tracking-tight"
+              className="text-[48px] font-normal leading-none text-center lowercase tracking-tight"
             >
               {activeWord}
             </span>
