@@ -5,19 +5,30 @@ import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
-  ArrowUp,
+  ArrowUpRight,
   Check,
   CheckCircle2,
-  Copy,
   Loader2,
   Sparkles,
 } from "lucide-react";
 import { ApiError, fetchBillingStatus, redeemPromoCode } from "@/lib/api";
 import { useUser } from "@/lib/supabase/useUser";
 
-const LAUNCH_CODE = "EDIT";
+const INSTAGRAM_URL =
+  "https://www.instagram.com/eternal_draft?jplx=MWFydjBwcDk2YWdmNg==";
 const PENDING_PROMO_KEY = "eternaldraft:pendingPromo";
 const RULER_TICKS = [0, 1, 2, 3, 4, 5];
+
+const IG_GLYPH_PATH =
+  "M12 2.163c3.204 0 3.584.012 4.85.07 1.366.062 2.633.336 3.608 1.311.975.975 1.249 2.242 1.311 3.608.058 1.266.07 1.646.07 4.85s-.012 3.584-.07 4.85c-.062 1.366-.336 2.633-1.311 3.608-.975.975-2.242 1.249-3.608 1.311-1.266.058-1.646.07-4.85.07s-3.584-.012-4.85-.07c-1.366-.062-2.633-.336-3.608-1.311-.975-.975-1.249-2.242-1.311-3.608C2.175 15.584 2.163 15.204 2.163 12s.012-3.584.07-4.85c.062-1.366.336-2.633 1.311-3.608.975-.975 2.242-1.249 3.608-1.311 1.266-.058 1.646-.07 4.85-.07zM12 0C8.741 0 8.333.014 7.053.072 5.775.13 4.903.333 4.14.63c-.789.306-1.459.717-2.126 1.384S.935 3.35.63 4.14C.333 4.905.131 5.775.072 7.053.014 8.333 0 8.741 0 12s.014 3.668.072 4.948c.058 1.277.261 2.148.558 2.913.306.788.717 1.459 1.384 2.126.667.666 1.336 1.079 2.126 1.384.766.296 1.636.499 2.913.558C8.333 23.986 8.741 24 12 24s3.668-.014 4.948-.072c1.277-.058 2.148-.262 2.913-.558.788-.306 1.459-.718 2.126-1.384.666-.667 1.079-1.335 1.384-2.126.296-.765.499-1.636.558-2.913.058-1.28.072-1.687.072-4.948s-.014-3.667-.072-4.947c-.058-1.277-.262-2.149-.558-2.913-.306-.789-.718-1.459-1.384-2.126C21.319 1.347 20.651.935 19.86.63c-.765-.297-1.636-.499-2.913-.558C15.667.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm7.846-10.405a1.44 1.44 0 1 1-2.88 0 1.44 1.44 0 0 1 2.88 0z";
+
+function IgIcon({ className = "w-3 h-3" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d={IG_GLYPH_PATH} />
+    </svg>
+  );
+}
 
 type PromoState =
   | "idle"
@@ -40,7 +51,6 @@ export const HeroSection: React.FC = () => {
   const [codeInput, setCodeInput] = useState<string>("");
   const [promoState, setPromoState] = useState<PromoState>("idle");
   const [feedback, setFeedback] = useState<string>("");
-  const [copied, setCopied] = useState<boolean>(false);
   const [minutesLimit, setMinutesLimit] = useState<number>(2);
   const [minutesUsed, setMinutesUsed] = useState<number>(0);
 
@@ -52,7 +62,7 @@ export const HeroSection: React.FC = () => {
     const normalized = raw.trim().toUpperCase();
     if (!normalized) {
       setPromoState("error");
-      setFeedback(`Enter launch code ${LAUNCH_CODE} to unlock up to 5 free minutes.`);
+      setFeedback("Enter your promo code from @eternal_draft to unlock up to 5 free minutes.");
       return;
     }
 
@@ -76,7 +86,7 @@ export const HeroSection: React.FC = () => {
       if (err instanceof ApiError) {
         setFeedback(err.message);
       } else {
-        setFeedback(`Could not apply code right now. Try again shortly.`);
+        setFeedback("Could not apply code right now. Try again shortly.");
       }
     }
   }, []);
@@ -86,10 +96,11 @@ export const HeroSection: React.FC = () => {
       autoCheckedUserRef.current = null;
       try {
         const saved = window.localStorage.getItem(PENDING_PROMO_KEY);
-        if (saved && saved.trim().toUpperCase() === LAUNCH_CODE) {
-          setCodeInput(LAUNCH_CODE);
+        if (saved && saved.trim()) {
+          const clean = saved.trim().toUpperCase();
+          setCodeInput(clean);
           setPromoState("guest_saved");
-          setFeedback(`Code ${LAUNCH_CODE} saved — sign in to unlock 5 free caption minutes.`);
+          setFeedback("Code saved — sign in to verify and unlock up to 5 free caption minutes.");
         }
       } catch {
         // Ignore storage access errors
@@ -109,15 +120,15 @@ export const HeroSection: React.FC = () => {
         setMinutesUsed(status.minutesUsed);
 
         const redeemed = (status.redeemedPromos ?? []).map((c) => c.toUpperCase());
-        if (redeemed.includes(LAUNCH_CODE)) {
+        if (redeemed.length > 0) {
           try {
             window.localStorage.removeItem(PENDING_PROMO_KEY);
           } catch {
             // Ignore
           }
-          setCodeInput(LAUNCH_CODE);
+          setCodeInput(redeemed[0]);
           setPromoState("already");
-          setFeedback(`Code ${LAUNCH_CODE} is already active on your account.`);
+          setFeedback(`Code ${redeemed[0]} is already active on your account.`);
           return;
         }
 
@@ -137,8 +148,8 @@ export const HeroSection: React.FC = () => {
           return;
         }
 
-        if (pending && pending.trim().toUpperCase() === LAUNCH_CODE) {
-          await executeRedeem(LAUNCH_CODE);
+        if (pending && pending.trim()) {
+          await executeRedeem(pending);
         }
       } catch {
         // Silent background check failure — user can still apply manually
@@ -150,47 +161,26 @@ export const HeroSection: React.FC = () => {
     };
   }, [user, executeRedeem]);
 
-  const handlePrefillCode = async () => {
-    setCodeInput(LAUNCH_CODE);
-    if (promoState === "error") {
-      setPromoState("idle");
-      setFeedback("");
-    }
-    try {
-      await navigator.clipboard.writeText(LAUNCH_CODE);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      // Clipboard optional
-    }
-    inputRef.current?.focus();
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalized = codeInput.trim().toUpperCase();
 
     if (!normalized) {
       setPromoState("error");
-      setFeedback(`Enter launch code ${LAUNCH_CODE} to unlock up to 5 free minutes.`);
+      setFeedback("Enter your promo code from @eternal_draft to unlock up to 5 free minutes.");
       inputRef.current?.focus();
       return;
     }
 
     if (!user) {
-      if (normalized !== LAUNCH_CODE) {
-        setPromoState("error");
-        setFeedback(`Code not recognized. Try launch code ${LAUNCH_CODE}.`);
-        return;
-      }
       try {
-        window.localStorage.setItem(PENDING_PROMO_KEY, LAUNCH_CODE);
+        window.localStorage.setItem(PENDING_PROMO_KEY, normalized);
       } catch {
         // Ignore storage errors
       }
-      setCodeInput(LAUNCH_CODE);
+      setCodeInput(normalized);
       setPromoState("guest_saved");
-      setFeedback(`Code ${LAUNCH_CODE} saved — sign in to unlock 5 free caption minutes.`);
+      setFeedback("Code saved — sign in to verify and unlock up to 5 free caption minutes.");
       return;
     }
 
@@ -295,7 +285,7 @@ export const HeroSection: React.FC = () => {
           </Link>
         </div>
 
-        {/* New Year 2027 & Launch Offer — Studio Pass Voucher */}
+        {/* New Year 2027 & Launch Offer — Studio Pass Voucher (Instagram-gated code) */}
         <div className="w-full max-w-4xl mx-auto">
           <div className="relative rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#141618] overflow-hidden text-left shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.8)]">
             <div className="grid grid-cols-1 md:grid-cols-[1.24fr_0.96fr]">
@@ -348,12 +338,17 @@ export const HeroSection: React.FC = () => {
                     caption minutes
                   </h2>
                   <p className="text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400 mt-2 max-w-md">
-                    Apply code{" "}
-                    <code className="px-1.5 py-0.5 rounded bg-sky-600/10 dark:bg-[#49B0EA]/15 font-mono text-[12px] font-bold text-[#0369A1] dark:text-[#87D2FA] tracking-[0.08em]">
-                      {LAUNCH_CODE}
-                    </code>{" "}
-                    once per account to expand your free Studio caption allowance
-                    from 2 min to 5 min.
+                    Follow{" "}
+                    <a
+                      href={INSTAGRAM_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#0369A1] dark:text-[#49B0EA] hover:underline"
+                    >
+                      @eternal_draft
+                    </a>{" "}
+                    on Instagram to get your launch promo code and expand your
+                    free Studio allowance from 2 min to 5 min.
                   </p>
                 </div>
 
@@ -387,7 +382,7 @@ export const HeroSection: React.FC = () => {
                         ? "+3m UNLOCKED"
                         : isAboveOffer
                           ? `PLAN: ${fmtMin(minutesLimit)}`
-                          : `+3m · CODE ${LAUNCH_CODE}`}
+                          : "+3m · IG CODE"}
                     </div>
                   </div>
 
@@ -419,7 +414,7 @@ export const HeroSection: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Pane: Code Entry & Live Redemption */}
+              {/* Right Pane: Code Entry & Instagram CTA */}
               <div className="p-5 sm:p-7 bg-slate-50/75 dark:bg-white/[0.015] flex flex-col justify-center gap-4 min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <label
@@ -429,23 +424,16 @@ export const HeroSection: React.FC = () => {
                     Promo code
                   </label>
                   {!isClaimed && !isAboveOffer && (
-                    <button
-                      type="button"
-                      onClick={handlePrefillCode}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.04] hover:border-[#0369A1]/50 dark:hover:border-[#49B0EA]/50 text-[10px] font-mono font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    <a
+                      href={INSTAGRAM_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.04] hover:border-[#0369A1]/50 dark:hover:border-[#49B0EA]/50 text-[10px] font-mono font-semibold text-slate-700 dark:text-zinc-200 transition"
                     >
-                      {copied ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                          <span>Copied</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
-                          <span>Use {LAUNCH_CODE}</span>
-                        </>
-                      )}
-                    </button>
+                      <IgIcon className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
+                      <span>Get code</span>
+                      <ArrowUpRight className="w-3 h-3 text-slate-400 dark:text-zinc-400" />
+                    </a>
                   )}
                 </div>
 
@@ -462,12 +450,12 @@ export const HeroSection: React.FC = () => {
                         setFeedback("");
                       }
                     }}
-                    placeholder={LAUNCH_CODE}
+                    placeholder="ENTER CODE"
                     maxLength={24}
                     autoComplete="off"
                     spellCheck={false}
                     disabled={promoState === "submitting" || isClaimed || isAboveOffer}
-                    className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-300 dark:border-white/[0.14] bg-white dark:bg-[#0B0D0F] text-sm font-mono font-bold tracking-[0.18em] uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/30 focus:border-[#0369A1] dark:focus:ring-[#49B0EA]/30 dark:focus:border-[#49B0EA] disabled:opacity-65 transition"
+                    className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-300 dark:border-white/[0.14] bg-white dark:bg-[#0B0D0F] text-sm font-mono font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/30 focus:border-[#0369A1] dark:focus:ring-[#49B0EA]/30 dark:focus:border-[#49B0EA] disabled:opacity-65 transition"
                   />
                   <button
                     type="submit"
@@ -548,8 +536,16 @@ export const HeroSection: React.FC = () => {
 
                   {(promoState === "idle" || promoState === "submitting") && (
                     <p className="text-[11px] text-slate-500 dark:text-zinc-500 leading-relaxed">
-                      One-time per account · No card required · Works across
-                      Telugish, Hinglish &amp; all 18 presets.
+                      One-time per account · No card required. Follow{" "}
+                      <a
+                        href={INSTAGRAM_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-slate-700 dark:text-zinc-300 hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition"
+                      >
+                        @eternal_draft
+                      </a>{" "}
+                      on Instagram to receive your promo code.
                     </p>
                   )}
                 </div>
@@ -568,20 +564,22 @@ export const HeroSection: React.FC = () => {
                 <span>{fmtMin(minutesLimit)} allowance ready · Open Studio</span>
               </Link>
             ) : (
-              <button
-                type="button"
-                onClick={handlePrefillCode}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#141618] hover:border-[#0369A1]/40 dark:hover:border-[#49B0EA]/40 text-[11px] font-medium text-slate-600 dark:text-zinc-300 shadow-2xs dark:shadow-none transition cursor-pointer"
+              <a
+                href={INSTAGRAM_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#141618] hover:border-[#0369A1]/40 dark:hover:border-[#49B0EA]/40 text-[11px] font-medium text-slate-600 dark:text-zinc-300 shadow-2xs dark:shadow-none transition"
               >
-                <ArrowUp className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
+                <IgIcon className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
                 <span>
-                  Click to prefill code{" "}
-                  <strong className="font-mono text-slate-900 dark:text-white">
-                    {LAUNCH_CODE}
+                  Follow{" "}
+                  <strong className="text-slate-900 dark:text-white">
+                    @eternal_draft
                   </strong>{" "}
-                  · 2 min → 5 min
+                  on Instagram to claim your code
                 </span>
-              </button>
+                <ArrowUpRight className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
+              </a>
             )}
           </div>
         </div>

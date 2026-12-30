@@ -537,7 +537,9 @@ async def redeem_promo_code(
     code = normalize_promo_code(raw_code)
     spec = PROMO_CODES.get(code)
     if not spec or not spec.active:
-        raise ValueError("Invalid promo code. Try launch code EDIT.")
+        raise ValueError(
+            "Invalid promo code. Follow @eternal_draft on Instagram to get your launch code."
+        )
 
     usage = await ensure_usage_record(db, user_id)
     current_limit = float(usage.minutes_limit or settings.free_tier_minutes)
