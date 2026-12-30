@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { MarketingNavbar } from "@/components/MarketingNavbar";
 import { Footer } from "@/components/Footer";
+import { InstagramPromoPoster } from "@/components/landing/InstagramPromoPoster";
 import {
   ApiError,
   cancelBillingSubscription,
@@ -916,6 +917,9 @@ export default function PricingPage() {
             <span>Add — {formatInr(addonPrice)}</span>
           </button>
         </div>
+
+        {/* Instagram Follow Promo Poster */}
+        <InstagramPromoPoster contained={false} className="mb-10" />
 
         {/* Fine Print */}
         <p className="text-[11px] leading-relaxed text-slate-500 dark:text-zinc-500 max-w-3xl">
