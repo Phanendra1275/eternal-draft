@@ -40,6 +40,8 @@ from app.schemas import (
     JobStatusResponse,
     ProjectData,
     ProjectUpdatePayload,
+    PromoRedeemRequest,
+    PromoRedeemResponse,
     StyleConfig,
 )
 from app.services.billing import (
@@ -50,9 +52,11 @@ from app.services.billing import (
     find_order_for_webhook,
     get_razorpay_plan_id,
     is_razorpay_configured,
+    list_redeemed_promos,
     razorpay_cancel_subscription,
     razorpay_create_order,
     razorpay_create_subscription,
+    redeem_promo_code,
     serialize_catalog,
     verify_order_signature,
     verify_subscription_signature,
@@ -235,7 +239,9 @@ async def get_usage(
 
 
 def _serialize_billing_status(
-    usage: UsageRecord, orders: list[BillingOrderRecord]
+    usage: UsageRecord,
+    orders: list[BillingOrderRecord],
+    redeemed_promos: list[str] | None = None,
 ) -> BillingStatusResponse:
     return BillingStatusResponse(
         planId=usage.plan_id or "free",
@@ -252,6 +258,7 @@ def _serialize_billing_status(
             usage.auto_trim_minutes_limit or settings.free_tier_autotrim_minutes
         ),
         autoTrimBonus=round(usage.auto_trim_bonus_minutes or 0.0, 2),
+        redeemedPromos=list(redeemed_promos or []),
         recentOrders=[
             BillingOrderSummary(
                 id=o.id,
@@ -286,7 +293,24 @@ async def get_billing_status(
             .limit(10)
         )
     ).all()
-    return _serialize_billing_status(usage, list(orders))
+    redeemed_promos = await list_redeemed_promos(db, user.id)
+    return _serialize_billing_status(usage, list(orders), redeemed_promos)
+
+
+@app.post("/api/billing/redeem", response_model=PromoRedeemResponse)
+async def redeem_billing_promo(
+    payload: PromoRedeemRequest,
+    user: AuthUser = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        result = await redeem_promo_code(db, user.id, payload.code)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=400,
+            detail={"code": "INVALID_PROMO_CODE", "error_message": str(exc)},
+        )
+    return PromoRedeemResponse(**result)
 
 
 @app.post("/api/billing/checkout")
@@ -485,7 +509,8 @@ async def verify_billing_payment(
             .limit(10)
         )
     ).all()
-    return _serialize_billing_status(usage, list(orders))
+    redeemed_promos = await list_redeemed_promos(db, user.id)
+    return _serialize_billing_status(usage, list(orders), redeemed_promos)
 
 
 @app.post("/api/billing/cancel", response_model=BillingStatusResponse)
@@ -519,7 +544,8 @@ async def cancel_billing_subscription(
             .limit(10)
         )
     ).all()
-    return _serialize_billing_status(usage, list(orders))
+    redeemed_promos = await list_redeemed_promos(db, user.id)
+    return _serialize_billing_status(usage, list(orders), redeemed_promos)
 
 
 @app.post("/api/billing/webhook")

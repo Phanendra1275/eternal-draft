@@ -9,10 +9,16 @@ from typing import Any
 
 import razorpay
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.database import BillingOrderRecord, UsageRecord, ensure_usage_record
+from app.database import (
+    BillingOrderRecord,
+    PromoRedemptionRecord,
+    UsageRecord,
+    ensure_usage_record,
+)
 
 
 class RazorpayAuthError(RuntimeError):
@@ -489,3 +495,121 @@ async def find_order_for_webhook(
         if rec:
             return rec
     return None
+
+
+@dataclass(frozen=True)
+class PromoSpec:
+    code: str
+    label: str
+    target_caption_minutes: float
+    active: bool = True
+
+
+PROMO_CODES: dict[str, PromoSpec] = {
+    "EDIT": PromoSpec(
+        code="EDIT",
+        label="New Year 2027 & Launch Offer",
+        target_caption_minutes=5.0,
+        active=True,
+    ),
+}
+
+
+def normalize_promo_code(raw_code: str) -> str:
+    return (raw_code or "").strip().upper()
+
+
+async def list_redeemed_promos(db: AsyncSession, user_id: str) -> list[str]:
+    rows = (
+        await db.scalars(
+            select(PromoRedemptionRecord.code).where(
+                PromoRedemptionRecord.user_id == user_id
+            )
+        )
+    ).all()
+    return sorted({str(c) for c in rows if c})
+
+
+async def redeem_promo_code(
+    db: AsyncSession, user_id: str, raw_code: str
+) -> dict[str, Any]:
+    """Redeem a launch promo code idempotently for a signed-in user."""
+    code = normalize_promo_code(raw_code)
+    spec = PROMO_CODES.get(code)
+    if not spec or not spec.active:
+        raise ValueError("Invalid promo code. Try launch code EDIT.")
+
+    usage = await ensure_usage_record(db, user_id)
+    current_limit = float(usage.minutes_limit or settings.free_tier_minutes)
+    minutes_used = round(float(usage.minutes_used or 0.0), 2)
+
+    redemption_id = f"{user_id}:{spec.code}"
+    existing = await db.get(PromoRedemptionRecord, redemption_id)
+    if existing:
+        return {
+            "ok": False,
+            "code": spec.code,
+            "bonusMinutes": round(float(existing.bonus_minutes or 0.0), 2),
+            "minutesLimit": round(current_limit, 2),
+            "minutesUsed": minutes_used,
+            "alreadyRedeemed": True,
+            "eligible": False,
+            "message": f"Code {spec.code} has already been claimed on your account.",
+        }
+
+    if current_limit >= spec.target_caption_minutes:
+        return {
+            "ok": False,
+            "code": spec.code,
+            "bonusMinutes": 0.0,
+            "minutesLimit": round(current_limit, 2),
+            "minutesUsed": minutes_used,
+            "alreadyRedeemed": False,
+            "eligible": False,
+            "message": (
+                f"Your plan already includes {current_limit:g} caption minutes "
+                f"(above the {spec.target_caption_minutes:g} min launch offer)."
+            ),
+        }
+
+    bonus = round(spec.target_caption_minutes - current_limit, 2)
+    rec = PromoRedemptionRecord(
+        id=redemption_id,
+        user_id=user_id,
+        code=spec.code,
+        bonus_minutes=bonus,
+    )
+    db.add(rec)
+    usage.minutes_limit = spec.target_caption_minutes
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        existing = await db.get(PromoRedemptionRecord, redemption_id)
+        usage = await ensure_usage_record(db, user_id)
+        return {
+            "ok": False,
+            "code": spec.code,
+            "bonusMinutes": round(float(existing.bonus_minutes if existing else 0.0), 2),
+            "minutesLimit": round(float(usage.minutes_limit or settings.free_tier_minutes), 2),
+            "minutesUsed": round(float(usage.minutes_used or 0.0), 2),
+            "alreadyRedeemed": True,
+            "eligible": False,
+            "message": f"Code {spec.code} has already been claimed on your account.",
+        }
+
+    await db.refresh(usage)
+    new_limit = round(float(usage.minutes_limit or spec.target_caption_minutes), 2)
+    return {
+        "ok": True,
+        "code": spec.code,
+        "bonusMinutes": bonus,
+        "minutesLimit": new_limit,
+        "minutesUsed": round(float(usage.minutes_used or 0.0), 2),
+        "alreadyRedeemed": False,
+        "eligible": True,
+        "message": (
+            f"Code {spec.code} applied — {new_limit:g} caption minutes unlocked "
+            f"(+{bonus:g} min bonus)."
+        ),
+    }

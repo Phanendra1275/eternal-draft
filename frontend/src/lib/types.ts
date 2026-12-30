@@ -200,7 +200,19 @@ export interface BillingStatusResponse {
   autoTrimUsed: number;
   autoTrimLimit: number;
   autoTrimBonus: number;
+  redeemedPromos?: string[];
   recentOrders: BillingOrderSummary[];
+}
+
+export interface PromoRedeemResponse {
+  ok: boolean;
+  code: string;
+  bonusMinutes: number;
+  minutesLimit: number;
+  minutesUsed: number;
+  alreadyRedeemed: boolean;
+  eligible: boolean;
+  message: string;
 }
 
 export interface BillingCheckoutResponse {

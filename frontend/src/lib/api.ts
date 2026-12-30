@@ -14,6 +14,7 @@ import {
   PlanId,
   ProjectData,
   ProjectSummary,
+  PromoRedeemResponse,
   PurchaseMode,
   ScriptMode,
   SilenceItem,
@@ -123,6 +124,16 @@ export async function verifyBillingPayment(payload: {
 export async function cancelBillingSubscription(): Promise<BillingStatusResponse> {
   const res = await authFetch(apiUrl("/api/billing/cancel"), { method: "POST" });
   if (!res.ok) throw await parseError(res, "Could not cancel subscription");
+  return res.json();
+}
+
+export async function redeemPromoCode(code: string): Promise<PromoRedeemResponse> {
+  const res = await authFetch(apiUrl("/api/billing/redeem"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+  if (!res.ok) throw await parseError(res, "Could not apply promo code");
   return res.json();
 }
 

@@ -97,6 +97,18 @@ class WebhookEventRecord(Base):
     )
 
 
+class PromoRedemptionRecord(Base):
+    __tablename__ = "promo_redemptions"
+
+    id: Mapped[str] = mapped_column(String(128), primary_key=True)  # f"{user_id}:{code}"
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    code: Mapped[str] = mapped_column(String(32), index=True)
+    bonus_minutes: Mapped[float] = mapped_column(Float, default=0.0)
+    redeemed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+
 engine = create_async_engine(settings.database_url, echo=False)
 AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 

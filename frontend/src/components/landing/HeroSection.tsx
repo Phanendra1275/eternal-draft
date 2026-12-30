@@ -1,110 +1,201 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Minus, Plus, ArrowUp } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  CheckCircle2,
+  Copy,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
+import { ApiError, fetchBillingStatus, redeemPromoCode } from "@/lib/api";
+import { useUser } from "@/lib/supabase/useUser";
 
-interface TimelineClip {
-  id: number;
-  roman: string;
-  native: string;
-  start: number; // seconds
-  end: number;   // seconds
-}
+const LAUNCH_CODE = "EDIT";
+const PENDING_PROMO_KEY = "eternaldraft:pendingPromo";
+const RULER_TICKS = [0, 1, 2, 3, 4, 5];
 
-const TOTAL_DURATION = 10.0;
+type PromoState =
+  | "idle"
+  | "submitting"
+  | "guest_saved"
+  | "unlocked"
+  | "already"
+  | "ineligible"
+  | "error";
 
-const INITIAL_CLIPS: TimelineClip[] = [
-  { id: 1, roman: "Eroju", native: "ఈరోజు", start: 0.7, end: 2.0 },
-  { id: 2, roman: "manam", native: "మనం", start: 2.6, end: 4.0 },
-  { id: 3, roman: "super", native: "సూపర్", start: 4.4, end: 5.5 },
-  { id: 4, roman: "video", native: "వీడియో", start: 6.2, end: 7.5 },
-  { id: 5, roman: "cheddam", native: "చేద్దాం", start: 8.1, end: 9.3 },
-];
-
-function fmtTime(sec: number): string {
-  const s = Math.max(0, sec);
-  const mins = Math.floor(s / 60);
-  const rem = Math.floor(s % 60);
-  return `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`;
+function fmtMin(value: number): string {
+  return Number.isInteger(value) ? `${value}.0m` : `${value.toFixed(1)}m`;
 }
 
 export const HeroSection: React.FC = () => {
-  const [clips, setClips] = useState<TimelineClip[]>(INITIAL_CLIPS);
-  const [selectedId, setSelectedId] = useState<number>(3);
-  const [scriptMode, setScriptMode] = useState<"roman" | "native">("roman");
-  const [zoom, setZoom] = useState<number>(100);
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const dragRef = useRef<{
-    pointerId: number;
-    clipId: number;
-    edge: "left" | "right";
-    startX: number;
-    origStart: number;
-    origEnd: number;
-    trackWidth: number;
-  } | null>(null);
+  const user = useUser();
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const autoCheckedUserRef = useRef<string | null>(null);
 
-  const selectedClip = useMemo(
-    () => clips.find((c) => c.id === selectedId) || clips[0],
-    [clips, selectedId]
-  );
+  const [codeInput, setCodeInput] = useState<string>("");
+  const [promoState, setPromoState] = useState<PromoState>("idle");
+  const [feedback, setFeedback] = useState<string>("");
+  const [copied, setCopied] = useState<boolean>(false);
+  const [minutesLimit, setMinutesLimit] = useState<number>(2);
+  const [minutesUsed, setMinutesUsed] = useState<number>(0);
 
-  const handleEdgePointerDown = (
-    e: React.PointerEvent,
-    clip: TimelineClip,
-    edge: "left" | "right"
-  ) => {
-    e.stopPropagation();
-    const rect = trackRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return;
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    setSelectedId(clip.id);
-    dragRef.current = {
-      pointerId: e.pointerId,
-      clipId: clip.id,
-      edge,
-      startX: e.clientX,
-      origStart: clip.start,
-      origEnd: clip.end,
-      trackWidth: rect.width,
-    };
-  };
+  const isClaimed = promoState === "unlocked" || promoState === "already";
+  const isAboveOffer = promoState === "ineligible";
+  const remainingMin = Math.max(0, minutesLimit - minutesUsed);
 
-  const handleEdgePointerMove = (e: React.PointerEvent) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    const deltaSec = ((e.clientX - d.startX) / d.trackWidth) * TOTAL_DURATION;
-
-    setClips((prev) =>
-      prev.map((c) => {
-        if (c.id !== d.clipId) return c;
-        if (d.edge === "left") {
-          const prevClip = prev.find((p) => p.id === c.id - 1);
-          const minStart = prevClip ? prevClip.end + 0.15 : 0.1;
-          const nextStart = Math.max(minStart, Math.min(d.origEnd - 0.45, d.origStart + deltaSec));
-          return { ...c, start: Number(nextStart.toFixed(2)) };
-        }
-        const nextClip = prev.find((p) => p.id === c.id + 1);
-        const maxEnd = nextClip ? nextClip.start - 0.15 : TOTAL_DURATION - 0.1;
-        const nextEnd = Math.min(maxEnd, Math.max(d.origStart + 0.45, d.origEnd + deltaSec));
-        return { ...c, end: Number(nextEnd.toFixed(2)) };
-      })
-    );
-  };
-
-  const handleEdgePointerUp = (e: React.PointerEvent) => {
-    if (dragRef.current?.pointerId === e.pointerId) {
-      try {
-        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
-      } catch {
-        // Ignore pointer capture release errors
-      }
-      dragRef.current = null;
+  const executeRedeem = useCallback(async (raw: string) => {
+    const normalized = raw.trim().toUpperCase();
+    if (!normalized) {
+      setPromoState("error");
+      setFeedback(`Enter launch code ${LAUNCH_CODE} to unlock up to 5 free minutes.`);
+      return;
     }
+
+    setPromoState("submitting");
+    setFeedback("");
+    try {
+      const res = await redeemPromoCode(normalized);
+      setCodeInput(res.code);
+      setMinutesLimit(res.minutesLimit);
+      setMinutesUsed(res.minutesUsed);
+      if (res.ok) {
+        setPromoState("unlocked");
+      } else if (res.alreadyRedeemed) {
+        setPromoState("already");
+      } else {
+        setPromoState("ineligible");
+      }
+      setFeedback(res.message);
+    } catch (err) {
+      setPromoState("error");
+      if (err instanceof ApiError) {
+        setFeedback(err.message);
+      } else {
+        setFeedback(`Could not apply code right now. Try again shortly.`);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!user) {
+      autoCheckedUserRef.current = null;
+      try {
+        const saved = window.localStorage.getItem(PENDING_PROMO_KEY);
+        if (saved && saved.trim().toUpperCase() === LAUNCH_CODE) {
+          setCodeInput(LAUNCH_CODE);
+          setPromoState("guest_saved");
+          setFeedback(`Code ${LAUNCH_CODE} saved — sign in to unlock 5 free caption minutes.`);
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+      return;
+    }
+
+    if (autoCheckedUserRef.current === user.id) return;
+    autoCheckedUserRef.current = user.id;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const status = await fetchBillingStatus();
+        if (cancelled) return;
+        setMinutesLimit(status.minutesLimit);
+        setMinutesUsed(status.minutesUsed);
+
+        const redeemed = (status.redeemedPromos ?? []).map((c) => c.toUpperCase());
+        if (redeemed.includes(LAUNCH_CODE)) {
+          try {
+            window.localStorage.removeItem(PENDING_PROMO_KEY);
+          } catch {
+            // Ignore
+          }
+          setCodeInput(LAUNCH_CODE);
+          setPromoState("already");
+          setFeedback(`Code ${LAUNCH_CODE} is already active on your account.`);
+          return;
+        }
+
+        let pending: string | null = null;
+        try {
+          pending = window.localStorage.getItem(PENDING_PROMO_KEY);
+          if (pending) window.localStorage.removeItem(PENDING_PROMO_KEY);
+        } catch {
+          pending = null;
+        }
+
+        if (status.minutesLimit >= 5) {
+          setPromoState("ineligible");
+          setFeedback(
+            `Your plan already includes ${Number(status.minutesLimit.toFixed(1))} caption minutes (above the 5 min launch offer).`
+          );
+          return;
+        }
+
+        if (pending && pending.trim().toUpperCase() === LAUNCH_CODE) {
+          await executeRedeem(LAUNCH_CODE);
+        }
+      } catch {
+        // Silent background check failure — user can still apply manually
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user, executeRedeem]);
+
+  const handlePrefillCode = async () => {
+    setCodeInput(LAUNCH_CODE);
+    if (promoState === "error") {
+      setPromoState("idle");
+      setFeedback("");
+    }
+    try {
+      await navigator.clipboard.writeText(LAUNCH_CODE);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      // Clipboard optional
+    }
+    inputRef.current?.focus();
   };
 
-  const ticks = useMemo(() => Array.from({ length: 41 }, (_, i) => i), []);
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const normalized = codeInput.trim().toUpperCase();
+
+    if (!normalized) {
+      setPromoState("error");
+      setFeedback(`Enter launch code ${LAUNCH_CODE} to unlock up to 5 free minutes.`);
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (!user) {
+      if (normalized !== LAUNCH_CODE) {
+        setPromoState("error");
+        setFeedback(`Code not recognized. Try launch code ${LAUNCH_CODE}.`);
+        return;
+      }
+      try {
+        window.localStorage.setItem(PENDING_PROMO_KEY, LAUNCH_CODE);
+      } catch {
+        // Ignore storage errors
+      }
+      setCodeInput(LAUNCH_CODE);
+      setPromoState("guest_saved");
+      setFeedback(`Code ${LAUNCH_CODE} saved — sign in to unlock 5 free caption minutes.`);
+      return;
+    }
+
+    await executeRedeem(normalized);
+  };
 
   return (
     <section className="relative overflow-hidden bg-[#F5F7FA] dark:bg-[#0B0D0F] pt-32 sm:pt-36 pb-16 sm:pb-24 px-4 sm:px-6 border-b border-slate-200/80 dark:border-white/[0.06]">
@@ -204,191 +295,294 @@ export const HeroSection: React.FC = () => {
           </Link>
         </div>
 
-        {/* Signature Interactive Timeline Card */}
+        {/* New Year 2027 & Launch Offer — Studio Pass Voucher */}
         <div className="w-full max-w-4xl mx-auto">
-          <div className="rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#141618] p-4 sm:p-5 text-left shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.8)]">
-            {/* Timeline Card Header */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-              <div className="space-y-0.5">
-                <div className="text-xs font-bold text-slate-900 dark:text-zinc-100">
-                  Your whole video
-                </div>
-                <div className="text-[11px] text-slate-500 dark:text-zinc-400">
-                  <span className="font-mono tabular-nums">{fmtTime(TOTAL_DURATION)}</span>
-                  <span className="mx-1.5">·</span>
-                  <span>{clips.length} captions</span>
-                  <span className="mx-2 hidden sm:inline">Drag the edges to make a caption longer or shorter.</span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3 self-start sm:self-auto">
-                {/* Script Mode Micro-Switch */}
-                <div className="inline-flex items-center rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#0B0D0F] p-0.5 text-[10px] font-semibold">
-                  <button
-                    type="button"
-                    onClick={() => setScriptMode("roman")}
-                    className={`px-2.5 py-0.5 rounded-full transition cursor-pointer ${
-                      scriptMode === "roman"
-                        ? "bg-white text-slate-900 shadow-2xs dark:bg-[#23272C] dark:text-white"
-                        : "text-slate-500 dark:text-zinc-400"
-                    }`}
-                  >
-                    Roman
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setScriptMode("native")}
-                    className={`px-2.5 py-0.5 rounded-full transition cursor-pointer ${
-                      scriptMode === "native"
-                        ? "bg-white text-slate-900 shadow-2xs dark:bg-[#23272C] dark:text-white"
-                        : "text-slate-500 dark:text-zinc-400"
-                    }`}
-                  >
-                    Native
-                  </button>
-                </div>
-
-                {/* Zoom Slider */}
-                <div className="hidden sm:flex items-center gap-2 text-slate-400 dark:text-zinc-500">
-                  <button
-                    type="button"
-                    aria-label="Zoom out timeline"
-                    onClick={() => setZoom((z) => Math.max(85, z - 10))}
-                    className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
-                  >
-                    <Minus className="w-3.5 h-3.5" />
-                  </button>
-                  <input
-                    type="range"
-                    min={85}
-                    max={140}
-                    value={zoom}
-                    onChange={(e) => setZoom(Number(e.target.value))}
-                    aria-label="Timeline zoom"
-                    className="studio-slider w-20"
-                  />
-                  <button
-                    type="button"
-                    aria-label="Zoom in timeline"
-                    onClick={() => setZoom((z) => Math.min(140, z + 10))}
-                    className="hover:text-slate-900 dark:hover:text-white transition cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive Track Canvas */}
-            <div className="overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <div
-                ref={trackRef}
-                className="relative h-[86px] min-w-[520px] select-none"
-                style={{ width: `${zoom}%` }}
-              >
-                {/* Tick Ruler at Bottom */}
-                <div
+          <div className="relative rounded-2xl border border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#141618] overflow-hidden text-left shadow-[0_20px_50px_-24px_rgba(15,23,42,0.16)] dark:shadow-[0_24px_64px_-24px_rgba(0,0,0,0.8)]">
+            <div className="grid grid-cols-1 md:grid-cols-[1.24fr_0.96fr]">
+              {/* Left Pane: Offer Details & NLE Allowance Ruler */}
+              <div className="relative p-5 sm:p-7 flex flex-col justify-between gap-6 border-b md:border-b-0 md:border-r border-dashed border-slate-200 dark:border-white/[0.12] min-w-0">
+                {/* Perforated Seam Notches (Desktop) */}
+                <span
                   aria-hidden="true"
-                  className="absolute inset-x-0 bottom-0 h-5 flex items-end justify-between pointer-events-none"
-                >
-                  {ticks.map((i) => (
+                  className="hidden md:block z-10 absolute -top-2.5 -right-2.5 w-5 h-5 rounded-full bg-[#F5F7FA] dark:bg-[#0B0D0F] border border-slate-200 dark:border-white/[0.1]"
+                />
+                <span
+                  aria-hidden="true"
+                  className="hidden md:block z-10 absolute -bottom-2.5 -right-2.5 w-5 h-5 rounded-full bg-[#F5F7FA] dark:bg-[#0B0D0F] border border-slate-200 dark:border-white/[0.1]"
+                />
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold tracking-[0.14em] uppercase text-[#0369A1] dark:text-[#49B0EA]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      New Year 2027 · Launch Offer
+                    </span>
+
                     <span
-                      key={i}
-                      className={`w-px bg-slate-300 dark:bg-white/15 ${
-                        i % 8 === 0
-                          ? "h-4"
-                          : i % 4 === 0
-                            ? "h-2.5"
-                            : "h-1.5 opacity-60"
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                {/* Draggable Caption Clips */}
-                {clips.map((clip) => {
-                  const isSelected = clip.id === selectedId;
-                  const leftPct = (clip.start / TOTAL_DURATION) * 100;
-                  const widthPct = ((clip.end - clip.start) / TOTAL_DURATION) * 100;
-                  const label = scriptMode === "native" ? clip.native : clip.roman;
-
-                  return (
-                    <div
-                      key={clip.id}
-                      onClick={() => setSelectedId(clip.id)}
-                      style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                      className={`absolute top-5 bottom-0 rounded-t-[4px] flex flex-col items-center justify-center transition-colors cursor-pointer ${
-                        isSelected
-                          ? "bg-sky-600/20 dark:bg-[#49B0EA]/24 border border-[#0369A1] dark:border-[#49B0EA] z-20"
-                          : "bg-sky-600/10 dark:bg-[#49B0EA]/12 border border-[#0369A1]/40 dark:border-[#49B0EA]/35 hover:bg-sky-600/16 dark:hover:bg-[#49B0EA]/18 z-10"
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${
+                        isClaimed
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                          : "border-slate-200 dark:border-white/[0.1] bg-slate-50 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300"
                       }`}
                     >
-                      {/* Index Badge Above Block */}
                       <span
-                        className={`absolute -top-5 left-1/2 -translate-x-1/2 w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center transition ${
-                          isSelected
-                            ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F]"
-                            : "bg-slate-200 text-slate-600 dark:bg-white/[0.08] dark:text-zinc-400"
+                        className={`w-1.5 h-1.5 rounded-full ${
+                          isClaimed
+                            ? "bg-emerald-500"
+                            : "bg-[#0369A1] dark:bg-[#49B0EA] animate-pulse"
+                        }`}
+                      />
+                      {isClaimed
+                        ? "Claimed"
+                        : isAboveOffer
+                          ? `${Number(minutesLimit.toFixed(1))}m active`
+                          : "Limited window"}
+                    </span>
+                  </div>
+
+                  <h2 className="text-xl sm:text-[26px] font-bold tracking-[-0.03em] leading-[1.15] text-slate-900 dark:text-white">
+                    Unlock up to{" "}
+                    <span className="text-[#0369A1] dark:text-[#49B0EA]">
+                      5 free
+                    </span>{" "}
+                    caption minutes
+                  </h2>
+                  <p className="text-[13px] leading-relaxed text-slate-600 dark:text-zinc-400 mt-2 max-w-md">
+                    Apply code{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-sky-600/10 dark:bg-[#49B0EA]/15 font-mono text-[12px] font-bold text-[#0369A1] dark:text-[#87D2FA] tracking-[0.08em]">
+                      {LAUNCH_CODE}
+                    </code>{" "}
+                    once per account to expand your free Studio caption allowance
+                    from 2 min to 5 min.
+                  </p>
+                </div>
+
+                {/* NLE-Style Allowance Scale (0m → 2m → 5m) */}
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] mb-1.5">
+                    <span className="font-mono uppercase tracking-[0.08em] text-slate-500 dark:text-zinc-500">
+                      Caption allowance
+                    </span>
+                    <span className="font-mono font-semibold tabular-nums text-slate-700 dark:text-zinc-200">
+                      {isClaimed || isAboveOffer
+                        ? `${fmtMin(remainingMin)} left / ${fmtMin(minutesLimit)}`
+                        : "2.0m → 5.0m (+3.0m)"}
+                    </span>
+                  </div>
+
+                  <div className="h-8 rounded-lg bg-slate-100 dark:bg-[#0B0D0F] border border-slate-200/90 dark:border-white/[0.08] p-1 flex gap-1">
+                    <div className="basis-[40%] rounded-[5px] bg-slate-300/90 dark:bg-white/[0.16] flex items-center justify-center px-2 text-[10px] font-mono font-bold text-slate-700 dark:text-zinc-200 whitespace-nowrap">
+                      2m FREE
+                    </div>
+                    <div
+                      className={`basis-[60%] rounded-[5px] flex items-center justify-center px-2 text-[10px] font-mono font-bold whitespace-nowrap transition-colors ${
+                        isClaimed
+                          ? "bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F]"
+                          : isAboveOffer
+                            ? "bg-sky-600/18 dark:bg-[#49B0EA]/20 border border-[#0369A1]/40 dark:border-[#49B0EA]/40 text-[#0369A1] dark:text-[#87D2FA]"
+                            : "border border-dashed border-[#0369A1]/50 dark:border-[#49B0EA]/45 bg-[repeating-linear-gradient(-45deg,rgba(3,105,161,0.06),rgba(3,105,161,0.06)_6px,transparent_6px,transparent_12px)] dark:bg-[repeating-linear-gradient(-45deg,rgba(73,176,234,0.09),rgba(73,176,234,0.09)_6px,transparent_6px,transparent_12px)] text-[#0369A1] dark:text-[#87D2FA]"
+                      }`}
+                    >
+                      {isClaimed
+                        ? "+3m UNLOCKED"
+                        : isAboveOffer
+                          ? `PLAN: ${fmtMin(minutesLimit)}`
+                          : `+3m · CODE ${LAUNCH_CODE}`}
+                    </div>
+                  </div>
+
+                  {/* Subtle Tick Ruler */}
+                  <div
+                    aria-hidden="true"
+                    className="mt-1.5 flex items-center justify-between px-0.5 text-[9px] font-mono text-slate-400 dark:text-zinc-500 tabular-nums"
+                  >
+                    {RULER_TICKS.map((m) => (
+                      <span
+                        key={m}
+                        className={`flex flex-col items-center gap-0.5 ${
+                          m === 2 || m === 5
+                            ? "text-slate-600 dark:text-zinc-300 font-semibold"
+                            : ""
                         }`}
                       >
-                        {clip.id}
+                        <span
+                          className={`w-px ${
+                            m === 2 || m === 5
+                              ? "h-2 bg-[#0369A1]/70 dark:bg-[#49B0EA]/70"
+                              : "h-1 bg-slate-300 dark:bg-white/15"
+                          }`}
+                        />
+                        <span>{m}m</span>
                       </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
-                      <span className="px-2 text-[11px] font-semibold text-slate-900 dark:text-zinc-100 truncate pointer-events-none">
-                        {label}
-                      </span>
-                      {isSelected && (
-                        <span className="font-mono text-[9px] text-[#0369A1] dark:text-[#87D2FA] tabular-nums pointer-events-none">
-                          {(clip.end - clip.start).toFixed(1)}s
-                        </span>
-                      )}
-
-                      {/* Draggable Left & Right Trim Handles */}
-                      {isSelected && (
+              {/* Right Pane: Code Entry & Live Redemption */}
+              <div className="p-5 sm:p-7 bg-slate-50/75 dark:bg-white/[0.015] flex flex-col justify-center gap-4 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="hero-promo-input"
+                    className="text-[10px] font-mono font-bold tracking-[0.14em] uppercase text-slate-500 dark:text-zinc-400"
+                  >
+                    Promo code
+                  </label>
+                  {!isClaimed && !isAboveOffer && (
+                    <button
+                      type="button"
+                      onClick={handlePrefillCode}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/[0.12] bg-white dark:bg-white/[0.04] hover:border-[#0369A1]/50 dark:hover:border-[#49B0EA]/50 text-[10px] font-mono font-semibold text-slate-700 dark:text-zinc-200 transition cursor-pointer"
+                    >
+                      {copied ? (
                         <>
-                          <div
-                            role="slider"
-                            aria-label={`Trim start of caption ${clip.id}`}
-                            aria-valuenow={clip.start}
-                            onPointerDown={(e) => handleEdgePointerDown(e, clip, "left")}
-                            onPointerMove={handleEdgePointerMove}
-                            onPointerUp={handleEdgePointerUp}
-                            onPointerCancel={handleEdgePointerUp}
-                            style={{ touchAction: "none" }}
-                            className="absolute -left-[5px] top-1/2 -translate-y-1/2 w-[9px] h-7 rounded-[3px] bg-[#0369A1] dark:bg-white shadow-md cursor-ew-resize"
-                          />
-                          <div
-                            role="slider"
-                            aria-label={`Trim end of caption ${clip.id}`}
-                            aria-valuenow={clip.end}
-                            onPointerDown={(e) => handleEdgePointerDown(e, clip, "right")}
-                            onPointerMove={handleEdgePointerMove}
-                            onPointerUp={handleEdgePointerUp}
-                            onPointerCancel={handleEdgePointerUp}
-                            style={{ touchAction: "none" }}
-                            className="absolute -right-[5px] top-1/2 -translate-y-1/2 w-[9px] h-7 rounded-[3px] bg-[#0369A1] dark:bg-white shadow-md cursor-ew-resize"
-                          />
+                          <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
+                          <span>Use {LAUNCH_CODE}</span>
                         </>
                       )}
+                    </button>
+                  )}
+                </div>
+
+                <form onSubmit={handleSubmit} className="flex items-stretch gap-2">
+                  <input
+                    ref={inputRef}
+                    id="hero-promo-input"
+                    type="text"
+                    value={codeInput}
+                    onChange={(e) => {
+                      setCodeInput(e.target.value.toUpperCase());
+                      if (promoState === "error" || promoState === "guest_saved") {
+                        setPromoState("idle");
+                        setFeedback("");
+                      }
+                    }}
+                    placeholder={LAUNCH_CODE}
+                    maxLength={24}
+                    autoComplete="off"
+                    spellCheck={false}
+                    disabled={promoState === "submitting" || isClaimed || isAboveOffer}
+                    className="flex-1 min-w-0 h-11 px-3.5 rounded-xl border border-slate-300 dark:border-white/[0.14] bg-white dark:bg-[#0B0D0F] text-sm font-mono font-bold tracking-[0.18em] uppercase text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#0369A1]/30 focus:border-[#0369A1] dark:focus:ring-[#49B0EA]/30 dark:focus:border-[#49B0EA] disabled:opacity-65 transition"
+                  />
+                  <button
+                    type="submit"
+                    disabled={promoState === "submitting" || isClaimed || isAboveOffer}
+                    className={`h-11 px-5 rounded-xl text-sm font-bold tracking-[-0.01em] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition shrink-0 cursor-pointer disabled:cursor-default ${
+                      isClaimed
+                        ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-[#05080F]"
+                        : "bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#87D2FA] dark:text-[#05080F] disabled:opacity-60"
+                    }`}
+                  >
+                    {promoState === "submitting" ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : isClaimed ? (
+                      <>
+                        <Check className="w-4 h-4" />
+                        <span>Applied</span>
+                      </>
+                    ) : (
+                      <span>Apply</span>
+                    )}
+                  </button>
+                </form>
+
+                {/* Contextual Status Area */}
+                <div className="min-h-[52px] flex flex-col justify-center">
+                  {promoState === "guest_saved" && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-slate-700 dark:text-zinc-300 leading-relaxed">
+                        {feedback}
+                      </p>
+                      <Link
+                        href="/login?next=/"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0369A1] dark:text-[#49B0EA] hover:underline"
+                      >
+                        <span>Sign in to claim 5 free minutes</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
                     </div>
-                  );
-                })}
+                  )}
+
+                  {(promoState === "unlocked" || promoState === "already") && (
+                    <div className="space-y-2">
+                      <p className="flex items-start gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 leading-relaxed">
+                        <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>{feedback}</span>
+                      </p>
+                      <Link
+                        href="/projects"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0369A1] dark:text-[#49B0EA] hover:underline"
+                      >
+                        <span>Open Studio &amp; upload a video</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {promoState === "ineligible" && (
+                    <div className="space-y-2">
+                      <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
+                        {feedback}
+                      </p>
+                      <Link
+                        href="/projects"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0369A1] dark:text-[#49B0EA] hover:underline"
+                      >
+                        <span>Open Studio</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  )}
+
+                  {promoState === "error" && (
+                    <p className="flex items-start gap-1.5 text-xs font-medium text-rose-600 dark:text-rose-400 leading-relaxed">
+                      <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{feedback}</span>
+                    </p>
+                  )}
+
+                  {(promoState === "idle" || promoState === "submitting") && (
+                    <p className="text-[11px] text-slate-500 dark:text-zinc-500 leading-relaxed">
+                      One-time per account · No card required · Works across
+                      Telugish, Hinglish &amp; all 18 presets.
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Floating Hint Pill Under Timeline */}
+          {/* Floating Hint Pill Under Voucher */}
           <div className="mt-3 flex items-center justify-end sm:pr-6">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#141618] text-[11px] font-medium text-slate-600 dark:text-zinc-300 shadow-2xs dark:shadow-none">
-              <ArrowUp className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
-              <span>
-                Selected:{" "}
-                <strong className="text-slate-900 dark:text-white">
-                  &ldquo;{scriptMode === "native" ? selectedClip.native : selectedClip.roman}&rdquo;
-                </strong>{" "}
-                ({selectedClip.start.toFixed(1)}s → {selectedClip.end.toFixed(1)}s)
-              </span>
-            </div>
+            {isClaimed ? (
+              <Link
+                href="/projects"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-emerald-500/30 bg-white/90 dark:bg-[#141618] text-[11px] font-medium text-emerald-700 dark:text-emerald-300 shadow-2xs dark:shadow-none hover:border-emerald-500/50 transition"
+              >
+                <Check className="w-3 h-3" />
+                <span>{fmtMin(minutesLimit)} allowance ready · Open Studio</span>
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePrefillCode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/[0.1] bg-white/90 dark:bg-[#141618] hover:border-[#0369A1]/40 dark:hover:border-[#49B0EA]/40 text-[11px] font-medium text-slate-600 dark:text-zinc-300 shadow-2xs dark:shadow-none transition cursor-pointer"
+              >
+                <ArrowUp className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
+                <span>
+                  Click to prefill code{" "}
+                  <strong className="font-mono text-slate-900 dark:text-white">
+                    {LAUNCH_CODE}
+                  </strong>{" "}
+                  · 2 min → 5 min
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>

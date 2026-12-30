@@ -162,4 +162,20 @@ class BillingStatusResponse(BaseModel):
     autoTrimUsed: float = 0.0
     autoTrimLimit: float = 2.0
     autoTrimBonus: float = 0.0
+    redeemedPromos: list[str] = Field(default_factory=list)
     recentOrders: list[BillingOrderSummary] = Field(default_factory=list)
+
+
+class PromoRedeemRequest(BaseModel):
+    code: str
+
+
+class PromoRedeemResponse(BaseModel):
+    ok: bool
+    code: str
+    bonusMinutes: float = 0.0
+    minutesLimit: float = 2.0
+    minutesUsed: float = 0.0
+    alreadyRedeemed: bool = False
+    eligible: bool = True
+    message: str
