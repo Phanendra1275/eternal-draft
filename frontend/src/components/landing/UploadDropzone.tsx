@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
@@ -15,7 +16,7 @@ import {
   Type,
   UploadCloud,
 } from "lucide-react";
-import { fetchJobStatus, fetchProject, saveProject, uploadProject } from "@/lib/api";
+import { ApiError, fetchJobStatus, fetchProject, saveProject, uploadProject } from "@/lib/api";
 import { cacheProjectMedia } from "@/lib/mediaCache";
 import { CAPTION_LANGUAGE_OPTIONS, TARGET_TRANSLATION_LANGUAGES } from "@/lib/languages";
 import { AspectRatio, ScriptMode } from "@/lib/types";
@@ -80,6 +81,7 @@ export const UploadDropzone: React.FC = () => {
   const [stepLabel, setStepLabel] = useState("Queued");
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [quotaExceeded, setQuotaExceeded] = useState(false);
 
   const isAudioFile = useMemo(
     () => Boolean(selectedFile?.name.match(/\.(mp3|wav)$/i)),
@@ -105,6 +107,7 @@ export const UploadDropzone: React.FC = () => {
       return;
     }
     setError(null);
+    setQuotaExceeded(false);
     setSelectedFile(file);
   };
 
@@ -129,6 +132,7 @@ export const UploadDropzone: React.FC = () => {
   const handleStartProcessing = async () => {
     if (!selectedFile) return;
     setError(null);
+    setQuotaExceeded(false);
     setIsProcessing(true);
     setStepLabel("Uploading media...");
     setProgress(5);
@@ -176,7 +180,10 @@ export const UploadDropzone: React.FC = () => {
       };
       setTimeout(poll, 600);
     } catch (err: unknown) {
+      const isQuota =
+        err instanceof ApiError && (err.code === "QUOTA_EXCEEDED" || err.status === 402);
       setIsProcessing(false);
+      setQuotaExceeded(isQuota);
       setError(err instanceof Error ? err.message : "Upload failed");
     }
   };
@@ -367,8 +374,16 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {error && (
-            <div className="mt-3 rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300">
-              {error}
+            <div className="mt-3 rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+              <span>{error}</span>
+              {quotaExceeded && (
+                <Link
+                  href="/pricing"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] text-[11px] font-bold shrink-0"
+                >
+                  Upgrade plan →
+                </Link>
+              )}
             </div>
           )}
 
@@ -502,8 +517,16 @@ export const UploadDropzone: React.FC = () => {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300">
-              {error}
+            <div className="rounded-xl border border-red-600/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300 flex flex-wrap items-center justify-between gap-2">
+              <span>{error}</span>
+              {quotaExceeded && (
+                <Link
+                  href="/pricing"
+                  className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] text-[11px] font-bold shrink-0"
+                >
+                  Upgrade plan →
+                </Link>
+              )}
             </div>
           )}
 

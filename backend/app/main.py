@@ -648,12 +648,59 @@ async def create_project(
             detail=f"Unsupported file format '{ext}'. Allowed: .mp4, .mov, .webm, .mp3, .wav",
         )
 
+    usage = await ensure_usage_record(db, user.id)
+    minutes_limit = float(usage.minutes_limit or settings.free_tier_minutes)
+    minutes_used = float(usage.minutes_used or 0.0)
+    remaining_min = max(0.0, minutes_limit - minutes_used)
+    if remaining_min <= 0.0:
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "code": "QUOTA_EXCEEDED",
+                "error_message": (
+                    f"You have used all {minutes_limit:.0f} caption minutes on your "
+                    "current plan. Upgrade on /pricing to keep creating."
+                ),
+                "minutesUsed": round(minutes_used, 2),
+                "minutesLimit": minutes_limit,
+                "remainingMinutes": 0.0,
+            },
+        )
+
     project_id = str(uuid.uuid4())
     safe_filename = f"{project_id}{ext}"
     dest_path = UPLOADS_DIR / safe_filename
 
     with dest_path.open("wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
+
+    # Probe duration before queuing so over-limit clips never consume transcription credits
+    probed_duration = 0.0
+    try:
+        probe = await probe_media(dest_path)
+        probed_duration = max(0.0, float(probe.get("duration") or 0.0))
+    except Exception:
+        logger.warning("Could not pre-probe upload duration for %s", project_id)
+
+    clip_min = probed_duration / 60.0
+    if probed_duration > 0.0 and clip_min > remaining_min + 0.08:
+        try:
+            dest_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise HTTPException(
+            status_code=402,
+            detail={
+                "code": "QUOTA_EXCEEDED",
+                "error_message": (
+                    f"This clip is {clip_min:.1f} min, but you have {remaining_min:.1f} "
+                    "caption min remaining. Upgrade your plan to process it."
+                ),
+                "clipMinutes": round(clip_min, 2),
+                "remainingMinutes": round(remaining_min, 2),
+                "minutesLimit": minutes_limit,
+            },
+        )
 
     project_title = title or Path(file.filename or "Untitled").stem
     record = ProjectRecord(
@@ -663,6 +710,7 @@ async def create_project(
         media_type=media_type,
         media_filename=safe_filename,
         media_url=f"/uploads/{safe_filename}",
+        duration=probed_duration,
         language=language,
         script_mode=scriptMode,
         target_language=targetLanguage,
