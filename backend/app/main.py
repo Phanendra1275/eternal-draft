@@ -6,7 +6,7 @@ import shutil
 import time
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import AuthUser, get_current_user
 from app.config import EXPORTS_DIR, TEMP_DIR, UPLOADS_DIR, settings
 from app.database import (
+    AsyncSessionLocal,
     BillingOrderRecord,
     ProjectRecord,
     UsageRecord,
@@ -102,13 +103,84 @@ async def _cleanup_old_files(max_age_seconds: float) -> None:
                 pass
 
 
+def _as_utc(dt: Optional[datetime]) -> Optional[datetime]:
+    if dt is None:
+        return None
+    return dt if dt.tzinfo is not None else dt.replace(tzinfo=timezone.utc)
+
+
+def _project_expires_at(rec: ProjectRecord) -> datetime:
+    if rec.expires_at is not None:
+        return _as_utc(rec.expires_at)  # type: ignore[return-value]
+    base = _as_utc(rec.created_at) or datetime.now(timezone.utc)
+    return base + timedelta(days=int(settings.project_retention_days))
+
+
+def _delete_project_files(project_id: str, media_filename: Optional[str]) -> None:
+    if media_filename:
+        try:
+            uploads_root = UPLOADS_DIR.resolve()
+            media_path = (UPLOADS_DIR / media_filename).resolve()
+            if media_path.parent == uploads_root and media_path.is_file():
+                media_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+    try:
+        (UPLOADS_DIR / "thumbs" / f"{project_id}.jpg").unlink(missing_ok=True)
+    except OSError:
+        pass
+    prefix = project_id[:8]
+    if prefix and EXPORTS_DIR.exists():
+        for pattern in (f"eternaldraft-{prefix}-*.mp4", f"eternalcut-{prefix}-*.mp4"):
+            for export_file in EXPORTS_DIR.glob(pattern):
+                try:
+                    export_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+
+
+async def _purge_expired_projects(db: Optional[AsyncSession] = None) -> int:
+    """Remove projects past their 10-day expiration along with their media/thumbs/exports."""
+    now = datetime.now(timezone.utc)
+    if db is None:
+        async with AsyncSessionLocal() as session:
+            return await _purge_expired_projects(session)
+    rows = (await db.scalars(select(ProjectRecord))).all()
+    expired = [r for r in rows if _project_expires_at(r) <= now]
+    if not expired:
+        return 0
+    to_remove_files = [(r.id, r.media_filename) for r in expired]
+    for r in expired:
+        await db.delete(r)
+    await db.commit()
+    for pid, fname in to_remove_files:
+        _delete_project_files(pid, fname)
+    return len(expired)
+
+
+def _attach_project_timestamps(data: ProjectData, rec: ProjectRecord) -> ProjectData:
+    expires = _project_expires_at(rec)
+    created = _as_utc(rec.created_at)
+    updated = _as_utc(rec.updated_at)
+    data.createdAt = created.isoformat() if created else None
+    data.updatedAt = updated.isoformat() if updated else None
+    data.expiresAt = expires.isoformat()
+    return data
+
+
 async def _periodic_cleanup_loop() -> None:
-    max_age = max(300.0, float(settings.file_retention_hours) * 3600.0)
+    max_age = max(
+        300.0,
+        float(settings.project_retention_days) * 86400.0,
+        float(settings.file_retention_hours) * 3600.0,
+    )
     # Run initial cleanup only in containerized/tmp mode to avoid deleting local dev demos
     if os.name == "posix" or os.getenv("STORAGE_DIR"):
+        await _purge_expired_projects()
         await _cleanup_old_files(max_age)
     while True:
         await asyncio.sleep(1800)
+        await _purge_expired_projects()
         if os.name == "posix" or os.getenv("STORAGE_DIR"):
             await _cleanup_old_files(max_age)
 
@@ -612,6 +684,8 @@ async def list_projects(
     user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await _purge_expired_projects(db)
+    now = datetime.now(timezone.utc)
     rows = (
         await db.scalars(
             select(ProjectRecord)
@@ -624,6 +698,9 @@ async def list_projects(
     ).all()
     results = []
     for r in rows:
+        exp = _project_expires_at(r)
+        if exp <= now:
+            continue
         thumb_file = UPLOADS_DIR / "thumbs" / f"{r.id}.jpg"
         aspect = "1:1" if r.media_type == "audio" else "9:16"
         if r.data_json:
@@ -632,6 +709,8 @@ async def list_projects(
                 aspect = parsed.get("styleConfig", {}).get("aspectRatio") or aspect
             except Exception:
                 pass
+        created_utc = _as_utc(r.created_at)
+        updated_utc = _as_utc(r.updated_at)
         results.append(
             {
                 "projectId": r.id,
@@ -643,8 +722,10 @@ async def list_projects(
                 "status": r.status,
                 "step": r.step,
                 "progress": r.progress,
-                "createdAt": r.created_at.isoformat() if r.created_at else None,
-                "updatedAt": r.updated_at.isoformat() if r.updated_at else None,
+                "createdAt": created_utc.isoformat() if created_utc else None,
+                "updatedAt": updated_utc.isoformat() if updated_utc else None,
+                "expiresAt": exp.isoformat(),
+                "retentionDays": int(settings.project_retention_days),
                 "thumbnailUrl": f"/uploads/thumbs/{r.id}.jpg" if thumb_file.exists() else None,
                 "aspectRatio": aspect,
             }
@@ -729,6 +810,7 @@ async def create_project(
         )
 
     project_title = title or Path(file.filename or "Untitled").stem
+    now_utc = datetime.now(timezone.utc)
     record = ProjectRecord(
         id=project_id,
         user_id=user.id,
@@ -743,6 +825,9 @@ async def create_project(
         status="queued",
         step="Queued",
         progress=5,
+        created_at=now_utc,
+        updated_at=now_utc,
+        expires_at=now_utc + timedelta(days=int(settings.project_retention_days)),
     )
     db.add(record)
     await db.commit()
@@ -779,11 +864,22 @@ async def get_project(
     db: AsyncSession = Depends(get_db),
 ):
     rec = await _require_project(db, project_id, user)
+    if _project_expires_at(rec) <= datetime.now(timezone.utc):
+        fname = rec.media_filename
+        await db.delete(rec)
+        await db.commit()
+        _delete_project_files(project_id, fname)
+        raise HTTPException(
+            status_code=410,
+            detail="This project expired after 10 days and was removed.",
+        )
     if rec.status != "ready":
         raise HTTPException(status_code=409, detail=f"Project is {rec.status} ({rec.step})")
+    if rec.expires_at is None:
+        rec.expires_at = _project_expires_at(rec)
     rec.updated_at = datetime.now(timezone.utc)
     await db.commit()
-    return ProjectData.model_validate_json(rec.data_json)
+    return _attach_project_timestamps(ProjectData.model_validate_json(rec.data_json), rec)
 
 
 @app.delete("/api/projects/{project_id}")
@@ -797,34 +893,7 @@ async def delete_project(
     media_filename = rec.media_filename
     await db.delete(rec)
     await db.commit()
-
-    # Remove uploaded media file (guarded inside UPLOADS_DIR)
-    if media_filename:
-        try:
-            uploads_root = UPLOADS_DIR.resolve()
-            media_path = (UPLOADS_DIR / media_filename).resolve()
-            if media_path.parent == uploads_root and media_path.is_file():
-                media_path.unlink(missing_ok=True)
-        except OSError:
-            pass
-
-    # Remove generated cover thumbnail
-    try:
-        thumb_path = UPLOADS_DIR / "thumbs" / f"{project_id}.jpg"
-        thumb_path.unlink(missing_ok=True)
-    except OSError:
-        pass
-
-    # Remove any exported files tied to this project
-    prefix = project_id[:8]
-    if prefix and EXPORTS_DIR.exists():
-        for pattern in (f"eternaldraft-{prefix}-*.mp4", f"eternalcut-{prefix}-*.mp4"):
-            for export_file in EXPORTS_DIR.glob(pattern):
-                try:
-                    export_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
-
+    _delete_project_files(project_id, media_filename)
     return {"ok": True, "projectId": project_id}
 
 
@@ -848,9 +917,12 @@ async def update_project(
     if payload.styleConfig is not None:
         data.styleConfig = payload.styleConfig
 
+    if rec.expires_at is None:
+        rec.expires_at = _project_expires_at(rec)
+    rec.updated_at = datetime.now(timezone.utc)
     rec.data_json = data.model_dump_json()
     await db.commit()
-    return data
+    return _attach_project_timestamps(data, rec)
 
 
 @app.post("/api/projects/{project_id}/reprocess-language", response_model=ProjectData)
@@ -916,11 +988,14 @@ async def reprocess_language(
 
     data.scriptMode = effective_script
     data.targetLanguage = targetLanguage
+    if rec.expires_at is None:
+        rec.expires_at = _project_expires_at(rec)
+    rec.updated_at = datetime.now(timezone.utc)
     rec.script_mode = effective_script
     rec.target_language = targetLanguage
     rec.data_json = data.model_dump_json()
     await db.commit()
-    return data
+    return _attach_project_timestamps(data, rec)
 
 
 @app.post("/api/projects/{project_id}/restore-media")
@@ -960,6 +1035,19 @@ async def restore_project_media(
         try:
             parsed = ProjectData.model_validate_json(dataJson)
             parsed.mediaUrl = media_url
+            now_utc = datetime.now(timezone.utc)
+            created_utc = now_utc
+            if parsed.createdAt:
+                try:
+                    created_utc = _as_utc(datetime.fromisoformat(parsed.createdAt.replace("Z", "+00:00"))) or now_utc
+                except ValueError:
+                    created_utc = now_utc
+            expires_utc = created_utc + timedelta(days=int(settings.project_retention_days))
+            if parsed.expiresAt:
+                try:
+                    expires_utc = _as_utc(datetime.fromisoformat(parsed.expiresAt.replace("Z", "+00:00"))) or expires_utc
+                except ValueError:
+                    pass
             db.add(
                 ProjectRecord(
                     id=project_id,
@@ -976,6 +1064,9 @@ async def restore_project_media(
                     status="ready",
                     step="Ready",
                     progress=100,
+                    created_at=created_utc,
+                    updated_at=now_utc,
+                    expires_at=expires_utc,
                 )
             )
             await db.commit()

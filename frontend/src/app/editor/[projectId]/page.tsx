@@ -6,6 +6,7 @@ import { Player, PlayerRef } from "@remotion/player";
 import {
   ArrowLeft,
   Check,
+  Clock,
   Download,
   FileCode2,
   Film,
@@ -39,7 +40,13 @@ import {
   startExportWithMedia,
 } from "@/lib/api";
 import { apiUrl, hasLiveBackend } from "@/lib/config";
-import { resolveExportMediaSource } from "@/lib/mediaStore";
+import { idbDeleteMedia, idbGetMedia, resolveExportMediaSource } from "@/lib/mediaStore";
+import {
+  deleteProjectSnapshot,
+  formatRetentionCountdown,
+  getProjectSnapshot,
+  saveProjectSnapshot,
+} from "@/lib/projectVault";
 import {
   buildSrtContent,
   downloadTextFile,
@@ -170,6 +177,22 @@ export default function EditorPage({
 
   const [isSaving, setIsSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "offline">("idle");
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const initialLoadDoneRef = useRef(false);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const fallbackBlobUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => {
+      window.clearInterval(id);
+      if (fallbackBlobUrlRef.current) {
+        URL.revokeObjectURL(fallbackBlobUrlRef.current);
+        fallbackBlobUrlRef.current = null;
+      }
+    };
+  }, []);
   const [isExporting, setIsExporting] = useState(false);
   const [exportJobId, setExportJobId] = useState<string | null>(null);
   const [exportStatus, setExportStatus] = useState<ExportStatusResponse | null>(null);
@@ -211,23 +234,91 @@ export default function EditorPage({
   const [mediaTransform, setMediaTransform] = useState<MediaTransform>(DEFAULT_MEDIA_TRANSFORM);
 
   useEffect(() => {
-    fetchProject(projectId)
-      .then((data) => {
-        setProject(data);
-        setLanguageDraft(resolveLanguagePreset(data.language, data.scriptMode));
-        setScriptDraft(data.scriptMode);
-        if (data.targetLanguage) setTargetLangDraft(data.targetLanguage);
-        if (data.styleConfig.mediaTransform) {
-          setMediaTransform({ ...DEFAULT_MEDIA_TRANSFORM, ...data.styleConfig.mediaTransform });
+    let cancelled = false;
+    initialLoadDoneRef.current = false;
+
+    const applyLoaded = (data: ProjectData) => {
+      setProject(data);
+      setLanguageDraft(resolveLanguagePreset(data.language, data.scriptMode));
+      setScriptDraft(data.scriptMode);
+      if (data.targetLanguage) setTargetLangDraft(data.targetLanguage);
+      if (data.styleConfig.mediaTransform) {
+        setMediaTransform({ ...DEFAULT_MEDIA_TRANSFORM, ...data.styleConfig.mediaTransform });
+      }
+      loadGoogleFont(data.styleConfig.fontFamily);
+      setLoading(false);
+      window.setTimeout(() => {
+        initialLoadDoneRef.current = true;
+      }, 250);
+    };
+
+    (async () => {
+      try {
+        const data = await fetchProject(projectId);
+        if (cancelled) return;
+        applyLoaded(data);
+        setSaveStatus("saved");
+        void saveProjectSnapshot(data);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        if (err instanceof ApiError && err.status === 410) {
+          void deleteProjectSnapshot(projectId);
+          void idbDeleteMedia(projectId);
+          setError("This project expired after 10 days and has been removed.");
+          setLoading(false);
+          return;
         }
-        loadGoogleFont(data.styleConfig.fontFamily);
-        setLoading(false);
-      })
-      .catch((err: unknown) => {
+        const snapshot = await getProjectSnapshot(projectId);
+        if (cancelled) return;
+        if (snapshot) {
+          const cachedFile = await idbGetMedia(projectId).catch(() => null);
+          if (cancelled) return;
+          let restoredMediaUrl = snapshot.mediaUrl;
+          if (cachedFile) {
+            if (fallbackBlobUrlRef.current) {
+              URL.revokeObjectURL(fallbackBlobUrlRef.current);
+            }
+            restoredMediaUrl = URL.createObjectURL(cachedFile);
+            fallbackBlobUrlRef.current = restoredMediaUrl;
+          }
+          applyLoaded({ ...snapshot, mediaUrl: restoredMediaUrl });
+          setSaveStatus("offline");
+          return;
+        }
         setError(err instanceof Error ? err.message : "Failed to load project");
         setLoading(false);
-      });
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [projectId]);
+
+  // Debounced auto-save to browser vault + backend sync
+  useEffect(() => {
+    if (!project || !initialLoadDoneRef.current) return;
+    setSaveStatus("saving");
+    if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
+    autoSaveTimerRef.current = window.setTimeout(async () => {
+      autoSaveTimerRef.current = null;
+      await saveProjectSnapshot(project).catch(() => {});
+      try {
+        await saveProject(projectId, {
+          title: project.title,
+          words: project.words,
+          silences: project.silences,
+          styleConfig: project.styleConfig,
+        });
+        setSaveStatus("saved");
+      } catch {
+        setSaveStatus("offline");
+      }
+    }, 850);
+    return () => {
+      if (autoSaveTimerRef.current !== null) window.clearTimeout(autoSaveTimerRef.current);
+    };
+  }, [project, projectId]);
 
   const durationInFrames = Math.max(FPS, Math.ceil((project?.duration || 8) * FPS));
 
@@ -564,16 +655,25 @@ export default function EditorPage({
   const handleSave = async (override?: ProjectData) => {
     const target = override || project;
     if (!target) return;
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
     setIsSaving(true);
+    setSaveStatus("saving");
     try {
+      await saveProjectSnapshot(target).catch(() => {});
       await saveProject(projectId, {
         title: target.title,
         words: target.words,
         silences: target.silences,
         styleConfig: target.styleConfig,
       });
+      setSaveStatus("saved");
       setSavedNotice(true);
       setTimeout(() => setSavedNotice(false), 1600);
+    } catch {
+      setSaveStatus("offline");
     } finally {
       setIsSaving(false);
     }
@@ -1488,8 +1588,44 @@ export default function EditorPage({
               onBlur={() => handleSave()}
               className="bg-transparent text-sm font-semibold text-slate-900 dark:text-white focus:outline-none truncate max-w-[200px]"
             />
-            <div className="text-[10px] text-slate-500 dark:text-zinc-500">Free plan</div>
+            <div className="flex items-center gap-1.5 text-[10px] text-slate-500 dark:text-zinc-500">
+              <span>Free plan</span>
+              <span>·</span>
+              <span
+                className={
+                  saveStatus === "offline"
+                    ? "text-amber-600 dark:text-amber-400"
+                    : saveStatus === "saving"
+                      ? "text-[#0369A1] dark:text-[#49B0EA]"
+                      : "text-emerald-600 dark:text-emerald-400"
+                }
+              >
+                {saveStatus === "saving"
+                  ? "Saving..."
+                  : saveStatus === "offline"
+                    ? "Saved locally"
+                    : "Saved"}
+              </span>
+            </div>
           </div>
+          {(() => {
+            const retention = formatRetentionCountdown(project.expiresAt, project.createdAt, nowMs);
+            const toneClass =
+              retention.tone === "urgent"
+                ? "border-red-500/35 bg-red-500/10 text-red-700 dark:border-red-500/40 dark:bg-red-500/15 dark:text-red-300"
+                : retention.tone === "soon"
+                  ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300"
+                  : "border-slate-200 bg-slate-100 text-slate-600 dark:border-white/10 dark:bg-[#111315] dark:text-zinc-300";
+            return (
+              <span
+                title="Projects are kept for 10 days before automatic deletion"
+                className={`hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono tabular-nums whitespace-nowrap ${toneClass}`}
+              >
+                <Clock className="w-2.5 h-2.5 shrink-0" />
+                {retention.label}
+              </span>
+            );
+          })()}
           <button
             type="button"
             onClick={() => handleSave()}

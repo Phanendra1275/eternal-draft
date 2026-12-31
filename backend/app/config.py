@@ -37,7 +37,8 @@ class Settings(BaseSettings):
     supabase_publishable_key: str = ""
     free_tier_minutes: float = 2.0
     free_tier_autotrim_minutes: float = 2.0
-    file_retention_hours: float = 6.0
+    project_retention_days: int = 10
+    file_retention_hours: float = 240.0  # 10 days to match project retention timer
     remotion_concurrency: int = 1
 
     # Razorpay billing (optional until test/live keys are configured)

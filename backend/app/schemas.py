@@ -70,6 +70,9 @@ class ProjectData(BaseModel):
     words: list[WordItem] = Field(default_factory=list)
     silences: list[SilenceItem] = Field(default_factory=list)
     styleConfig: StyleConfig = Field(default_factory=StyleConfig)
+    createdAt: Optional[str] = None
+    updatedAt: Optional[str] = None
+    expiresAt: Optional[str] = None
 
 
 class ProjectUpdatePayload(BaseModel):

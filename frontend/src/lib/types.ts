@@ -85,6 +85,9 @@ export interface ProjectData {
   words: WordItem[];
   silences: SilenceItem[];
   styleConfig: StyleConfig;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  expiresAt?: string | null;
 }
 
 export interface JobStatusResponse {
@@ -107,6 +110,8 @@ export interface ProjectSummary {
   progress: number;
   createdAt?: string | null;
   updatedAt?: string | null;
+  expiresAt?: string | null;
+  retentionDays?: number;
   thumbnailUrl?: string | null;
   aspectRatio?: AspectRatio;
 }

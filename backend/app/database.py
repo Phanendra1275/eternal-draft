@@ -38,6 +38,9 @@ class ProjectRecord(Base):
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
     )
+    expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
 
 class UsageRecord(Base):
@@ -156,10 +159,20 @@ def _ensure_billing_order_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE billing_orders ADD COLUMN {name} {ddl}"))
 
 
+def _ensure_project_expires_column(conn) -> None:
+    """Ensure expires_at column exists on existing projects tables without dropping data."""
+    if "expires_at" in {col["name"] for col in inspect(conn).get_columns("projects")}:
+        return
+    col_type = "TIMESTAMPTZ" if conn.dialect.name == "postgresql" else "DATETIME"
+    conn.execute(text(f"ALTER TABLE projects ADD COLUMN expires_at {col_type}"))
+    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_projects_expires_at ON projects (expires_at)"))
+
+
 async def init_db() -> None:
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         await conn.run_sync(_add_project_owner_column)
+        await conn.run_sync(_ensure_project_expires_column)
         await conn.run_sync(_ensure_usage_billing_columns)
         await conn.run_sync(_ensure_billing_order_columns)
 

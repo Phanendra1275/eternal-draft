@@ -101,6 +101,22 @@ export async function idbGetMedia(projectId: string): Promise<File | null> {
   });
 }
 
+export async function idbDeleteMedia(projectId: string): Promise<void> {
+  memoryMediaMap.delete(projectId);
+  const db = await openDb();
+  if (!db) return;
+  await new Promise<void>((resolve) => {
+    try {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      tx.objectStore(STORE_NAME).delete(projectId);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
 /**
  * Resolve a guaranteed CORS-safe local File/Blob for canvas export:
  * 1. In-memory File/Blob

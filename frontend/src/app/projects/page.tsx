@@ -1,9 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Clock, Flag, Loader2, Trash2, UploadCloud, X } from "lucide-react";
-import { deleteProject, fetchUsage, listProjects } from "@/lib/api";
+import { ApiError, deleteProject, fetchUsage, listProjects } from "@/lib/api";
+import { idbDeleteMedia } from "@/lib/mediaStore";
+import {
+  PROJECT_RETENTION_DAYS,
+  deleteProjectSnapshot,
+  formatRetentionCountdown,
+  listProjectSnapshots,
+  mergeProjectSummaries,
+} from "@/lib/projectVault";
 import { ProjectSummary } from "@/lib/types";
 import { UploadDropzone } from "@/components/landing/UploadDropzone";
 import { useLockedNotice } from "@/components/LockedBetaToast";
@@ -47,19 +55,46 @@ export default function ProjectsPage() {
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  const serverIdsRef = useRef<Set<string>>(new Set());
   const { notifyLocked, toastNode } = useLockedNotice();
 
   useEffect(() => {
-    listProjects()
-      .then(setProjects)
-      .catch((err: unknown) =>
-        setLoadError(err instanceof Error ? err.message : "Failed to load projects")
-      )
-      .finally(() => setLoadingProjects(false));
+    const id = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.allSettled([listProjects(), listProjectSnapshots()])
+      .then(([serverRes, localRes]) => {
+        if (cancelled) return;
+        const localItems = localRes.status === "fulfilled" ? localRes.value : [];
+        if (serverRes.status === "fulfilled") {
+          serverIdsRef.current = new Set(serverRes.value.map((item) => item.projectId));
+          setProjects(mergeProjectSummaries(serverRes.value, localItems));
+        } else if (localItems.length > 0) {
+          serverIdsRef.current = new Set();
+          setProjects(mergeProjectSummaries([], localItems));
+        } else {
+          const reason = serverRes.reason;
+          setLoadError(reason instanceof Error ? reason.message : "Failed to load projects");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProjects(false);
+      });
     fetchUsage()
-      .then(setUsage)
+      .then((u) => {
+        if (!cancelled) setUsage(u);
+      })
       .catch(() => {})
-      .finally(() => setLoadingUsage(false));
+      .finally(() => {
+        if (!cancelled) setLoadingUsage(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -78,9 +113,22 @@ export default function ProjectsPage() {
     if (!deleteTarget || isDeleting) return;
     setIsDeleting(true);
     setDeleteError(null);
+    const targetId = deleteTarget.projectId;
     try {
-      await deleteProject(deleteTarget.projectId);
-      setProjects((prev) => prev.filter((item) => item.projectId !== deleteTarget.projectId));
+      if (serverIdsRef.current.has(targetId)) {
+        try {
+          await deleteProject(targetId);
+        } catch (err) {
+          const missingOnServer =
+            err instanceof ApiError && (err.status === 404 || err.status === 410);
+          if (!missingOnServer) throw err;
+        }
+        serverIdsRef.current.delete(targetId);
+      } else {
+        await deleteProject(targetId).catch(() => {});
+      }
+      await Promise.allSettled([deleteProjectSnapshot(targetId), idbDeleteMedia(targetId)]);
+      setProjects((prev) => prev.filter((item) => item.projectId !== targetId));
       setDeleteTarget(null);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete project");
@@ -284,7 +332,15 @@ export default function ProjectsPage() {
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {projects.map((p) => (
+              {projects.map((p) => {
+                const retention = formatRetentionCountdown(p.expiresAt, p.createdAt, nowMs);
+                const retentionClass =
+                  retention.tone === "urgent"
+                    ? "bg-red-950/85 border-red-400/50 text-red-200"
+                    : retention.tone === "soon"
+                      ? "bg-amber-950/80 border-amber-400/40 text-amber-200"
+                      : "bg-black/65 border-white/15 text-sky-200";
+                return (
                 <div
                   key={p.projectId}
                   className="group relative aspect-[9/14] rounded-2xl border border-slate-200 dark:border-white/10 hover:border-[#0284C7] dark:hover:border-[#49B0EA]/60 bg-slate-900 dark:bg-black overflow-hidden transition shadow-sm hover:shadow-md dark:shadow-none"
@@ -306,8 +362,17 @@ export default function ProjectsPage() {
                     ) : (
                       <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(73,176,234,0.22),transparent_65%)]" />
                     )}
-                    <div className="absolute top-3 left-3 z-10 px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm border border-white/15 text-[9px] font-mono-label uppercase text-white">
-                      {p.language}
+                    <div className="absolute top-3 left-3 right-11 z-10 flex flex-col items-start gap-1.5">
+                      <div className="px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm border border-white/15 text-[9px] font-mono-label uppercase text-white">
+                        {p.language}
+                      </div>
+                      <div
+                        title={`Auto-deletes after ${PROJECT_RETENTION_DAYS} days`}
+                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded backdrop-blur-sm border text-[9px] font-mono tabular-nums ${retentionClass}`}
+                      >
+                        <Clock className="w-2.5 h-2.5 shrink-0" />
+                        {retention.label}
+                      </div>
                     </div>
                     <div className="relative z-10 space-y-1.5">
                       <div className="text-xs font-bold text-white truncate drop-shadow">
@@ -345,7 +410,8 @@ export default function ProjectsPage() {
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -353,8 +419,9 @@ export default function ProjectsPage() {
 
       {/* Footer Disclaimer */}
       <footer className="max-w-6xl w-full mx-auto px-6 py-6 text-center text-[11px] text-slate-500 dark:text-zinc-600">
-        All your captions, media and project data are stored locally on this device. Deleting the
-        media or clearing browser storage removes your projects — export anything you want to keep.
+        Projects are automatically saved to your account and backed up in this browser for{" "}
+        {PROJECT_RETENTION_DAYS} days with a live countdown timer. Once expired, projects and
+        temporary media are automatically removed — export anything you want to keep.
       </footer>
 
       {/* Upload Modal */}
