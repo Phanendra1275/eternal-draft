@@ -26,6 +26,7 @@ import {
   Tiro_Telugu,
 } from "next/font/google";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { SupportChatbot } from "@/components/SupportChatbot";
 import "./globals.css";
 
 const notoSansTelugu = Noto_Sans_Telugu({
@@ -260,7 +261,10 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen antialiased selection:bg-[#0369A1] selection:text-white dark:selection:bg-[#49B0EA] dark:selection:text-[#05080F]" suppressHydrationWarning>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider>
+          {children}
+          <SupportChatbot />
+        </ThemeProvider>
       </body>
     </html>
   );

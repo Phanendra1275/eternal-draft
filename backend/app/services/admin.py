@@ -80,6 +80,14 @@ DEFAULT_RATE_LIMIT_RULES: tuple[dict[str, Any], ...] = (
         "window_seconds": 60,
         "enabled": True,
     },
+    {
+        "rule_key": "support_chat",
+        "label": "Help Chatbot",
+        "description": "Public product assistant messages per IP",
+        "max_requests": 25,
+        "window_seconds": 60,
+        "enabled": True,
+    },
 )
 
 

@@ -47,7 +47,10 @@ from app.schemas import (
     PromoRedeemRequest,
     PromoRedeemResponse,
     StyleConfig,
+    SupportChatRequest,
+    SupportChatResponse,
 )
+from app.services.assistant import generate_support_reply
 from app.services.admin import (
     check_daily_usage_limit,
     compute_admin_overview,
@@ -421,6 +424,19 @@ async def _claimable_project(
     if not valid or (rec and rec.user_id != user.id):
         raise HTTPException(status_code=404, detail="Project not found")
     return rec
+
+
+@app.post("/api/assistant/chat", response_model=SupportChatResponse)
+async def assistant_chat(
+    payload: SupportChatRequest,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+):
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    await rate_limiter.check("support_chat", client_ip, db)
+    reply, source, suggestions = await generate_support_reply(payload.message, payload.history)
+    return SupportChatResponse(reply=reply, source=source, suggestions=suggestions)
 
 
 @app.get("/api/usage")

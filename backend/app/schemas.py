@@ -198,3 +198,19 @@ class AdminRateLimitRuleUpdate(BaseModel):
     maxRequests: int = Field(ge=1, le=100000)
     windowSeconds: int = Field(ge=1, le=86400)
     enabled: bool = True
+
+
+class SupportChatMessage(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=1500)
+
+
+class SupportChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=800)
+    history: list[SupportChatMessage] = Field(default_factory=list, max_length=12)
+
+
+class SupportChatResponse(BaseModel):
+    reply: str
+    source: Literal["gemini", "groq", "kb"]
+    suggestions: list[str] = Field(default_factory=list)

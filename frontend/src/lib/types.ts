@@ -402,3 +402,14 @@ export interface AdminOverviewResponse {
   systemHealth: AdminSystemHealth;
   databaseHealth: AdminDatabaseHealth;
 }
+
+export interface SupportChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface SupportChatResponse {
+  reply: string;
+  source: "gemini" | "groq" | "kb";
+  suggestions: string[];
+}

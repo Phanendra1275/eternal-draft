@@ -23,6 +23,8 @@ import {
   ScriptMode,
   SilenceItem,
   StyleConfig,
+  SupportChatMessage,
+  SupportChatResponse,
   WordItem,
 } from "./types";
 
@@ -458,5 +460,18 @@ export async function purgeExpiredProjectsAdmin(): Promise<{ ok: boolean; purged
     method: "POST",
   });
   if (!res.ok) throw await parseError(res, "Failed to purge expired projects");
+  return res.json();
+}
+
+export async function sendSupportChat(payload: {
+  message: string;
+  history: SupportChatMessage[];
+}): Promise<SupportChatResponse> {
+  const res = await fetch(apiUrl("/api/assistant/chat"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res, "Assistant is temporarily busy");
   return res.json();
 }
