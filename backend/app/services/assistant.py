@@ -51,7 +51,7 @@ def _build_pricing_summary() -> str:
 def _build_system_prompt() -> str:
     pricing_block = _build_pricing_summary()
     retention_days = int(settings.project_retention_days or 10)
-    return f"""You are **Draft Assistant**, the friendly, concise built-in help assistant for **Eternal Draft** (an AI Video Captions & Auto-Trim Studio web app).
+    return f"""You are **Darling**, the friendly, concise built-in help assistant for **Eternal Draft** (an AI Video Captions & Auto-Trim Studio web app).
 
 Rules:
 1. Answer ONLY questions about Eternal Draft (pricing, plans, features, templates, languages, Auto-Trim, exports, project saving/retention, accounts, billing/payments, themes, troubleshooting, privacy/terms).
@@ -227,7 +227,7 @@ def _kb_fallback(message: str) -> str:
         )
 
     return (
-        "Hi! I'm **Draft Assistant** — I can help with everything in **Eternal Draft**:\n"
+        "Hi! I'm **Darling** — I can help with everything in **Eternal Draft**:\n"
         "- **Plans & Pricing** (Free ₹0 up to Editor MAX ₹599/mo, plus ₹9 Feel It & ₹49 Week Pass)\n"
         "- **18 Languages & Romanized Scripts** (Hinglish, Telugish, Tanglish & more)\n"
         "- **53+ Caption Templates**, **AI Auto-Trim**, and **1080p/2K/4K/SRT Exports**\n"

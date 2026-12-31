@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, MessageSquare, RotateCcw, Send, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, MessageSquare, RotateCcw, Send, X } from "lucide-react";
 import { sendSupportChat } from "@/lib/api";
 import { SupportChatMessage } from "@/lib/types";
 
@@ -23,7 +23,7 @@ const WELCOME_MESSAGE: UiMessage = {
   id: "welcome",
   role: "assistant",
   content:
-    "Hi! I'm **Draft Assistant**. Ask me anything about **Eternal Draft** — pricing plans, languages, templates, Auto-Trim, 4K exports, or project saving.",
+    "Hi! I'm **Darling**. Ask me anything about **Eternal Draft** — pricing plans, languages, templates, Auto-Trim, 4K exports, or project saving.",
   suggestions: STARTER_SUGGESTIONS,
 };
 
@@ -200,8 +200,8 @@ export const SupportChatbot: React.FC = () => {
           role: "assistant",
           content:
             err instanceof Error
-              ? `Sorry, I couldn't reach the assistant right now (${err.message}). You can check **/pricing** for all plans and details!`
-              : "Sorry, I couldn't reach the assistant right now. Visit **/pricing** for plans and details!",
+              ? `Sorry, I couldn't reach Darling right now (${err.message}). You can check **/pricing** for all plans and details!`
+              : "Sorry, I couldn't reach Darling right now. Visit **/pricing** for plans and details!",
           suggestions: ["Compare all pricing plans", "What's in the Free plan?"],
         },
       ]);
@@ -221,7 +221,7 @@ export const SupportChatbot: React.FC = () => {
       {open && (
         <div
           role="dialog"
-          aria-label="Draft Assistant Chatbot"
+          aria-label="Darling Chatbot"
           className="pointer-events-auto w-[calc(100vw-2rem)] sm:w-[375px] h-[min(560px,calc(100vh-6.5rem))] rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#0F1114] shadow-2xl flex flex-col overflow-hidden"
         >
           {/* Header */}
@@ -230,15 +230,14 @@ export const SupportChatbot: React.FC = () => {
               <div className="relative shrink-0">
                 <img
                   src="/eternal-draft-icon.png"
-                  alt="Eternal Draft"
+                  alt="Darling"
                   className="w-8 h-8 rounded-lg object-cover border border-slate-200 dark:border-white/10"
                 />
                 <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white dark:ring-[#111315]" />
               </div>
               <div className="min-w-0">
-                <div className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate flex items-center gap-1.5">
-                  Draft Assistant
-                  <Sparkles className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA] shrink-0" />
+                <div className="text-sm font-bold text-slate-900 dark:text-white leading-tight truncate">
+                  Darling
                 </div>
                 <div className="text-[10px] font-mono text-slate-500 dark:text-zinc-400">
                   Pricing · Features · Help
@@ -376,8 +375,7 @@ export const SupportChatbot: React.FC = () => {
           }}
           className="pointer-events-auto hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#111315]/95 backdrop-blur-md shadow-lg text-[11px] font-medium text-slate-700 dark:text-zinc-200 hover:border-[#0369A1]/40 dark:hover:border-[#49B0EA]/40 transition cursor-pointer"
         >
-          <Sparkles className="w-3 h-3 text-[#0369A1] dark:text-[#49B0EA]" />
-          Ask about pricing &amp; features
+          Ask Darling about pricing &amp; features
         </button>
       )}
 
@@ -388,7 +386,7 @@ export const SupportChatbot: React.FC = () => {
           setDismissedHint(true);
           setOpen((v) => !v);
         }}
-        aria-label={open ? "Close Draft Assistant" : "Open Draft Assistant"}
+        aria-label={open ? "Close Darling" : "Open Darling"}
         className="pointer-events-auto w-12 h-12 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] shadow-xl flex items-center justify-center transition-transform hover:scale-105 active:scale-95 cursor-pointer"
       >
         {open ? <X className="w-5 h-5" /> : <MessageSquare className="w-5 h-5" />}
