@@ -10,7 +10,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
@@ -831,9 +831,11 @@ async def razorpay_webhook(
 
 @app.get("/api/projects")
 async def list_projects(
+    response: Response,
     user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
     await _purge_expired_projects(db)
     now = datetime.now(timezone.utc)
     rows = (
@@ -1022,9 +1024,11 @@ async def get_project_status(
 @app.get("/api/projects/{project_id}", response_model=ProjectData)
 async def get_project(
     project_id: str,
+    response: Response,
     user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    response.headers["Cache-Control"] = "private, no-store"
     rec = await _require_project(db, project_id, user)
     if _project_expires_at(rec) <= datetime.now(timezone.utc):
         fname = rec.media_filename

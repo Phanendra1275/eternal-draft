@@ -5,6 +5,7 @@ import Link from "next/link";
 import { CreditCard, FileText, FolderKanban, History, LogOut, Moon, Shield, ShieldCheck, Sun } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
 import { fetchAdminAccess } from "@/lib/api";
+import { clearInMemoryMedia } from "@/lib/mediaStore";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useUser } from "@/lib/supabase/useUser";
 
@@ -21,6 +22,7 @@ export const WorkspaceAvatarMenu: React.FC<WorkspaceAvatarMenuProps> = () => {
   const wrapRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    setIsAdmin(false);
     if (!open || !user?.id) return;
     if (adminCheckedForRef.current === user.id) return;
     adminCheckedForRef.current = user.id;
@@ -48,6 +50,9 @@ export const WorkspaceAvatarMenu: React.FC<WorkspaceAvatarMenuProps> = () => {
   }, [open]);
 
   const handleSignOut = async () => {
+    clearInMemoryMedia();
+    setIsAdmin(false);
+    adminCheckedForRef.current = null;
     // "local" ends this browser's session only, not the user's other devices
     await getSupabaseBrowserClient()?.auth.signOut({ scope: "local" });
     window.location.assign("/");

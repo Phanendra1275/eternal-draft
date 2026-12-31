@@ -6,7 +6,7 @@ export const PROJECT_RETENTION_MS = PROJECT_RETENTION_DAYS * 24 * 60 * 60 * 1000
 
 const DB_NAME = "eternaldraft-project-vault";
 const STORE_NAME = "snapshots";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 interface VaultEntry {
   key: string; // `${userId}:${projectId}`
@@ -18,14 +18,19 @@ interface VaultEntry {
   expiresAt: string;
 }
 
-async function resolveVaultUserId(): Promise<string> {
+async function resolveVaultUserId(explicitUserId?: string | null): Promise<string | null> {
+  if (explicitUserId && explicitUserId.trim() && explicitUserId.trim() !== "local") {
+    return explicitUserId.trim();
+  }
   try {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase) return "local";
+    if (!supabase) return null;
     const { data } = await supabase.auth.getSession();
-    return data.session?.user?.id || "local";
+    const uid = data.session?.user?.id?.trim() || "";
+    if (!uid || uid === "local") return null;
+    return uid;
   } catch {
-    return "local";
+    return null;
   }
 }
 
@@ -36,8 +41,12 @@ function openVaultDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     try {
       const req = window.indexedDB.open(DB_NAME, DB_VERSION);
-      req.onupgradeneeded = () => {
+      req.onupgradeneeded = (event) => {
         const db = req.result;
+        // v2 enforces strict per-user isolation; wipe any legacy v1/shared "local:*" snapshots.
+        if (event.oldVersion < 2 && db.objectStoreNames.contains(STORE_NAME)) {
+          db.deleteObjectStore(STORE_NAME);
+        }
         if (!db.objectStoreNames.contains(STORE_NAME)) {
           db.createObjectStore(STORE_NAME, { keyPath: "key" });
         }
@@ -108,10 +117,16 @@ function buildVaultKey(userId: string, projectId: string): string {
   return `${userId}:${projectId}`;
 }
 
-export async function saveProjectSnapshot(project: ProjectData): Promise<ProjectData> {
+export async function saveProjectSnapshot(
+  project: ProjectData,
+  explicitUserId?: string | null
+): Promise<ProjectData> {
   const now = new Date();
   const nowIso = now.toISOString();
-  const userId = await resolveVaultUserId();
+  const userId = await resolveVaultUserId(explicitUserId);
+  if (!userId) {
+    return project;
+  }
   const key = buildVaultKey(userId, project.projectId);
 
   const db = await openVaultDb();
@@ -174,10 +189,14 @@ export async function saveProjectSnapshot(project: ProjectData): Promise<Project
   return stamped;
 }
 
-export async function getProjectSnapshot(projectId: string): Promise<ProjectData | null> {
+export async function getProjectSnapshot(
+  projectId: string,
+  explicitUserId?: string | null
+): Promise<ProjectData | null> {
   const db = await openVaultDb();
   if (!db) return null;
-  const userId = await resolveVaultUserId();
+  const userId = await resolveVaultUserId(explicitUserId);
+  if (!userId) return null;
   const key = buildVaultKey(userId, projectId);
 
   const entry = await new Promise<VaultEntry | null>((resolve) => {
@@ -191,10 +210,10 @@ export async function getProjectSnapshot(projectId: string): Promise<ProjectData
     }
   });
 
-  if (!entry) return null;
+  if (!entry || entry.userId !== userId) return null;
   const expMs = getProjectExpiryMs(entry);
   if (expMs !== null && expMs <= Date.now()) {
-    await deleteProjectSnapshot(projectId);
+    await deleteProjectSnapshot(projectId, userId);
     return null;
   }
   return {
@@ -205,10 +224,13 @@ export async function getProjectSnapshot(projectId: string): Promise<ProjectData
   };
 }
 
-export async function listProjectSnapshots(): Promise<ProjectSummary[]> {
+export async function listProjectSnapshots(
+  explicitUserId?: string | null
+): Promise<ProjectSummary[]> {
   const db = await openVaultDb();
   if (!db) return [];
-  const userId = await resolveVaultUserId();
+  const userId = await resolveVaultUserId(explicitUserId);
+  if (!userId) return [];
   const nowMs = Date.now();
 
   const entries = await new Promise<VaultEntry[]>((resolve) => {
@@ -226,6 +248,10 @@ export async function listProjectSnapshots(): Promise<ProjectSummary[]> {
   const expiredKeys: string[] = [];
 
   for (const entry of entries) {
+    if (!entry.userId || entry.userId === "local") {
+      expiredKeys.push(entry.key);
+      continue;
+    }
     if (entry.userId !== userId) continue;
     const expMs = getProjectExpiryMs(entry);
     if (expMs !== null && expMs <= nowMs) {
@@ -264,10 +290,14 @@ export async function listProjectSnapshots(): Promise<ProjectSummary[]> {
   return valid;
 }
 
-export async function deleteProjectSnapshot(projectId: string): Promise<void> {
+export async function deleteProjectSnapshot(
+  projectId: string,
+  explicitUserId?: string | null
+): Promise<void> {
   const db = await openVaultDb();
   if (!db) return;
-  const userId = await resolveVaultUserId();
+  const userId = await resolveVaultUserId(explicitUserId);
+  if (!userId) return;
   const key = buildVaultKey(userId, projectId);
   await new Promise<void>((resolve) => {
     try {

@@ -13,6 +13,7 @@ import {
   mergeProjectSummaries,
 } from "@/lib/projectVault";
 import { ProjectSummary } from "@/lib/types";
+import { useUser } from "@/lib/supabase/useUser";
 import { UploadDropzone } from "@/components/landing/UploadDropzone";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 import { WorkspaceFeedbackModal } from "@/components/WorkspaceFeedbackModal";
@@ -42,6 +43,8 @@ function formatRelativeTime(iso?: string | null): string {
 }
 
 export default function ProjectsPage() {
+  const user = useUser();
+  const activeUserId = user?.id ?? null;
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -66,7 +69,17 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.allSettled([listProjects(), listProjectSnapshots()])
+    // Clear previous account's items immediately on mount/account switch.
+    setProjects([]);
+    serverIdsRef.current.clear();
+    setLoadError(null);
+    setLoadingProjects(true);
+    setLoadingUsage(true);
+
+    Promise.allSettled([
+      listProjects(),
+      activeUserId ? listProjectSnapshots(activeUserId) : Promise.resolve([]),
+    ])
       .then(([serverRes, localRes]) => {
         if (cancelled) return;
         const localItems = localRes.status === "fulfilled" ? localRes.value : [];
@@ -95,7 +108,7 @@ export default function ProjectsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [activeUserId]);
 
   useEffect(() => {
     if (!deleteTarget) return;
@@ -127,7 +140,10 @@ export default function ProjectsPage() {
       } else {
         await deleteProject(targetId).catch(() => {});
       }
-      await Promise.allSettled([deleteProjectSnapshot(targetId), idbDeleteMedia(targetId)]);
+      await Promise.allSettled([
+        deleteProjectSnapshot(targetId, activeUserId),
+        idbDeleteMedia(targetId),
+      ]);
       setProjects((prev) => prev.filter((item) => item.projectId !== targetId));
       setDeleteTarget(null);
     } catch (err) {

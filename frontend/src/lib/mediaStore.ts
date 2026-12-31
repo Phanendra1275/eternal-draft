@@ -101,6 +101,10 @@ export async function idbGetMedia(projectId: string): Promise<File | null> {
   });
 }
 
+export function clearInMemoryMedia(): void {
+  memoryMediaMap.clear();
+}
+
 export async function idbDeleteMedia(projectId: string): Promise<void> {
   memoryMediaMap.delete(projectId);
   const db = await openDb();
