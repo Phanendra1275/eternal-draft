@@ -305,7 +305,7 @@ export const HeroSection: React.FC = () => {
   };
 
   return (
-    <section className="relative overflow-hidden bg-[#F5F7FA] dark:bg-[#0B0D0F] pt-32 sm:pt-36 pb-16 sm:pb-24 px-4 sm:px-6 border-b border-slate-200/80 dark:border-white/[0.06]">
+    <section className="relative overflow-hidden bg-[#F5F7FA] dark:bg-[#0B0D0F] pt-24 sm:pt-36 pb-12 sm:pb-24 px-4 sm:px-6 border-b border-slate-200/80 dark:border-white/[0.06]">
       {/* Subtle Architectural Hairline Grid */}
       <div
         aria-hidden="true"
@@ -330,7 +330,7 @@ export const HeroSection: React.FC = () => {
         </div>
 
         {/* Display Headline with Hand-Drawn Loop + NLE Selection Bounding Box */}
-        <h1 className="text-[40px] sm:text-[60px] lg:text-[74px] font-bold tracking-[-0.045em] leading-[1.06] text-slate-900 dark:text-[#F4F6F8] mb-6 select-none">
+        <h1 className="text-[32px] min-[400px]:text-[38px] sm:text-[60px] lg:text-[74px] font-bold tracking-[-0.045em] leading-[1.08] sm:leading-[1.06] text-slate-900 dark:text-[#F4F6F8] mb-5 sm:mb-6 select-none">
           <span className="inline-flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-4">
             <span>Human-Grade</span>
             <span className="relative inline-block px-2 sm:px-3 text-[#0369A1] dark:text-[#49B0EA]">
@@ -354,7 +354,7 @@ export const HeroSection: React.FC = () => {
 
           <br />
 
-          <span className="relative inline-block mt-2 sm:mt-3 px-4 sm:px-6 py-1 sm:py-1.5 border border-slate-500/70 dark:border-white/55">
+          <span className="relative inline-block mt-2 sm:mt-3 px-3 sm:px-6 py-1 sm:py-1.5 border border-slate-500/70 dark:border-white/55">
             <span
               aria-hidden="true"
               className="absolute -top-[4px] -left-[4px] w-[7px] h-[7px] bg-[#F5F7FA] dark:bg-[#0B0D0F] border border-slate-600 dark:border-white/80"
@@ -622,7 +622,7 @@ export const HeroSection: React.FC = () => {
                           type="button"
                           disabled={isUploading}
                           onClick={() => setAspectRatio(r.id)}
-                          className={`h-7 rounded-md border text-[10px] font-mono font-semibold transition cursor-pointer ${
+                          className={`h-8 sm:h-7 rounded-md border text-[10px] font-mono font-semibold transition cursor-pointer ${
                             aspectRatio === r.id
                               ? "border-[#0369A1] bg-sky-600/12 text-[#0369A1] dark:border-[#49B0EA] dark:bg-[#49B0EA]/18 dark:text-[#87D2FA]"
                               : "border-slate-200 dark:border-white/[0.1] bg-white dark:bg-[#0B0D0F] text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"

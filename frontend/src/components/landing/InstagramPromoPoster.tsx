@@ -68,7 +68,7 @@ export const InstagramPromoPoster: React.FC<InstagramPromoPosterProps> = ({
       className={`${contained ? "max-w-5xl mx-auto px-4 sm:px-6" : "w-full"} ${className}`}
     >
       {/* Obsidian Satin Silk Stage (keeps rich reference contrast in both light & dark modes) */}
-      <div className="relative overflow-hidden rounded-[28px] sm:rounded-[34px] bg-[#050608] border border-slate-300/60 dark:border-white/[0.08] px-5 sm:px-10 md:px-14 py-16 sm:py-24 shadow-[0_30px_80px_-28px_rgba(15,23,42,0.35)] dark:shadow-[0_34px_90px_-30px_rgba(0,0,0,0.85)]">
+      <div className="relative overflow-hidden rounded-[24px] sm:rounded-[34px] bg-[#050608] border border-slate-300/60 dark:border-white/[0.08] px-4 sm:px-10 md:px-14 py-10 sm:py-24 shadow-[0_30px_80px_-28px_rgba(15,23,42,0.35)] dark:shadow-[0_34px_90px_-30px_rgba(0,0,0,0.85)]">
         {/* Photorealistic Dark Silk Texture */}
         <img
           src="/silk-backdrop.jpg"
@@ -94,7 +94,7 @@ export const InstagramPromoPoster: React.FC<InstagramPromoPosterProps> = ({
           href={INSTAGRAM_URL}
           target="_blank"
           rel="noopener noreferrer"
-          className="group relative z-10 mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-8 md:gap-4 w-full max-w-[760px] rounded-[24px] sm:rounded-[28px] px-7 sm:px-10 py-8 sm:py-10 bg-[linear-gradient(108deg,#19A8F6_0%,#1D7DF7_58%,#4F5AF6_100%)] ring-1 ring-white/25 transition-transform duration-300 ease-out hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+          className="group relative z-10 mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6 md:gap-4 w-full max-w-[760px] rounded-[22px] sm:rounded-[28px] px-5 sm:px-10 py-7 sm:py-10 bg-[linear-gradient(108deg,#19A8F6_0%,#1D7DF7_58%,#4F5AF6_100%)] ring-1 ring-white/25 transition-transform duration-300 ease-out hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
           style={{
             boxShadow:
               "0 24px 64px -16px rgba(24, 128, 248, 0.62), inset 0 1px 0 rgba(255,255,255,0.34)",
@@ -155,15 +155,15 @@ export const InstagramPromoPoster: React.FC<InstagramPromoPosterProps> = ({
 
             {/* Large Floating 3D Instagram Badge (Left of QR) */}
             <FloatingIgTile
-              className="-left-2 sm:left-1 top-1 md:-top-4 z-30 transition-transform duration-500 ease-out group-hover:-translate-y-1.5 group-hover:-translate-x-1"
-              sizeClass="w-[68px] h-[68px] sm:w-[82px] sm:h-[82px] rounded-[20px] sm:rounded-[24px]"
-              iconClass="w-9 h-9 sm:w-11 sm:h-11"
+              className="left-0 sm:left-1 top-2 md:-top-4 z-30 transition-transform duration-500 ease-out group-hover:-translate-y-1.5 group-hover:-translate-x-1"
+              sizeClass="w-[56px] h-[56px] sm:w-[82px] sm:h-[82px] rounded-[16px] sm:rounded-[24px]"
+              iconClass="w-7 h-7 sm:w-11 sm:h-11"
               transformStyle="perspective(760px) rotateZ(-14deg) rotateY(18deg) rotateX(10deg)"
             />
 
             {/* Hero 3D Extruded White QR Code Tile */}
             <div
-              className="relative z-20 md:mr-14 w-[166px] h-[166px] sm:w-[196px] sm:h-[196px] rounded-[26px] sm:rounded-[30px] p-3 sm:p-3.5 bg-gradient-to-br from-white via-[#F9FBFF] to-[#E8F0FF] transition-transform duration-500 ease-out [transform:perspective(860px)_rotateZ(-9deg)_rotateY(-12deg)_rotateX(10deg)] group-hover:[transform:perspective(860px)_rotateZ(-6deg)_rotateY(-6deg)_rotateX(6deg)_translateY(-4px)]"
+              className="relative z-20 ml-8 sm:ml-0 md:mr-14 w-[144px] h-[144px] sm:w-[196px] sm:h-[196px] rounded-[22px] sm:rounded-[30px] p-2.5 sm:p-3.5 bg-gradient-to-br from-white via-[#F9FBFF] to-[#E8F0FF] transition-transform duration-500 ease-out [transform:perspective(860px)_rotateZ(-9deg)_rotateY(-12deg)_rotateX(10deg)] group-hover:[transform:perspective(860px)_rotateZ(-6deg)_rotateY(-6deg)_rotateX(6deg)_translateY(-4px)]"
               style={{
                 boxShadow: [
                   "4px 5px 0 #DCE7FF",

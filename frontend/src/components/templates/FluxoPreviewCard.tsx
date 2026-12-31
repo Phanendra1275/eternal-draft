@@ -63,13 +63,13 @@ export const FluxoPreviewGlyph: React.FC<{ tpl: FluxoTemplateMeta; compact?: boo
       );
     case "fc-hand-wiggle":
       return (
-        <div style={{ fontFamily: FONT_CAVEAT, fontSize: 17 * s }} className="font-bold text-white whitespace-nowrap">
+        <div style={{ fontFamily: FONT_CAVEAT, fontSize: 15 * s }} className="font-bold text-white text-center leading-tight max-w-full">
           salpie algorithm views
         </div>
       );
     case "fc-hand-underline":
       return (
-        <div style={{ fontFamily: FONT_CAVEAT, fontSize: 17 * s }} className="font-bold text-white whitespace-nowrap">
+        <div style={{ fontFamily: FONT_CAVEAT, fontSize: 14 * s }} className="font-bold text-white text-center leading-tight max-w-full">
           salpie{" "}
           <span className="relative inline-block">
             algorithm
@@ -82,14 +82,14 @@ export const FluxoPreviewGlyph: React.FC<{ tpl: FluxoTemplateMeta; compact?: boo
       );
     case "fc-red-signature":
       return (
-        <div className="relative flex items-center justify-center">
-          <span style={{ fontFamily: FONT_ANTON, fontSize: 18 * s }} className="text-[#DC2626] whitespace-nowrap">
+        <div className="relative flex items-center justify-center max-w-full">
+          <span style={{ fontFamily: FONT_ANTON, fontSize: 15 * s }} className="text-[#DC2626] text-center leading-tight">
             BUT YOU NEED TO
           </span>
           <span
             style={{
               fontFamily: FONT_SCRIPT,
-              fontSize: 22 * s,
+              fontSize: 20 * s,
               textShadow: "0 0 8px rgba(255,255,255,0.4)",
             }}
             className="absolute text-white translate-y-2 -rotate-3 whitespace-nowrap"
@@ -268,8 +268,8 @@ export const FluxoPreviewGlyph: React.FC<{ tpl: FluxoTemplateMeta; compact?: boo
       );
     case "fc-yellow-signature":
       return (
-        <div className="relative flex items-center justify-center">
-          <span style={{ fontFamily: FONT_ANTON, fontSize: 22 * s }} className="text-[#FDE047] whitespace-nowrap">
+        <div className="relative flex items-center justify-center max-w-full">
+          <span style={{ fontFamily: FONT_ANTON, fontSize: 19 * s }} className="text-[#FDE047] text-center leading-tight">
             I&apos;M BACK
           </span>
           <span

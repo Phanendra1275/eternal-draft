@@ -61,7 +61,7 @@ export const LanguageShowcaseSection: React.FC = () => {
       : `${activeLang.romanLabel} · ${activeLang.nativeLabel}`;
 
   return (
-    <section id="languages" className="max-w-6xl mx-auto px-6 py-24">
+    <section id="languages" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         {/* Left Column */}
         <div className="lg:col-span-7 space-y-6">
@@ -186,7 +186,7 @@ export const CreatorMarqueeSection: React.FC = () => {
         }
       `}</style>
 
-      <div className="max-w-6xl mx-auto px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A] mb-1.5">
             CREATOR WORKFLOWS
@@ -234,7 +234,7 @@ export const TemplatesShowcaseSection: React.FC = () => {
   const displayedPresets = showAll ? TXTFX_PRESETS : TXTFX_PRESETS.slice(0, 8);
 
   return (
-    <section id="templates" className="max-w-6xl mx-auto px-6 py-24 border-t border-slate-200 dark:border-white/5">
+    <section id="templates" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
         <div className="max-w-2xl space-y-3">
           <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A]">
@@ -260,17 +260,17 @@ export const TemplatesShowcaseSection: React.FC = () => {
       </div>
 
       {/* TXTFX Animated Cards (card chrome adapts to theme; inner preview stage stays black for white/glowing GIFs) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
         {displayedPresets.map((tpl) => (
           <Link
             key={tpl.id}
             href="/projects"
             className="group rounded-2xl border border-slate-200 dark:border-white/10 hover:border-[#0284C7]/60 dark:hover:border-[#49B0EA]/50 bg-white dark:bg-black p-4 flex flex-col justify-between gap-3 text-left transition shadow-xs dark:shadow-none"
           >
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-1.5 min-w-0">
               <span className="text-xs font-semibold text-slate-900 dark:text-white truncate">{tpl.name}</span>
-              <span className="px-2 py-0.5 rounded-full bg-sky-600/10 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] font-mono-label text-[9px] font-bold shrink-0">
-                Fully customizable
+              <span className="px-1.5 sm:px-2 py-0.5 rounded-full bg-sky-600/10 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] font-mono-label text-[8px] sm:text-[9px] font-bold shrink-0">
+                Custom
               </span>
             </div>
 
@@ -318,7 +318,7 @@ export const TemplatesShowcaseSection: React.FC = () => {
 
 export const ZeroPluginExportSection: React.FC = () => {
   return (
-    <section className="max-w-6xl mx-auto px-6 py-24 border-t border-slate-200 dark:border-white/5">
+    <section className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
         <div className="lg:col-span-6 space-y-5">
           <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A]">
@@ -405,7 +405,7 @@ export const AutoTrimSection: React.FC = () => {
   const [viewMode, setViewMode] = useState<"raw" | "clean">("clean");
 
   return (
-    <section id="autotrim" className="max-w-6xl mx-auto px-6 py-24 border-t border-slate-200 dark:border-white/5">
+    <section id="autotrim" className="max-w-6xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
         <div className="lg:col-span-5 space-y-5">
           <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A]">

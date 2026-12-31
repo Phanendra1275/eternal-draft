@@ -516,8 +516,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                   return (
                     <div
                       key={tpl.id}
-                      style={{ contentVisibility: "auto", containIntrinsicSize: "160px 88px" }}
-                      className="group relative text-left space-y-1.5"
+                      className="group relative text-left space-y-1.5 min-w-0"
                     >
                       <button
                         type="button"
@@ -579,14 +578,13 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                   <span>Signature Templates</span>
                   <span>{filteredFluxo.length} / {FLUXO_TEMPLATES.length}</span>
                 </div>
-                <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 gap-2.5">
                   {filteredFluxo.map((tpl) => {
                     const selected = styleConfig.templateId === tpl.id;
                     return (
                       <div
                         key={tpl.id}
-                        style={{ contentVisibility: "auto", containIntrinsicSize: "120px 175px" }}
-                        className="group relative text-left space-y-1.5"
+                        className="group relative text-left space-y-1.5 min-w-0"
                       >
                         <button
                           type="button"
@@ -664,7 +662,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                 <span>TXTFX Templates</span>
                 <span>{filteredTxtfx.length} / {TXTFX_PRESETS.length}</span>
               </div>
-              <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 gap-2.5">
               {/* All 22 TXTFX Presets with pure black GIF previews */}
               {filteredTxtfx.map((tpl) => {
                 const selected = styleConfig.templateId === tpl.id;
@@ -672,8 +670,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                 return (
                   <div
                     key={tpl.id}
-                    style={{ contentVisibility: "auto", containIntrinsicSize: "120px 110px" }}
-                    className="group relative text-left space-y-1.5"
+                    className="group relative text-left space-y-1.5 min-w-0"
                   >
                     <button
                       type="button"

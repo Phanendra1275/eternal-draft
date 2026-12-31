@@ -23,7 +23,7 @@ export const PromoPreviewGlyph: React.FC<{ tpl: PromoTemplateMeta; compact?: boo
   tpl,
   compact = false,
 }) => {
-  const s = compact ? 0.72 : 1.05;
+  const s = compact ? 0.64 : 1.05;
 
   switch (tpl.id) {
     case "pr-short-form":
@@ -157,7 +157,7 @@ export const PromoPreviewGlyph: React.FC<{ tpl: PromoTemplateMeta; compact?: boo
               fontSize: 18 * s,
               ...grad("linear-gradient(180deg,#E0E7FF,#A5B4FC,#7C3AED)", "drop-shadow(0 0 8px rgba(129,140,248,0.32))"),
             }}
-            className="italic whitespace-nowrap"
+            className="italic text-center leading-tight max-w-full"
           >
             TRANSITIONS
           </span>
@@ -188,10 +188,10 @@ export const PromoPreviewGlyph: React.FC<{ tpl: PromoTemplateMeta; compact?: boo
         <span
           style={{
             fontFamily: FONT_JAKARTA,
-            fontSize: 11 * s,
+            fontSize: 12 * s,
             ...grad("linear-gradient(90deg,#EC4899,#A855F7,#3B82F6)", "drop-shadow(0 0 8px rgba(168,85,247,0.3))"),
           }}
-          className="font-extrabold whitespace-nowrap tracking-tight"
+          className="font-extrabold text-center leading-tight tracking-tight max-w-full"
         >
           One thought. Infinite Possibilities
         </span>

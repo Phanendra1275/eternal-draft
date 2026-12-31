@@ -130,10 +130,10 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             : "p-1.5 bg-white/90 dark:bg-[#1B1D1F]/90 border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)]"
         }`}
       >
-        {/* 1. Left Brand Icon Slot — smoothly glides & collapses to 0 width when scrolled */}
+        {/* 1. Left Brand Icon Slot — hidden on tiny <430px phones, collapses cleanly on scroll */}
         <div
           aria-hidden={scrolled}
-          className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
+          className={`hidden min-[430px]:grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
             scrolled
               ? "grid-cols-[0fr] opacity-0 -translate-x-1 scale-95 mr-0 pointer-events-none"
               : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 mr-1.5 sm:mr-2.5"
@@ -181,10 +181,10 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             }}
           />
 
-          {/* Fluid Measured Active Pill Thumb (adapts seamlessly between compact Icon and wide Captioner) */}
+          {/* Fluid Measured Active Pill Thumb — bright crisp pill so exact #0F172B / #0284C7 logo colors shine in BOTH themes */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute rounded-full bg-slate-900 dark:bg-[#EAEAEA] shadow-[0_2px_10px_rgba(15,23,42,0.18)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.45)] transition-[transform,width,opacity,top,bottom] duration-[440ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[transform,width]`}
+            className={`pointer-events-none absolute rounded-full bg-white dark:bg-[#F1F5F9] ring-1 ring-slate-200/80 dark:ring-0 shadow-[0_2px_10px_rgba(15,23,43,0.12)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.45)] transition-[transform,width,opacity,top,bottom] duration-[440ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[transform,width]`}
             style={{
               left: 0,
               top: scrolled ? "2px" : "4px",
@@ -195,19 +195,22 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             }}
           />
 
-          {/* Left Slot: Eternal Draft → Home (/) */}
+          {/* Left Slot: Eternal Draft → Home (/) using exact logo colors (#0F172B + #0284C7) */}
           <Link
             ref={homeRef}
             href="/"
             onClick={() => setSelectedTab("home")}
             onMouseEnter={() => setHoveredTab("home")}
-            className={`relative z-10 px-3.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] tracking-[-0.015em] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
+            className={`relative z-10 px-2.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[12px] sm:text-[13px] tracking-[-0.02em] whitespace-nowrap transition-opacity duration-[320ms] ${FLUID_SPRING} active:scale-[0.95] ${
               selectedTab === "home"
-                ? "text-white dark:text-[#0B0D0F] font-semibold"
-                : "text-slate-600 hover:text-slate-900 dark:text-[#9CA1A7] dark:hover:text-white font-medium"
+                ? "font-bold opacity-100"
+                : "font-semibold opacity-75 hover:opacity-100"
             }`}
           >
-            Eternal Draft
+            <span className={selectedTab === "home" ? "text-[#0F172B]" : "text-[#0F172B] dark:text-[#E2E8F0]"}>
+              eternal
+            </span>
+            <span className="text-[#0284C7]">Draft</span>
           </Link>
 
           {/* Right Slot: Captioner → Studio (/projects) */}
@@ -216,10 +219,10 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             href="/projects"
             onClick={() => setSelectedTab("captioner")}
             onMouseEnter={() => setHoveredTab("captioner")}
-            className={`relative z-10 px-3.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
+            className={`relative z-10 px-2.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[12px] sm:text-[13px] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
               selectedTab === "captioner"
-                ? "text-white dark:text-[#0B0D0F] font-semibold"
-                : "text-slate-600 hover:text-slate-900 dark:text-[#9CA1A7] dark:hover:text-white font-medium"
+                ? "text-[#0F172B] font-bold"
+                : "text-[#0F172B]/70 hover:text-[#0F172B] dark:text-[#9CA1A7] dark:hover:text-white font-medium"
             }`}
           >
             Captioner
@@ -232,7 +235,7 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
           className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
             scrolled
               ? "grid-cols-[0fr] opacity-0 translate-x-1 scale-95 ml-0 pointer-events-none"
-              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 ml-2 sm:ml-3"
+              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 ml-1.5 sm:ml-3"
           }`}
         >
           <div className="min-w-0 overflow-hidden flex items-center gap-1.5">
@@ -242,21 +245,21 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
         </div>
       </div>
 
-      {/* Detached Theme Toggle — collapses smoothly so [ Icon | Captioner ] stays dead-center */}
+      {/* Detached Theme Toggle — visible on all screens, collapses smoothly on scroll */}
       <div
         aria-hidden={scrolled}
-        className={`pointer-events-auto hidden sm:grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
+        className={`pointer-events-auto grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
           mounted ? "translate-y-0" : "-translate-y-2"
         } ${
           scrolled
             ? "grid-cols-[0fr] ml-0 opacity-0 scale-75 pointer-events-none"
-            : "grid-cols-[1fr] ml-2 opacity-100 scale-100"
+            : "grid-cols-[1fr] ml-1.5 sm:ml-2 opacity-100 scale-100"
         }`}
       >
         <div className="min-w-0 overflow-hidden p-0.5">
           <ThemeToggle
             size="circle"
-            className="w-10 h-10 shrink-0 bg-white/90 dark:bg-[#1B1D1F]/90 backdrop-blur-xl border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)] transition-transform duration-250 hover:scale-105 active:scale-95"
+            className="w-9 h-9 sm:w-10 sm:h-10 shrink-0 bg-white/90 dark:bg-[#1B1D1F]/90 backdrop-blur-xl border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)] transition-transform duration-250 hover:scale-105 active:scale-95"
           />
         </div>
       </div>

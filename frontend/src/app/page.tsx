@@ -66,8 +66,8 @@ export default function HomePage() {
       <AutoTrimSection />
 
       {/* 8. Plans & Pricing Banner */}
-      <section className="max-w-5xl mx-auto px-6 py-24 border-t border-slate-200 dark:border-white/5">
-        <div className="rounded-[28px] border border-sky-600/25 dark:border-[#49B0EA]/25 bg-white/95 dark:bg-[#111315]/90 backdrop-blur-xl p-8 sm:p-12 text-center space-y-6 shadow-sm dark:shadow-none">
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
+        <div className="rounded-[24px] sm:rounded-[28px] border border-sky-600/25 dark:border-[#49B0EA]/25 bg-white/95 dark:bg-[#111315]/90 backdrop-blur-xl p-6 sm:p-12 text-center space-y-6 shadow-sm dark:shadow-none">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-600/10 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:text-[#49B0EA] font-mono-label text-[10px] uppercase tracking-[0.14em] font-bold">
             <Check className="w-3 h-3" />
             PLANS &amp; PRICING · LIVE
@@ -119,10 +119,10 @@ export default function HomePage() {
       <InstagramPromoPoster className="pb-24" />
 
       {/* 9. Founder Manifesto */}
-      <section className="py-24 border-t border-slate-200 dark:border-white/5">
-        <div className="max-w-6xl mx-auto px-6">
+      <section className="py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6">
           {/* Founder Manifesto Card */}
-          <div className="max-w-3xl mx-auto rounded-[28px] p-8 md:p-12 border border-sky-600/20 dark:border-[#49B0EA]/20 bg-white/95 dark:bg-[#111315]/85 backdrop-blur-xl space-y-5 shadow-sm dark:shadow-none">
+          <div className="max-w-3xl mx-auto rounded-[24px] sm:rounded-[28px] p-6 sm:p-8 md:p-12 border border-sky-600/20 dark:border-[#49B0EA]/20 bg-white/95 dark:bg-[#111315]/85 backdrop-blur-xl space-y-5 shadow-sm dark:shadow-none">
             <div className="font-mono-label text-[11px] uppercase tracking-[0.14em] text-[#0369A1] dark:text-[#49B0EA]">
               MANIFESTO
             </div>
@@ -149,7 +149,7 @@ export default function HomePage() {
       </section>
 
       {/* 10. Home FAQ Accordion */}
-      <section id="faq" className="max-w-3xl mx-auto px-6 py-20 border-t border-slate-200 dark:border-white/5">
+      <section id="faq" className="max-w-3xl mx-auto px-4 sm:px-6 py-16 sm:py-20 border-t border-slate-200 dark:border-white/5">
         <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A] mb-3">
           FAQ
         </div>
