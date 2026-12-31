@@ -5,7 +5,6 @@ import Link from "next/link";
 import { Check, Lock, Plus, X } from "lucide-react";
 import { HomeNavbar } from "@/components/landing/HomeNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
-import { InstagramPromoPoster } from "@/components/landing/InstagramPromoPoster";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 import {
   AutoTrimSection,
@@ -114,9 +113,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* 8b. Instagram Follow Promo Poster */}
-      <InstagramPromoPoster className="pb-24" />
 
       {/* 9. Founder Manifesto */}
       <section className="py-16 sm:py-24 border-t border-slate-200 dark:border-white/5">
