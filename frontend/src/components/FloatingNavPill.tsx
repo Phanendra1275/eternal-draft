@@ -130,29 +130,33 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             : "p-1.5 bg-white/90 dark:bg-[#1B1D1F]/90 border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)]"
         }`}
       >
-        {/* 1. Left Brand Wordmark Slot — smoothly glides & collapses to 0 width when scrolled */}
+        {/* 1. Left Brand Icon Slot — smoothly glides & collapses to 0 width when scrolled */}
         <div
           aria-hidden={scrolled}
           className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
             scrolled
               ? "grid-cols-[0fr] opacity-0 -translate-x-1 scale-95 mr-0 pointer-events-none"
-              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 mr-2 sm:mr-3"
+              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 mr-1.5 sm:mr-2.5"
           }`}
         >
           <div className="min-w-0 overflow-hidden">
             <Link
               href="/"
               tabIndex={scrolled ? -1 : undefined}
+              aria-label="Eternal Draft Home"
               onClick={() => setSelectedTab("home")}
-              className="group flex items-center pl-2.5 sm:pl-3.5 pr-0.5 font-bold text-[15px] tracking-[-0.025em] shrink-0 whitespace-nowrap transition-opacity duration-200 hover:opacity-90 active:scale-[0.97]"
+              className="group flex items-center pl-1.5 sm:pl-2 pr-0.5 shrink-0 transition-opacity duration-200 hover:opacity-90 active:scale-[0.94]"
             >
-              <span className="text-slate-900 dark:text-white">eternal</span>
-              <span className="text-[#0369A1] dark:text-[#49B0EA]">Draft</span>
+              <img
+                src="/eternal-draft-icon.png"
+                alt="Eternal Draft"
+                className={`w-7 h-7 rounded-full object-cover shrink-0 transition-transform duration-[380ms] ${FLUID_SPRING} group-hover:scale-105`}
+              />
             </Link>
           </div>
         </div>
 
-        {/* 2. Center Segmented Switch: [ Icon (/) | Captioner (/projects) ] */}
+        {/* 2. Center Segmented Switch: [ Eternal Draft (/) | Captioner (/projects) ] */}
         <nav
           ref={navRef}
           aria-label="Primary"
@@ -191,21 +195,19 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             }}
           />
 
-          {/* Left Slot: eternalDraft Icon → Home (/) */}
+          {/* Left Slot: Eternal Draft → Home (/) */}
           <Link
             ref={homeRef}
             href="/"
-            aria-label="eternalDraft Home"
-            title="Home"
             onClick={() => setSelectedTab("home")}
             onMouseEnter={() => setHoveredTab("home")}
-            className="group relative z-10 h-8 w-10 sm:w-11 rounded-full inline-flex items-center justify-center shrink-0 transition-transform duration-250 active:scale-[0.94]"
+            className={`relative z-10 px-3.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] tracking-[-0.015em] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
+              selectedTab === "home"
+                ? "text-white dark:text-[#0B0D0F] font-semibold"
+                : "text-slate-600 hover:text-slate-900 dark:text-[#9CA1A7] dark:hover:text-white font-medium"
+            }`}
           >
-            <img
-              src="/eternal-draft-icon.png"
-              alt=""
-              className={`w-5 h-5 rounded-[6px] object-cover shrink-0 transition-transform duration-[380ms] ${FLUID_SPRING} group-hover:scale-105`}
-            />
+            Eternal Draft
           </Link>
 
           {/* Right Slot: Captioner → Studio (/projects) */}
@@ -214,7 +216,7 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
             href="/projects"
             onClick={() => setSelectedTab("captioner")}
             onMouseEnter={() => setHoveredTab("captioner")}
-            className={`relative z-10 px-4 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
+            className={`relative z-10 px-3.5 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
               selectedTab === "captioner"
                 ? "text-white dark:text-[#0B0D0F] font-semibold"
                 : "text-slate-600 hover:text-slate-900 dark:text-[#9CA1A7] dark:hover:text-white font-medium"
