@@ -2,10 +2,10 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronDown } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useUser } from "@/lib/supabase/useUser";
 
-/** Marketing navbar: "Sign in" for guests, avatar shortcut to the studio when signed in. */
+/** Minimal capsule navbar action pill: "Sign In" for guests, avatar + "Studio" when signed in. */
 export const NavAccountPill: React.FC = () => {
   const user = useUser();
 
@@ -13,9 +13,10 @@ export const NavAccountPill: React.FC = () => {
     return (
       <Link
         href="/login"
-        className="hidden sm:inline-flex px-3 py-2 text-xs font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white transition"
+        className="group h-10 px-3 sm:px-5 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-[#2A2D30] dark:hover:bg-[#35393E] border border-slate-200/80 dark:border-white/[0.08] text-[12px] sm:text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1 sm:gap-1.5 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] whitespace-nowrap shrink-0"
       >
-        Sign in
+        <span>Sign In</span>
+        <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-300 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
       </Link>
     );
   }
@@ -28,21 +29,22 @@ export const NavAccountPill: React.FC = () => {
   return (
     <Link
       href="/projects"
-      className="hidden sm:inline-flex items-center gap-1.5 h-8 rounded-full border border-slate-200/90 dark:border-white/[0.14] bg-white/80 dark:bg-white/[0.03] hover:bg-slate-100 dark:hover:bg-white/[0.08] pl-1 pr-2 transition shrink-0"
-      title="Studio Projects"
+      className="group h-10 pl-1.5 pr-4 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-[#2A2D30] dark:hover:bg-[#35393E] border border-slate-200/80 dark:border-white/[0.08] text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-2 transition-all duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] whitespace-nowrap shrink-0"
+      title="Open Studio"
     >
       {avatarUrl ? (
         <img
           src={avatarUrl}
           alt={user.email ?? "Account"}
-          className="w-6 h-6 rounded-full object-cover shrink-0"
+          className="w-7 h-7 rounded-full object-cover shrink-0 transition-transform duration-300 group-hover:scale-105"
         />
       ) : (
-        <span className="w-6 h-6 rounded-full bg-sky-600/15 text-[#0369A1] dark:bg-[#49B0EA]/20 dark:text-[#87D2FA] text-[10px] font-bold flex items-center justify-center shrink-0">
+        <span className="w-7 h-7 rounded-full bg-slate-900 text-white dark:bg-[#EAEAEA] dark:text-[#0B0D0F] text-[11px] font-bold flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-105">
           {(user.email?.[0] ?? "E").toUpperCase()}
         </span>
       )}
-      <ChevronDown className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400 shrink-0" />
+      <span>Studio</span>
+      <ArrowUpRight className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-300 transition-transform duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-[1.5px] group-hover:-translate-y-[1.5px]" />
     </Link>
   );
 };
