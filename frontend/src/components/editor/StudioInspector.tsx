@@ -325,7 +325,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
       {subTab === "templates" ? (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Scope Row */}
-          <div className="px-4 py-3 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
+          <div className="px-3 py-2 sm:px-4 sm:py-3 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-white/[0.06] shrink-0">
             <div className="flex items-center gap-2">
               <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500">
                 APPLY TO
@@ -407,7 +407,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           )}
 
           {/* Preset Grid — Creator Motion (Motion Orbit) + 10 Pro Hook + 20 Signature + 22 TXTFX Templates */}
-          <div className="flex-1 overflow-y-auto p-4 space-y-5">
+          <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-4 sm:space-y-5">
             {totalMatchingTemplates === 0 && (
               <div className="py-10 text-center space-y-2">
                 <p className="text-xs text-slate-600 dark:text-zinc-400">
@@ -737,7 +737,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
           </div>
 
           {/* Bottom Search Bar */}
-          <div className="p-3 border-t border-slate-200 dark:border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#ECEFF4] dark:bg-[#08090A]">
+          <div className="p-2 sm:p-3 border-t border-slate-200 dark:border-white/[0.08] flex items-center gap-2 shrink-0 bg-[#ECEFF4] dark:bg-[#08090A]">
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input

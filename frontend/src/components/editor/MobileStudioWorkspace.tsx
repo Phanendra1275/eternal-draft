@@ -4,7 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Player, PlayerRef } from "@remotion/player";
 import {
+  ChevronDown,
   ChevronLeft,
+  ChevronUp,
   Download,
   Eye,
   EyeOff,
@@ -228,6 +230,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
 
   const [pxPerSecond, setPxPerSecond] = useState(110);
   const [activeSheet, setActiveSheet] = useState<SheetTab | null>(null);
+  const [sheetExpanded, setSheetExpanded] = useState(false);
   const [selectedVideoClip, setSelectedVideoClip] = useState(false);
   const [inlineEditWord, setInlineEditWord] = useState<WordItem | null>(null);
   const [inlineDraft, setInlineDraft] = useState("");
@@ -570,7 +573,11 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
   );
 
   const toggleSheet = (tab: SheetTab) => {
-    setActiveSheet((prev) => (prev === tab ? null : tab));
+    setActiveSheet((prev) => {
+      const next = prev === tab ? null : tab;
+      if (next === null || prev !== tab) setSheetExpanded(false);
+      return next;
+    });
     haptic(6);
   };
 
@@ -579,8 +586,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
     onSeek(Math.max(0, Math.min(safeDur, currentTime + dir * (1 / Math.max(1, fps)))));
   };
 
+  const isWideCanvas = project.styleConfig.aspectRatio === "16:9";
+
   return (
-    <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F6F9] dark:bg-[#07090D] text-slate-900 dark:text-zinc-100 select-none overscroll-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className="relative h-dvh w-screen overflow-hidden flex flex-col bg-[#F4F6F9] dark:bg-[#07090D] text-slate-900 dark:text-zinc-100 select-none overscroll-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       {/* 1. Compact Native App Top Bar (48px) */}
       <header className="h-12 shrink-0 px-2 border-b border-slate-200 dark:border-white/[0.08] bg-white/95 dark:bg-[#0A0D12]/95 backdrop-blur-xl flex items-center justify-between gap-1.5 z-30">
         <div className="flex items-center min-w-0">
@@ -640,8 +649,16 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
         </div>
       </header>
 
-      {/* 2. Upper Video Preview Stage (~44dvh) */}
-      <div className="h-[44dvh] min-h-[220px] max-h-[52dvh] shrink-0 studio-dot-grid relative flex items-center justify-center px-3 py-2.5 overflow-hidden">
+      {/* 2. Upper Video Preview Stage (yields room cleanly when a bottom sheet is open) */}
+      <div
+        className={`shrink-0 studio-dot-grid relative flex items-center justify-center px-3 py-2 overflow-hidden transition-[height] duration-200 ${
+          activeSheet
+            ? sheetExpanded
+              ? "h-[20dvh] min-h-[120px]"
+              : "h-[33dvh] min-h-[175px]"
+            : "h-[44dvh] min-h-[220px] max-h-[52dvh]"
+        }`}
+      >
         {/* Corner Floating Quick-Pills */}
         <button
           type="button"
@@ -711,7 +728,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
             onSelectWords([]);
             setSelectedVideoClip(false);
           }}
-          className="relative h-full rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/[0.12] shadow-[0_14px_34px_rgba(15,23,42,0.22)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.85)] bg-black"
+          className="relative rounded-xl overflow-hidden border border-slate-900/15 dark:border-white/[0.12] shadow-[0_14px_34px_rgba(15,23,42,0.22)] dark:shadow-[0_16px_42px_rgba(0,0,0,0.85)] bg-black"
           style={{
             backgroundColor: project.styleConfig.canvasBg || "#0b0b0d",
             aspectRatio:
@@ -723,7 +740,10 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                   : project.styleConfig.aspectRatio === "1:1"
                     ? "1 / 1"
                     : "16 / 9",
+            width: isWideCanvas && !sheetExpanded ? "100%" : "auto",
+            height: isWideCanvas && !sheetExpanded ? "auto" : "100%",
             maxWidth: "100%",
+            maxHeight: "100%",
           }}
         >
           <Player
@@ -836,7 +856,11 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
       </div>
 
       {/* 3. Native Mobile Center-Playhead Scrolling Timeline (CapCut / VN Style) */}
-      <div className="flex-1 min-h-[210px] relative bg-[#F4F6F9] dark:bg-[#07090D] overflow-hidden flex flex-col">
+      <div
+        className={`flex-1 relative bg-[#F4F6F9] dark:bg-[#07090D] overflow-hidden flex flex-col ${
+          activeSheet ? "min-h-0" : "min-h-[210px]"
+        }`}
+      >
         {/* Scrollable Track Area Wrapper */}
         <div className="flex-1 relative min-h-0 overflow-hidden flex flex-col">
         {/* Left-edge sticky mute speaker button centered vertically over V1 lane */}
@@ -1147,42 +1171,80 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           </div>
         )}
 
-        {/* 5. Half-Height Glass Bottom Sheet */}
-        {activeSheet && (
-          <div className="absolute inset-x-0 bottom-0 z-40 h-[min(46dvh,100%)] rounded-t-2xl border-t border-slate-200 dark:border-white/15 bg-white/97 dark:bg-[#0C1016]/96 backdrop-blur-2xl shadow-[0_-18px_48px_rgba(15,23,42,0.18)] dark:shadow-[0_-18px_48px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden">
-            {/* Drag Handle Pill + Header */}
-            <div className="shrink-0 px-4 pt-2 pb-2 border-b border-slate-200 dark:border-white/[0.07] flex flex-col items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setActiveSheet(null)}
-                aria-label="Close panel"
-                className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25"
-              />
-              <div className="w-full flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider font-mono-label text-slate-800 dark:text-zinc-200">
-                  {activeSheet === "captions"
-                    ? "Captions"
-                    : activeSheet === "templates"
-                      ? "Templates"
-                      : activeSheet === "style"
-                        ? "Style & Fonts"
-                        : activeSheet === "autotrim"
-                          ? "Auto Trim"
-                          : activeSheet === "transform"
-                            ? "Transform & Crop"
-                            : "Media & Frame"}
-                </span>
+      </div>
+
+      {/* 5. Expandable Glass Bottom Sheet (anchored between preview stage and tab bar, never trapped in timeline) */}
+      {activeSheet && (
+        <div
+          style={{
+            top: sheetExpanded
+              ? "calc(env(safe-area-inset-top) + 48px + max(20dvh, 120px))"
+              : "calc(env(safe-area-inset-top) + 48px + max(33dvh, 175px))",
+            bottom: "calc(58px + env(safe-area-inset-bottom))",
+          }}
+          className="absolute inset-x-0 z-40 rounded-t-2xl border-t border-slate-200 dark:border-white/15 bg-white/98 dark:bg-[#0C1016]/98 backdrop-blur-2xl shadow-[0_-18px_48px_rgba(15,23,42,0.18)] dark:shadow-[0_-18px_48px_rgba(0,0,0,0.8)] flex flex-col overflow-hidden transition-[top] duration-200"
+        >
+          {/* Drag Handle Pill + Compact Header */}
+          <div className="shrink-0 px-3.5 pt-1.5 pb-1.5 border-b border-slate-200 dark:border-white/[0.07] flex flex-col items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setSheetExpanded((v) => !v);
+                haptic(6);
+              }}
+              aria-label={sheetExpanded ? "Collapse panel" : "Expand panel"}
+              className="w-12 h-3 flex items-center justify-center"
+            >
+              <span className="w-10 h-1 rounded-full bg-slate-300 dark:bg-white/25" />
+            </button>
+            <div className="w-full flex items-center justify-between gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider font-mono-label text-slate-800 dark:text-zinc-200">
+                {activeSheet === "captions"
+                  ? "Captions"
+                  : activeSheet === "templates"
+                    ? "Templates"
+                    : activeSheet === "style"
+                      ? "Style & Fonts"
+                      : activeSheet === "autotrim"
+                        ? "Auto Trim"
+                        : activeSheet === "transform"
+                          ? "Transform & Crop"
+                          : "Media & Frame"}
+              </span>
+              <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setActiveSheet(null)}
+                  onClick={() => {
+                    setSheetExpanded((v) => !v);
+                    haptic(6);
+                  }}
+                  aria-label={sheetExpanded ? "Shrink sheet" : "Expand sheet"}
+                  className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-zinc-300 flex items-center justify-center"
+                >
+                  {sheetExpanded ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSheet(null);
+                    setSheetExpanded(false);
+                  }}
+                  aria-label="Close panel"
                   className="w-7 h-7 rounded-full bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-zinc-300 flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
+          </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain">
+          <div
+            className={
+              activeSheet === "templates" || activeSheet === "style" || activeSheet === "transform"
+                ? "flex-1 min-h-0 flex flex-col overflow-hidden"
+                : "flex-1 min-h-0 overflow-y-auto overscroll-contain"
+            }
+          >
               {activeSheet === "templates" && (
                 <StudioInspector
                   railTab="text"
@@ -1518,8 +1580,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
               )}
             </div>
           </div>
-        )}
-      </div>
+      )}
 
       {/* 6. Native Bottom App Tab Bar (58px, frosted glass) */}
       <nav
