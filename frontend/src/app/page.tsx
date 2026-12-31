@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Lock, Plus, X } from "lucide-react";
 import { HomeNavbar } from "@/components/landing/HomeNavbar";
 import { HeroSection } from "@/components/landing/HeroSection";
+import { NewYear2027Banner } from "@/components/landing/NewYear2027Banner";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 import {
   AutoTrimSection,
@@ -46,6 +47,9 @@ export default function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 overflow-x-hidden">
+      {/* New Year 2027 5-Second Welcome Banner */}
+      <NewYear2027Banner />
+
       {/* 1. Centered Floating Capsule Navbar */}
       <HomeNavbar />
 
