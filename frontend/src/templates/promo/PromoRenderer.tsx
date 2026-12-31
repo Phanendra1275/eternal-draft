@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { getFontCssStack, hasTeluguScript, isTeluguFont, resolveTeluguAwareFont } from "@/lib/fonts";
 import { StyleConfig, WordItem } from "@/lib/types";
 import { PromoTemplateId } from "./types";
 
@@ -17,12 +18,12 @@ interface PromoRendererProps {
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 
-const FONT_INTER = `"Inter", "Plus Jakarta Sans", sans-serif`;
-const FONT_ARCHIVO = `"Archivo Black", "Montserrat", sans-serif`;
-const FONT_ANTON = `"Anton", "Bebas Neue", sans-serif`;
-const FONT_PLAYFAIR = `"Playfair Display", Georgia, serif`;
-const FONT_SCRIPT = `"Pinyon Script", "Great Vibes", cursive`;
-const FONT_JAKARTA = `"Plus Jakarta Sans", "Inter", sans-serif`;
+const BASE_FONT_INTER = `"Inter", "Plus Jakarta Sans", sans-serif`;
+const BASE_FONT_ARCHIVO = `"Archivo Black", "Montserrat", sans-serif`;
+const BASE_FONT_ANTON = `"Anton", "Bebas Neue", sans-serif`;
+const BASE_FONT_PLAYFAIR = `"Playfair Display", Georgia, serif`;
+const BASE_FONT_SCRIPT = `"Pinyon Script", "Great Vibes", cursive`;
+const BASE_FONT_JAKARTA = `"Plus Jakarta Sans", "Inter", sans-serif`;
 
 // Clean 2-line split [topLine, heroLine]
 function splitTwoLine(words: string[]): [string, string] {
@@ -137,6 +138,15 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
   const words = line.map((w) => w.text);
   const [top, hero] = splitTwoLine(words);
   const full = words.join(" ");
+  const isTelugu = hasTeluguScript(full);
+  const customTelugu = isTeluguFont(styleConfig.fontFamily) ? getFontCssStack(styleConfig.fontFamily) : null;
+  const FONT_INTER = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_INTER;
+  const FONT_ARCHIVO = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_ARCHIVO;
+  const FONT_ANTON = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_ANTON;
+  const FONT_PLAYFAIR = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "serif", isTelugu) || BASE_FONT_PLAYFAIR;
+  const FONT_SCRIPT = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "script", isTelugu) || BASE_FONT_SCRIPT;
+  const FONT_JAKARTA = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_JAKARTA;
+  const up = (s: string) => (isTelugu ? s : s.toUpperCase());
 
   const wrap = (children: React.ReactNode) => (
     <div
@@ -322,19 +332,21 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
               transform: `translateY(${slideY(0, 8)}px)`,
             }}
           >
+            {top && (
             <span
               style={{
                 fontFamily: FONT_INTER,
                 fontWeight: 800,
                 fontStyle: "italic",
-                fontSize: fit(top || "NONSTOP", 0.58, 0.62),
+                fontSize: fit(top, 0.58, 0.62),
                 letterSpacing: "0.06em",
                 color: "#FFFFFF",
                 textShadow: `0 0 ${Math.round(g * 0.5)}px rgba(255,255,255,0.28), 0 2px 8px rgba(0,0,0,0.75)`,
               }}
             >
-              {(top || "NONSTOP").toUpperCase()}
+              {up(top)}
             </span>
+            )}
             <span
               style={{
                 color: "#34D399",
@@ -359,7 +371,7 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
               ),
             }}
           >
-            {hero.toUpperCase()}
+            {up(hero)}
           </span>
         </div>
       );

@@ -1233,16 +1233,13 @@ export function drawTemplateCaptionOverlay(
         font: string,
         sizePx: number,
         yy: number,
-        colorTop: string,
-        colorBot: string,
+        stops: string[],
         glowCol: string,
         italic = false,
-        weight = "900"
+        weight = "900",
+        horizontal = false
       ) => {
         if (!txt) return;
-        const grad = ctx.createLinearGradient(cx, yy - sizePx * 0.55, cx, yy + sizePx * 0.55);
-        grad.addColorStop(0, colorTop);
-        grad.addColorStop(1, colorBot);
         ctx.save();
         ctx.translate(cx, yy);
         const sc = 0.88 + 0.12 * pPop;
@@ -1250,18 +1247,25 @@ export function drawTemplateCaptionOverlay(
         ctx.font = `${italic ? "italic " : ""}${weight} ${sizePx}px ${font}`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
+        const textW = Math.max(40, ctx.measureText(txt).width);
+        const grad = horizontal
+          ? ctx.createLinearGradient(-textW * 0.5, 0, textW * 0.5, 0)
+          : ctx.createLinearGradient(0, -sizePx * 0.55, 0, sizePx * 0.55);
+        stops.forEach((col, i) => {
+          grad.addColorStop(stops.length === 1 ? 0 : i / (stops.length - 1), col);
+        });
         ctx.globalAlpha *= pReveal;
         // Shadow pass
         ctx.shadowColor = "rgba(0,0,0,0.85)";
         ctx.shadowBlur = Math.max(10 * scaleFactor, sizePx * 0.16);
         ctx.shadowOffsetY = Math.max(4 * scaleFactor, sizePx * 0.055);
-        ctx.fillStyle = colorBot;
+        ctx.fillStyle = stops[stops.length - 1];
         ctx.fillText(txt, 0, 0);
         // Colored bloom glow pass
         ctx.shadowOffsetY = 0;
         ctx.shadowColor = hexToRgba(glowCol, 0.72);
         ctx.shadowBlur = Math.max(10 * scaleFactor, glow * 0.9);
-        ctx.fillStyle = colorTop;
+        ctx.fillStyle = stops[0];
         ctx.fillText(txt, 0, 0);
         // Crisp gradient core
         ctx.shadowColor = "transparent";
@@ -1275,30 +1279,52 @@ export function drawTemplateCaptionOverlay(
         lead: string,
         hero: string,
         heroFont: string,
-        cTop: string,
-        cBot: string,
+        stops: string[],
         glowCol: string,
-        opts?: { upper?: boolean; heroItalic?: boolean; leadNormal?: boolean; diamonds?: boolean; heroMult?: number; heroWeight?: string }
+        opts?: {
+          upper?: boolean;
+          heroItalic?: boolean;
+          leadNormal?: boolean;
+          leadFont?: string;
+          leadAlignLeft?: boolean;
+          diamonds?: boolean;
+          heroMult?: number;
+          leadMult?: number;
+          heroWeight?: string;
+          horizontal?: boolean;
+        }
       ) => {
         const hText = opts?.upper ? (isTelugu ? hero : hero.toUpperCase()) : hero;
-        const lSize = lead ? fitTextSize(ctx, lead, baseNonTxt * 0.68, maxW, "700", !opts?.leadNormal, F_INTER, minPx) : 0;
+        const lFont = opts?.leadFont ?? F_INTER;
+        const lSize = lead
+          ? fitTextSize(ctx, lead, baseNonTxt * (opts?.leadMult ?? 0.68), maxW, "700", !opts?.leadNormal, lFont, minPx)
+          : 0;
         const hSize = fitTextSize(ctx, hText, baseNonTxt * (opts?.heroMult ?? 1.38), maxW, opts?.heroWeight ?? "900", Boolean(opts?.heroItalic), heroFont, minPx);
-        const yLead = cy - (hSize * 0.44 + lSize * 0.42) * gapScale;
-        const yHero = lead ? cy + lSize * 0.34 * gapScale : cy;
-        if (lead) {
-          const leadDisplay = opts?.diamonds ? `${lead.toUpperCase()}  ◆◆◆` : lead;
-          drawStyledText(ctx, leadDisplay, cx, yLead + (1 - pReveal) * 10 * scaleFactor, {
-            font: F_INTER,
-            sizePx: lSize,
+        const yLead = cy - (hSize * 0.44 + lSize * 0.36) * gapScale;
+        const yHero = lead ? cy + lSize * 0.32 * gapScale : cy;
+        if (lead || opts?.diamonds) {
+          const leadCore = lead ? (opts?.upper && opts?.diamonds ? (isTelugu ? lead : lead.toUpperCase()) : lead) : "";
+          const leadDisplay = opts?.diamonds ? (leadCore ? `${leadCore}  ◆◆◆` : "◆◆◆") : leadCore;
+          ctx.font = `${opts?.leadNormal ? "" : "italic "}800 ${lSize || Math.round(baseNonTxt * 0.46)}px ${lFont}`;
+          const heroMeasW = (() => {
+            ctx.font = `${opts?.heroItalic ? "italic " : ""}${opts?.heroWeight ?? "900"} ${hSize}px ${heroFont}`;
+            return ctx.measureText(hText).width;
+          })();
+          ctx.font = `${opts?.leadNormal ? "" : "italic "}800 ${lSize || Math.round(baseNonTxt * 0.46)}px ${lFont}`;
+          const leadMeasW = ctx.measureText(leadDisplay).width;
+          const leadX = opts?.leadAlignLeft ? cx - heroMeasW * 0.5 + leadMeasW * 0.5 : cx;
+          drawStyledText(ctx, leadDisplay, leadX, yLead + (1 - pReveal) * 10 * scaleFactor, {
+            font: lFont,
+            sizePx: lSize || Math.round(baseNonTxt * 0.46),
             weight: "800",
             italic: !opts?.leadNormal,
-            fill: "#FFFFFF",
+            fill: opts?.diamonds && !leadCore ? "#34D399" : "#FFFFFF",
             glowColor: opts?.diamonds ? "#34D399" : undefined,
             glowBlur: opts?.diamonds ? glow * 0.6 : 0,
             alpha: pReveal,
           });
         }
-        drawGradientHero(hText, heroFont, hSize, yHero, cTop, cBot, glowCol, Boolean(opts?.heroItalic), opts?.heroWeight ?? "900");
+        drawGradientHero(hText, heroFont, hSize, yHero, stops, glowCol, Boolean(opts?.heroItalic), opts?.heroWeight ?? "900", Boolean(opts?.horizontal));
       };
 
       const drawOverlapScript = (
@@ -1340,84 +1366,134 @@ export function drawTemplateCaptionOverlay(
         }
       };
 
+      const lo = (s: string) => (isTelugu ? s : s.toLowerCase());
+      const up = (s: string) => (isTelugu ? s : s.toUpperCase());
+
       // --- 10 PROMO HOOK TEMPLATES (pr-*) ---
       if (tpl === "pr-short-form") {
-        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#FEF08A", "#FACC15", "#FACC15", { upper: true, heroItalic: true });
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, ["#FEF08A", "#FACC15"], "#FACC15", { upper: true, heroItalic: true, leadMult: 0.72, heroMult: 1.4 });
         break;
       }
       if (tpl === "pr-viral-edit") {
-        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#60A5FA", "#A855F7", "#8B5CF6", { upper: true, heroItalic: true });
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, ["#3B82F6", "#C084FC", "#4F46E5"], "#8B5CF6", { upper: true, heroItalic: true, leadMult: 0.7, heroMult: 1.38, horizontal: true });
         break;
       }
       if (tpl === "pr-retention") {
-        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, "#F87171", "#DC2626", "#EF4444", { heroItalic: true, leadNormal: true, heroMult: 1.56, heroWeight: "700" });
+        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, ["#F87171", "#DC2626", "#991B1B"], "#EF4444", { heroItalic: true, leadNormal: true, leadMult: 0.48, heroMult: 1.6, heroWeight: "700" });
         break;
       }
       if (tpl === "pr-attention") {
-        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#DCFCE7", "#22C55E", "#4ADE80", { upper: true, heroItalic: true });
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, ["#DCFCE7", "#4ADE80", "#16A34A"], "#4ADE80", { upper: true, heroItalic: true, leadMult: 0.68, heroMult: 1.38 });
         break;
       }
       if (tpl === "pr-glowing-text") {
-        drawPromoTwoLine(topTxt, heroTxt, F_SCRIPT, "#FEF9C3", "#EA580C", "#FB923C", { leadNormal: true, heroMult: 1.72, heroWeight: isTelugu ? "600" : "400" });
+        drawPromoTwoLine(topTxt, heroTxt, F_SCRIPT, ["#FEF9C3", "#FDBA74", "#EA580C"], "#FB923C", { leadNormal: true, leadFont: F_JAKARTA, leadMult: 0.9, heroMult: 1.72, heroWeight: isTelugu ? "600" : "400", horizontal: true });
         break;
       }
       if (tpl === "pr-nonstop-feeling") {
-        drawPromoTwoLine(topTxt || "NONSTOP", heroTxt, F_IMPACT, "#FFFFFF", "#10B981", "#34D399", { upper: true, diamonds: true, heroMult: 1.85 });
+        drawPromoTwoLine(topTxt, heroTxt, F_IMPACT, ["#FFFFFF", "#6EE7B7", "#10B981"], "#34D399", { upper: true, diamonds: true, leadMult: 0.58, heroMult: 2.0 });
         break;
       }
       if (tpl === "pr-transitions") {
-        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#E0E7FF", "#7C3AED", "#818CF8", { upper: true, heroItalic: true, heroMult: 1.3 });
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, ["#E0E7FF", "#A5B4FC", "#7C3AED"], "#818CF8", { upper: true, heroItalic: true, leadMult: 0.64, heroMult: 1.3 });
         break;
       }
       if (tpl === "pr-success") {
-        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#FEF9C3", "#CA8A04", "#FACC15", { upper: true, heroItalic: true, leadNormal: true, heroMult: 1.44 });
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, ["#FEF9C3", "#FACC15", "#CA8A04"], "#FACC15", { upper: true, heroItalic: true, leadNormal: true, leadAlignLeft: true, leadMult: 0.64, heroMult: 1.44 });
         break;
       }
       if (tpl === "pr-infinite") {
-        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 1.0, maxW, "800", false, F_JAKARTA, minPx);
-        drawGradientHero(fullTxt, F_JAKARTA, fs, cy, "#EC4899", "#3B82F6", "#A855F7", false, "800");
+        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 0.96, maxW, "800", false, F_JAKARTA, minPx);
+        drawGradientHero(fullTxt, F_JAKARTA, fs, cy, ["#EC4899", "#A855F7", "#3B82F6"], "#A855F7", false, "800", true);
         break;
       }
       if (tpl === "pr-preset-ice") {
-        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, "#F0F9FF", "#0284C7", "#38BDF8", { leadNormal: true, heroMult: 1.5 });
+        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, ["#F0F9FF", "#7DD3FC", "#0284C7"], "#38BDF8", { leadNormal: true, leadFont: F_JAKARTA, leadMult: 0.88, heroMult: 1.5, heroWeight: "900" });
         break;
       }
 
       // --- 20 FLUXO SIGNATURE TEMPLATES (fc-*) ---
       if (tpl === "fc-lyrical-pop") {
-        const rows = [w0, [w1, w2].filter(Boolean).join("  ")].filter(Boolean).map((s) => (isTelugu ? s : s.toLowerCase()));
-        const fs = fitTextSize(ctx, rows.reduce((a, b) => (a.length >= b.length ? a : b), fullTxt), baseNonTxt * 1.05, maxW, "600", false, F_INTER, minPx);
-        const step = fs * (isTelugu ? 1.3 : 1.1);
+        const l1 = lo(w0);
+        const l2 = lo([w1, w2].filter(Boolean).join("   "));
+        const l3 = lo(wordsTxt.slice(3).join(" "));
+        const rows = [l1, l2, l3].filter(Boolean);
+        const longest = rows.reduce((a, b) => (a.length >= b.length ? a : b), fullTxt);
+        const fs = fitTextSize(ctx, longest, baseNonTxt * 1.05, maxW, "500", false, F_INTER, minPx);
+        ctx.font = `500 ${fs}px ${F_INTER}`;
+        const maxRowW = Math.max(...rows.map((r) => ctx.measureText(r).width));
+        const leftX = cx - maxRowW * 0.5;
+        const step = fs * (isTelugu ? 1.3 : 1.12);
         rows.forEach((r, i) => {
-          drawStyledText(ctx, r, cx, cy + (i - (rows.length - 1) / 2) * step, {
-            font: F_INTER, sizePx: fs, weight: "600", fill: style.textColor || "#FFFFFF",
+          const rw = ctx.measureText(r).width;
+          drawStyledText(ctx, r, leftX + rw * 0.5, cy + (i - (rows.length - 1) / 2) * step, {
+            font: F_INTER, sizePx: fs, weight: "500", fill: style.textColor || "#FFFFFF",
             glowColor: "#FFFFFF", glowBlur: glow * 0.45, alpha: pReveal,
           });
         });
         break;
       }
       if (tpl === "fc-center-script") {
-        drawOverlapScript(
-          isTelugu ? w0 : w0.toLowerCase(),
-          isTelugu ? (w1 || w0) : (w1 || w0).toLowerCase(),
-          F_INTER, F_CAVEAT, "#FFFFFF", "#EF233C", "#EF233C",
-          { mainMult: 0.92, subMult: 1.62, subYOff: 12 * scaleFactor, subRotateDeg: -3 }
-        );
+        const pre = wordsTxt.length >= 2 ? lo(w0) : "";
+        const hero = lo(wordsTxt.length >= 2 ? w1 : w0);
+        const post = lo(wordsTxt.slice(2).join(" "));
+        const smallFs = fitTextSize(ctx, fullTxt, baseNonTxt * 0.72, maxW, "700", false, F_INTER, minPx);
+        const heroFs = fitTextSize(ctx, hero, baseNonTxt * 1.55, maxW * 0.66, "700", false, F_CAVEAT, minPx);
+        ctx.font = `700 ${smallFs}px ${F_INTER}`;
+        const preW = pre ? ctx.measureText(pre).width : 0;
+        const postW = post ? ctx.measureText(post).width : 0;
+        ctx.font = `700 ${heroFs}px ${F_CAVEAT}`;
+        const heroW = ctx.measureText(hero).width;
+        const gap = 14 * scaleFactor;
+        const totalW = (pre ? preW + gap : 0) + heroW + (post ? gap + postW : 0);
+        let xCur = cx - totalW * 0.5;
+        if (pre) {
+          drawStyledText(ctx, pre, xCur + preW * 0.5, cy - 14 * scaleFactor, { font: F_INTER, sizePx: smallFs, weight: "700", fill: "#FFFFFF", alpha: pReveal });
+          xCur += preW + gap;
+        }
+        drawStyledText(ctx, hero, xCur + heroW * 0.5, cy, {
+          font: F_CAVEAT, sizePx: heroFs, weight: "700", fill: "#EF233C",
+          glowColor: "#EF233C", glowBlur: glow, rotateRad: (-3 * Math.PI) / 180,
+          scaleX: 0.85 + 0.15 * pPop, scaleY: 0.85 + 0.15 * pPop, shinePhase, shineColor: "#FFE4E6",
+        });
+        xCur += heroW + gap;
+        if (post) {
+          drawStyledText(ctx, post, xCur + postW * 0.5, cy + 18 * scaleFactor, { font: F_INTER, sizePx: smallFs, weight: "700", fill: "#FFFFFF", alpha: pReveal });
+        }
         break;
       }
       if (tpl === "fc-script-lessons") {
-        const bot = (wordsTxt.slice(1).join(" ") || w0).toUpperCase();
-        drawOverlapScript(w0, isTelugu ? bot : bot, F_SCRIPT, F_BEBAS, "#FFFFFF", "#EF233C", "#EF233C", { mainMult: 1.45, subMult: 1.28, subYOff: baseNonTxt * 0.52, subRotateDeg: 0 });
+        const top = w0;
+        const bot = wordsTxt.length >= 2 ? up(wordsTxt.slice(1).join(" ")) : "";
+        const fsTop = fitTextSize(ctx, top, baseNonTxt * 1.55, maxW, isTelugu ? "600" : "400", false, F_SCRIPT, minPx);
+        const fsBot = bot ? fitTextSize(ctx, bot, baseNonTxt * 1.35, maxW, "400", false, F_BEBAS, minPx) : 0;
+        ctx.font = `${isTelugu ? "600" : "400"} ${fsTop}px ${F_SCRIPT}`;
+        const topW = ctx.measureText(top).width;
+        ctx.font = `400 ${fsBot || 12}px ${F_BEBAS}`;
+        const botW = bot ? ctx.measureText(bot).width : 0;
+        const blockW = Math.max(topW, botW + 18 * scaleFactor);
+        const leftX = cx - blockW * 0.5;
+        drawStyledText(ctx, top, leftX + topW * 0.5, bot ? cy - fsBot * 0.34 * gapScale : cy, {
+          font: F_SCRIPT, sizePx: fsTop, weight: isTelugu ? "600" : "400", fill: "#FFFFFF",
+          glowColor: "#FFFFFF", glowBlur: glow * 0.7, alpha: pReveal,
+        });
+        if (bot) {
+          drawStyledText(ctx, bot, leftX + 18 * scaleFactor + botW * 0.5, cy + fsTop * 0.28 * gapScale, {
+            font: F_BEBAS, sizePx: fsBot, weight: "400", fill: "#EF233C",
+            glowColor: "#EF233C", glowBlur: glow * 0.7, alpha: pReveal,
+          });
+        }
         break;
       }
       if (tpl === "fc-hand-wiggle" || tpl === "fc-hand-underline") {
         const isUnd = tpl === "fc-hand-underline";
         const wigStep = isOutside ? 0 : Math.floor((currentTime * 30) / 4);
         const ang = (((wigStep * 17) % 5) - 2) * 0.011;
-        const txtArr = wordsTxt.map((t) => (isTelugu ? t : t.toLowerCase()));
+        const wigY = (((wigStep * 29) % 5) - 2) * 1.1 * scaleFactor;
+        const txtArr = wordsTxt.map((t) => lo(t));
         const fs = fitTextSize(ctx, txtArr.join(" "), baseNonTxt * 1.15, maxW, "700", false, F_CAVEAT, minPx);
         ctx.save();
-        ctx.translate(cx, cy);
+        ctx.translate(cx, cy + wigY);
         ctx.rotate(ang);
         ctx.font = `700 ${fs}px ${F_CAVEAT}`;
         const sp = fs * 0.3;
@@ -1433,9 +1509,10 @@ export function drawTemplateCaptionOverlay(
             ctx.strokeStyle = "#EF4444";
             ctx.lineWidth = Math.max(4, 5 * scaleFactor);
             ctx.lineCap = "round";
+            const drawLen = ws[i] * clamp(easeAEOut((lineFrame - i * 2) / 10), 0.15, 1);
             ctx.beginPath();
             ctx.moveTo(xCur, fs * 0.44);
-            ctx.quadraticCurveTo(xCur + ws[i] * 0.5, fs * 0.32, xCur + ws[i], fs * 0.44);
+            ctx.quadraticCurveTo(xCur + drawLen * 0.5, fs * 0.32, xCur + drawLen, fs * 0.44);
             ctx.stroke();
             ctx.restore();
           }
@@ -1445,15 +1522,15 @@ export function drawTemplateCaptionOverlay(
         break;
       }
       if (tpl === "fc-red-signature") {
-        const base = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join(" ");
+        const base = wordsTxt.length > 1 ? wordsTxt.slice(0, wordsTxt.length - 1).join(" ") : w0;
         const ov = wordsTxt.length > 1 ? wordsTxt[wordsTxt.length - 1] : "";
-        drawOverlapScript(isTelugu ? base : base.toUpperCase(), ov, F_IMPACT, F_SCRIPT, "#DC2626", "#FFFFFF", "#FFFFFF", { mainMult: 1.38, subMult: 1.32, subYOff: 16 * scaleFactor, subRotateDeg: -4 });
+        drawOverlapScript(up(base), ov, F_IMPACT, F_SCRIPT, "#DC2626", "#FFFFFF", "#FFFFFF", { mainMult: 1.38, subMult: 1.32, subYOff: 16 * scaleFactor, subRotateDeg: -4 });
         break;
       }
       if (tpl === "fc-glow-caps") {
         const mid = Math.ceil(wordsTxt.length / 2);
-        const l1 = wordsTxt.slice(0, mid).join(" ").toUpperCase();
-        const l2 = wordsTxt.slice(mid).join(" ").toUpperCase();
+        const l1 = up(wordsTxt.slice(0, mid).join(" "));
+        const l2 = up(wordsTxt.slice(mid).join(" "));
         const fs = fitTextSize(ctx, l1.length >= l2.length ? l1 : l2, baseNonTxt * 1.18, maxW, "800", false, F_MONTS, minPx);
         const step = fs * (isTelugu ? 1.28 : 1.06);
         drawStyledText(ctx, l1, cx, l2 ? cy - step * 0.5 : cy, { font: F_MONTS, sizePx: fs, weight: "800", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow, letterSpacingPx: 2 * scaleFactor, shinePhase, shineColor: "#E0F2FE" });
@@ -1461,60 +1538,108 @@ export function drawTemplateCaptionOverlay(
         break;
       }
       if (tpl === "fc-italic-glow") {
-        const txt = isTelugu ? fullTxt : fullTxt.toLowerCase();
-        const fs = fitTextSize(ctx, txt, baseNonTxt * 1.22, maxW, "800", true, F_INTER, minPx);
-        drawStyledText(ctx, txt, cx, cy, { font: F_INTER, sizePx: fs, weight: "800", italic: true, fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow, alpha: pReveal });
+        const txtArr = wordsTxt.map((t) => lo(t));
+        const fs = fitTextSize(ctx, txtArr.join(" "), baseNonTxt * 1.25, maxW, "800", true, F_INTER, minPx);
+        ctx.font = `italic 800 ${fs}px ${F_INTER}`;
+        const sp = fs * 0.32;
+        const ws = txtArr.map((t) => ctx.measureText(t).width);
+        let xCur = cx - (ws.reduce((a, b) => a + b, 0) + sp * Math.max(0, txtArr.length - 1)) / 2;
+        txtArr.forEach((t, i) => {
+          drawStyledText(ctx, t, xCur + ws[i] / 2, cy, {
+            font: F_INTER, sizePx: fs, weight: "800", italic: true, fill: "#FFFFFF",
+            glowColor: "#FFFFFF", glowBlur: glow, alpha: pReveal * (i <= activeIdx ? 1 : 0.72),
+          });
+          xCur += ws[i] + sp;
+        });
         break;
       }
       if (tpl === "fc-mint-pop" || tpl === "fc-back-green") {
         const isMint = tpl === "fc-mint-pop";
-        const hero = isMint ? (isTelugu ? (w1 || w0) : (w1 || w0).toLowerCase()) : (isTelugu ? (w1 || w0) : (w1 || w0).toUpperCase());
+        const lead = wordsTxt.length >= 2 ? lo(w0) : "";
+        const heroRaw = wordsTxt.length >= 2 ? w1 : w0;
+        const hero = isMint ? lo(heroRaw) : up(heroRaw);
+        const tail = w2 ? lo(w2) : "";
         const lFont = isMint ? F_IMPACT : F_AKIRA;
-        const fsH = fitTextSize(ctx, hero, baseNonTxt * (isMint ? 1.9 : 1.5), maxW, "900", false, lFont, minPx);
-        const fsS = fitTextSize(ctx, w0 || w2, baseNonTxt * 0.72, maxW, "800", false, F_INTER, minPx);
-        if (w0) drawStyledText(ctx, isTelugu ? w0 : w0.toLowerCase(), cx - maxW * 0.16, cy - fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: "800", fill: "#FFFFFF" });
-        drawStyledText(ctx, hero, cx, cy, { font: lFont, sizePx: fsH, weight: "900", fill: "#22C55E", glowColor: "#22C55E", glowBlur: glow, shinePhase, shineColor: "#DCFCE7", scaleX: 0.88 + 0.12 * pPop, scaleY: 0.88 + 0.12 * pPop });
-        if (w2) drawStyledText(ctx, isTelugu ? w2 : w2.toLowerCase(), cx + maxW * 0.16, cy + fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: "800", fill: "#FFFFFF" });
+        const fsH = fitTextSize(ctx, hero, baseNonTxt * (isMint ? 2.05 : 1.52), maxW, "900", false, lFont, minPx);
+        const fsS = fitTextSize(ctx, lead || tail || hero, baseNonTxt * (isMint ? 0.78 : 0.62), maxW, isMint ? "800" : "600", false, F_INTER, minPx);
+        ctx.font = `900 ${fsH}px ${lFont}`;
+        const hW = Math.max(ctx.measureText(hero).width, maxW * 0.56);
+        if (lead) {
+          ctx.font = `${isMint ? "800" : "600"} ${fsS}px ${F_INTER}`;
+          const lW = ctx.measureText(lead).width;
+          drawStyledText(ctx, lead, cx - hW * 0.5 + lW * 0.5, cy - fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: isMint ? "800" : "600", fill: "#FFFFFF", alpha: pReveal });
+        }
+        drawStyledText(ctx, hero, cx, cy, { font: lFont, sizePx: fsH, weight: "900", fill: "#22C55E", glowColor: "#22C55E", glowBlur: glow, shinePhase, shineColor: "#DCFCE7", scaleX: 0.85 + 0.15 * pPop, scaleY: 0.85 + 0.15 * pPop });
+        if (tail) {
+          ctx.font = `${isMint ? "800" : "600"} ${fsS}px ${F_INTER}`;
+          const tW = ctx.measureText(tail).width;
+          drawStyledText(ctx, tail, cx + hW * 0.5 - tW * 0.5, cy + fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: isMint ? "800" : "600", fill: "#FFFFFF", alpha: pReveal });
+        }
         break;
       }
       if (tpl === "fc-paper-tags") {
         const palette = ["#A05A38", "#7C4426", "#9A5B37", "#8B4E2F"];
-        const tilts = [-0.06, 0.04, -0.036, 0.05];
-        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 0.94, maxW * 0.88, "800", false, F_JAKARTA, minPx);
+        const tilts = [-0.061, 0.038, -0.036, 0.052];
+        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 0.94, maxW * 1.1, "800", false, F_JAKARTA, minPx);
         ctx.font = `800 ${fs}px ${F_JAKARTA}`;
         const padX = 18 * scaleFactor;
-        const padY = 10 * scaleFactor;
-        const gap = 12 * scaleFactor;
-        const boxes = wordsTxt.map((t) => ctx.measureText(t).width + padX * 2);
-        let cur = cx - (boxes.reduce((a, b) => a + b, 0) + gap * Math.max(0, wordsTxt.length - 1)) / 2;
-        wordsTxt.forEach((t, i) => {
-          const bw = boxes[i];
-          const bh = fs + padY * 2;
-          const bx = cur + bw / 2;
-          ctx.save();
-          ctx.translate(bx, cy);
-          ctx.rotate(tilts[i % tilts.length]);
-          const sc = i === activeIdx ? 1.07 : 1;
-          ctx.scale(sc, sc);
-          ctx.fillStyle = palette[i % palette.length];
-          ctx.shadowColor = "rgba(0,0,0,0.55)";
-          ctx.shadowBlur = 16 * scaleFactor;
-          ctx.shadowOffsetY = 6 * scaleFactor;
-          drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 6 * scaleFactor);
-          ctx.fill();
-          ctx.shadowColor = "transparent";
-          ctx.font = `800 ${fs}px ${F_JAKARTA}`;
-          ctx.textAlign = "center";
-          ctx.textBaseline = "middle";
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fillText(t, 0, 0);
-          ctx.restore();
-          cur += bw + gap;
+        const padY = 8 * scaleFactor;
+        const gapX = 10 * scaleFactor;
+        const gapY = 12 * scaleFactor;
+        const bh = fs + padY * 2;
+        // Wrap tags neatly onto multiple rows so long lines never clip off 9:16 edges
+        const rows: Array<Array<{ text: string; bw: number; idx: number }>> = [];
+        let curRow: Array<{ text: string; bw: number; idx: number }> = [];
+        let curW = 0;
+        wordsTxt.forEach((t, idx) => {
+          const bw = ctx.measureText(t).width + padX * 2;
+          if (curRow.length && curW + gapX + bw > maxW) {
+            rows.push(curRow);
+            curRow = [{ text: t, bw, idx }];
+            curW = bw;
+          } else {
+            curW += (curRow.length ? gapX : 0) + bw;
+            curRow.push({ text: t, bw, idx });
+          }
+        });
+        if (curRow.length) rows.push(curRow);
+        const totalH = rows.length * bh + (rows.length - 1) * gapY;
+        rows.forEach((row, rIdx) => {
+          const rowW = row.reduce((a, b) => a + b.bw, 0) + gapX * Math.max(0, row.length - 1);
+          let curX = cx - rowW * 0.5;
+          const ry = cy - totalH * 0.5 + bh * 0.5 + rIdx * (bh + gapY);
+          row.forEach(({ text, bw, idx }) => {
+            const bx = curX + bw * 0.5;
+            ctx.save();
+            ctx.translate(bx, ry);
+            ctx.rotate(tilts[idx % tilts.length]);
+            const sc = idx === activeIdx ? 1.06 : 1;
+            ctx.scale(sc, sc);
+            ctx.fillStyle = palette[idx % palette.length];
+            ctx.shadowColor = "rgba(0,0,0,0.55)";
+            ctx.shadowBlur = 16 * scaleFactor;
+            ctx.shadowOffsetY = 6 * scaleFactor;
+            drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 4 * scaleFactor);
+            ctx.fill();
+            ctx.shadowColor = "transparent";
+            ctx.font = `800 ${fs}px ${F_JAKARTA}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillText(text, 0, 0);
+            ctx.restore();
+            curX += bw + gapX;
+          });
         });
         break;
       }
       if (tpl === "fc-ekdam") {
-        drawStack3(F_INTER, F_JAKARTA, "#FFFFFF", "#F97316", "#F97316", 0.62, 1.38, { topItalic: true, heroItalic: true, heroShine: "#FFEDD5" });
+        if (wordsTxt.length === 1) {
+          const fs = fitTextSize(ctx, w0, baseNonTxt * 1.4, maxW, "800", true, F_JAKARTA, minPx);
+          drawStyledText(ctx, w0, cx, cy, { font: F_JAKARTA, sizePx: fs, weight: "800", italic: true, fill: "#F97316", glowColor: "#F97316", glowBlur: glow * 0.7 });
+        } else {
+          drawStack3(F_INTER, F_JAKARTA, "#FFFFFF", "#F97316", "#F97316", 0.62, 1.38, { topItalic: true, heroItalic: true, heroShine: "#FFEDD5" });
+        }
         break;
       }
       if (tpl === "fc-kinetic-stack") {
@@ -1522,41 +1647,91 @@ export function drawTemplateCaptionOverlay(
         break;
       }
       if (tpl === "fc-trio-lockup") {
-        const fs0 = w0 ? fitTextSize(ctx, w0, baseNonTxt * 0.85, maxW, "600", false, F_CAVEAT, minPx) : 0;
-        const fs1 = fitTextSize(ctx, w1 || w0, baseNonTxt * 1.32, maxW, "900", false, F_INTER, minPx);
-        const fs2 = w2 ? fitTextSize(ctx, w2.toUpperCase(), baseNonTxt * 0.46, maxW, "600", false, F_INTER, minPx) : 0;
-        if (w0) drawStyledText(ctx, w0, cx, cy - fs1 * 0.62 * gapScale, { font: F_CAVEAT, sizePx: fs0, weight: "600", fill: "#FFFFFF" });
-        drawStyledText(ctx, w1 || w0, cx, cy, { font: F_INTER, sizePx: fs1, weight: "900", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow * 0.6 });
-        if (w2) drawStyledText(ctx, w2.toUpperCase(), cx, cy + fs1 * 0.62 * gapScale, { font: F_INTER, sizePx: fs2, weight: "600", fill: "#E4E4E7", letterSpacingPx: 5 * scaleFactor });
+        const lead = wordsTxt.length >= 2 ? w0 : "";
+        const hero = wordsTxt.length >= 2 ? w1 : w0;
+        const fs0 = lead ? fitTextSize(ctx, lead, baseNonTxt * 0.85, maxW, "600", false, F_CAVEAT, minPx) : 0;
+        const fs1 = fitTextSize(ctx, hero, baseNonTxt * 1.32, maxW, "900", false, F_INTER, minPx);
+        const fs2 = w2 ? fitTextSize(ctx, up(w2), baseNonTxt * 0.46, maxW, "600", false, F_INTER, minPx) : 0;
+        if (lead) drawStyledText(ctx, lead, cx, cy - fs1 * 0.62 * gapScale, { font: F_CAVEAT, sizePx: fs0, weight: "600", fill: "#FFFFFF", alpha: pReveal });
+        drawStyledText(ctx, hero, cx, cy, { font: F_INTER, sizePx: fs1, weight: "900", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow * 0.6, alpha: pReveal });
+        if (w2) drawStyledText(ctx, up(w2), cx, cy + fs1 * 0.62 * gapScale, { font: F_INTER, sizePx: fs2, weight: "500", fill: "#E4E4E7", letterSpacingPx: 5 * scaleFactor, alpha: pReveal });
         break;
       }
       if (tpl === "fc-neon-script") {
         const sub = wordsTxt.slice(1).join(" ");
-        drawOverlapScript(isTelugu ? w0 : w0.toLowerCase(), isTelugu ? sub : sub.toLowerCase(), F_AKIRA, F_SCRIPT, "#39FF14", "#FFFFFF", "#39FF14", { mainMult: 1.48, subMult: 1.05, subYOff: baseNonTxt * 0.56, subRotateDeg: -2 });
+        drawOverlapScript(lo(w0), lo(sub), F_AKIRA, F_SCRIPT, "#39FF14", "#FFFFFF", "#39FF14", { mainMult: 1.48, subMult: 1.05, subYOff: baseNonTxt * 0.44, subRotateDeg: -2 });
         break;
       }
       if (tpl === "fc-zyada") {
-        drawPromoTwoLine(w0.toUpperCase(), (wordsTxt.slice(1).join(" ") || w0).toUpperCase(), F_AKIRA, "#4ADE80", "#16A34A", "#22C55E", { upper: true, leadNormal: true, heroMult: 1.24 });
+        const lead = wordsTxt.length >= 2 ? up(w0) : "";
+        const bot = up(wordsTxt.length >= 2 ? wordsTxt.slice(1).join(" ") : w0);
+        drawPromoTwoLine(lead, bot, F_AKIRA, ["#22C55E", "#22C55E"], "#22C55E", { upper: true, leadNormal: true, leadMult: 0.68, heroMult: 1.2 });
         break;
       }
       if (tpl === "fc-magazine") {
-        drawStack3(F_SCRIPT, F_MONTS, "#FFFFFF", "#FFFFFF", "#FFFFFF", 0.72, 1.26, { heroItalic: true, heroShine: "#E0F2FE" });
+        const lead = wordsTxt.length >= 2 ? w0 : "";
+        const hero = up(wordsTxt.length >= 2 ? w1 : w0);
+        const tail = w2 || "";
+        const fsH = fitTextSize(ctx, hero, baseNonTxt * 1.28, maxW, "900", true, F_MONTS, minPx);
+        const fs0 = lead ? fitTextSize(ctx, lead, baseNonTxt * 0.85, maxW, isTelugu ? "600" : "400", false, F_SCRIPT, minPx) : 0;
+        const fs2 = tail ? fitTextSize(ctx, tail, baseNonTxt * 0.72, maxW, isTelugu ? "600" : "400", false, F_SCRIPT, minPx) : 0;
+        ctx.font = `italic 900 ${fsH}px ${F_MONTS}`;
+        const hW = ctx.measureText(hero).width;
+        const rightEdge = cx + hW * 0.5;
+        if (lead) {
+          ctx.font = `${isTelugu ? "600" : "400"} ${fs0}px ${F_SCRIPT}`;
+          const lW = ctx.measureText(lead).width;
+          drawStyledText(ctx, lead, rightEdge - lW * 0.5, cy - fsH * 0.54 * gapScale, { font: F_SCRIPT, sizePx: fs0, weight: isTelugu ? "600" : "400", fill: "#FFFFFF", alpha: pReveal });
+        }
+        drawStyledText(ctx, hero, cx, cy, { font: F_MONTS, sizePx: fsH, weight: "900", italic: true, fill: "#FFFFFF", alpha: pReveal });
+        if (tail) {
+          ctx.font = `${isTelugu ? "600" : "400"} ${fs2}px ${F_SCRIPT}`;
+          const tW = ctx.measureText(tail).width;
+          drawStyledText(ctx, tail, rightEdge - tW * 0.5, cy + fsH * 0.54 * gapScale, { font: F_SCRIPT, sizePx: fs2, weight: isTelugu ? "600" : "400", fill: "#FFFFFF", alpha: pReveal });
+        }
         break;
       }
       if (tpl === "fc-felt-forever") {
-        drawOverlapScript(isTelugu ? w0 : w0.toLowerCase(), w1 || w0, F_INTER, F_SCRIPT, "#FFFFFF", "#FFFFFF", "#FFFFFF", { mainMult: 0.68, subMult: 1.72, subYOff: baseNonTxt * 0.44, subRotateDeg: -2 });
+        const lead = wordsTxt.length >= 2 ? lo(w0) : "";
+        const hero = wordsTxt.length >= 2 ? w1 : w0;
+        const tail = lo(wordsTxt.slice(2).join(" "));
+        const fs0 = lead ? fitTextSize(ctx, lead, baseNonTxt * 0.66, maxW, "800", true, F_INTER, minPx) : 0;
+        const fsH = fitTextSize(ctx, hero, baseNonTxt * 1.85, maxW, isTelugu ? "600" : "400", false, F_SCRIPT, minPx);
+        const fsT = tail ? fitTextSize(ctx, tail, baseNonTxt * 0.62, maxW, "800", false, F_INTER, minPx) : 0;
+        if (lead) drawStyledText(ctx, lead, cx, cy - fsH * 0.44 * gapScale, { font: F_INTER, sizePx: fs0, weight: "800", italic: true, fill: "#FFFFFF", alpha: pReveal });
+        drawStyledText(ctx, hero, cx, cy, { font: F_SCRIPT, sizePx: fsH, weight: isTelugu ? "600" : "400", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow * 0.65, alpha: pReveal });
+        if (tail) drawStyledText(ctx, tail, cx, cy + fsH * 0.44 * gapScale, { font: F_INTER, sizePx: fsT, weight: "800", fill: "#FFFFFF", alpha: pReveal });
         break;
       }
       if (tpl === "fc-editorial-justify") {
-        const topW = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join("   ");
-        const botW = (wordsTxt[wordsTxt.length - 1] || w0).toUpperCase();
-        drawPromoTwoLine(topW, botW, F_INTER, "#FFFFFF", "#E4E4E7", "#FFFFFF", { upper: true, leadNormal: true, heroMult: 1.05 });
+        const topWords = wordsTxt.length >= 2 ? wordsTxt.slice(0, wordsTxt.length - 1) : [];
+        const botW = up(wordsTxt[wordsTxt.length - 1] || w0);
+        const fsTop = topWords.length ? fitTextSize(ctx, topWords.join(" "), baseNonTxt * 0.68, maxW, "500", false, F_INTER, minPx) : 0;
+        const fsBot = fitTextSize(ctx, botW, baseNonTxt * 0.82, maxW, "700", false, F_INTER, minPx);
+        const boxW = maxW * 0.94;
+        const leftE = cx - boxW * 0.5;
+        const rightE = cx + boxW * 0.5;
+        if (topWords.length) {
+          ctx.font = `500 ${fsTop}px ${F_INTER}`;
+          const ws = topWords.map((t) => ctx.measureText(t).width);
+          const sumW = ws.reduce((a, b) => a + b, 0);
+          const stepGap = topWords.length > 1 ? Math.max(8 * scaleFactor, (boxW - sumW) / (topWords.length - 1)) : 0;
+          let xCur = topWords.length > 1 ? leftE : cx - sumW * 0.5;
+          topWords.forEach((t, i) => {
+            drawStyledText(ctx, t, xCur + ws[i] * 0.5, cy - fsBot * 0.62 * gapScale, { font: F_INTER, sizePx: fsTop, weight: "500", fill: "#FFFFFF", alpha: pReveal });
+            xCur += ws[i] + stepGap;
+          });
+        }
+        drawStyledText(ctx, botW, cx, topWords.length ? cy + fsTop * 0.52 * gapScale : cy, {
+          font: F_INTER, sizePx: fsBot, weight: "700", fill: "#FFFFFF", letterSpacingPx: 2.5 * scaleFactor, alpha: pReveal,
+        });
+        void rightE;
         break;
       }
       if (tpl === "fc-yellow-signature") {
-        const base = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join(" ");
+        const base = wordsTxt.length > 1 ? wordsTxt.slice(0, wordsTxt.length - 1).join(" ") : w0;
         const ov = wordsTxt.length > 1 ? wordsTxt[wordsTxt.length - 1] : "";
-        drawOverlapScript(isTelugu ? base : base.toUpperCase(), ov, F_IMPACT, F_CAVEAT, "#FDE047", "#EF233C", "#EF233C", { mainMult: 1.56, subMult: 1.48, subYOff: 22 * scaleFactor, subRotateDeg: -7 });
+        drawOverlapScript(up(base), ov, F_IMPACT, F_CAVEAT, "#FDE047", "#EF233C", "#EF233C", { mainMult: 1.56, subMult: 1.48, subYOff: 22 * scaleFactor, subRotateDeg: -7 });
         break;
       }
 

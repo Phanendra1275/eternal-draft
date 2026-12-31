@@ -2,6 +2,7 @@
 
 import React from "react";
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { getFontCssStack, hasTeluguScript, isTeluguFont, resolveTeluguAwareFont } from "@/lib/fonts";
 import { StyleConfig, WordItem } from "@/lib/types";
 import { FluxoTemplateId } from "./types";
 
@@ -18,14 +19,14 @@ interface FluxoRendererProps {
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
 
-const FONT_INTER = `"Inter", "Plus Jakarta Sans", sans-serif`;
-const FONT_ANTON = `"Anton", "Impact", sans-serif`;
-const FONT_BEBAS = `"Bebas Neue", "Anton", sans-serif`;
-const FONT_MONTSERRAT = `"Montserrat", "Inter", sans-serif`;
-const FONT_ARCHIVO = `"Archivo Black", "Syne", sans-serif`;
-const FONT_PLUS_JAKARTA = `"Plus Jakarta Sans", "Inter", sans-serif`;
-const FONT_CAVEAT = `"Caveat", "Brush Script MT", cursive`;
-const FONT_SCRIPT = `"Pinyon Script", "Great Vibes", "Alex Brush", cursive`;
+const BASE_FONT_INTER = `"Inter", "Plus Jakarta Sans", sans-serif`;
+const BASE_FONT_ANTON = `"Anton", "Impact", sans-serif`;
+const BASE_FONT_BEBAS = `"Bebas Neue", "Anton", sans-serif`;
+const BASE_FONT_MONTSERRAT = `"Montserrat", "Inter", sans-serif`;
+const BASE_FONT_ARCHIVO = `"Archivo Black", "Syne", sans-serif`;
+const BASE_FONT_PLUS_JAKARTA = `"Plus Jakarta Sans", "Inter", sans-serif`;
+const BASE_FONT_CAVEAT = `"Caveat", "Brush Script MT", cursive`;
+const BASE_FONT_SCRIPT = `"Pinyon Script", "Great Vibes", "Alex Brush", cursive`;
 
 export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
   templateId,
@@ -122,6 +123,18 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
   const w2 = words[2] ?? "";
   const w3 = words[3] ?? "";
   const full = words.join(" ");
+  const isTelugu = hasTeluguScript(full);
+  const customTelugu = isTeluguFont(styleConfig.fontFamily) ? getFontCssStack(styleConfig.fontFamily) : null;
+  const FONT_INTER = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_INTER;
+  const FONT_ANTON = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_ANTON;
+  const FONT_BEBAS = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_BEBAS;
+  const FONT_MONTSERRAT = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_MONTSERRAT;
+  const FONT_ARCHIVO = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_ARCHIVO;
+  const FONT_PLUS_JAKARTA = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "display", isTelugu) || BASE_FONT_PLUS_JAKARTA;
+  const FONT_CAVEAT = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "script", isTelugu) || BASE_FONT_CAVEAT;
+  const FONT_SCRIPT = customTelugu || resolveTeluguAwareFont(styleConfig.fontFamily, "script", isTelugu) || BASE_FONT_SCRIPT;
+  const lo = (s: string) => (isTelugu ? s : s.toLowerCase());
+  const up = (s: string) => (isTelugu ? s : s.toUpperCase());
 
   const wrap = (children: React.ReactNode) => (
     <div
@@ -149,9 +162,9 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
 
   switch (templateId) {
     case "fc-lyrical-pop": {
-      const l1 = w0.toLowerCase();
-      const l2 = [w1, w2].filter(Boolean).join("   ").toLowerCase();
-      const l3 = w3.toLowerCase();
+      const l1 = lo(w0);
+      const l2 = lo([w1, w2].filter(Boolean).join("   "));
+      const l3 = lo(w3);
       const fs = fit([l1, l2, l3].sort((a, b) => b.length - a.length)[0] || full, 1.05, 0.56);
       return wrap(
         <div
@@ -175,9 +188,9 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-center-script": {
-      const pre = w0.toLowerCase();
-      const hero = (w1 || w0).toLowerCase();
-      const post = words.slice(2).join(" ").toLowerCase();
+      const pre = words.length >= 2 ? lo(w0) : "";
+      const hero = lo(words.length >= 2 ? w1 : w0);
+      const post = lo(words.slice(2).join(" "));
       const smallFs = fit(full, 0.72, 0.52);
       const heroFs = fit(hero, 1.55, 0.45);
       return wrap(
@@ -238,7 +251,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
 
     case "fc-script-lessons": {
       const top = w0;
-      const bot = words.slice(1).join(" ").toUpperCase() || w0.toUpperCase();
+      const bot = words.length >= 2 ? up(words.slice(1).join(" ")) : "";
       return wrap(
         <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
           <span
@@ -247,7 +260,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
               fontSize: fit(top, 1.55, 0.42),
               lineHeight: 0.78,
               color: "#FFFFFF",
-              marginBottom: "-14px",
+              marginBottom: bot ? "-14px" : "0px",
               zIndex: 2,
               opacity: reveal(0, 12),
               textShadow: `0 0 ${glow}px rgba(255,255,255,0.6), ${shadow}`,
@@ -255,6 +268,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {top}
           </span>
+          {bot && (
           <span
             style={{
               fontFamily: FONT_BEBAS,
@@ -270,6 +284,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {bot}
           </span>
+          )}
         </div>
       );
     }
@@ -337,8 +352,8 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-red-signature": {
-      const topLine = words.slice(0, Math.max(1, words.length - 1)).join(" ").toUpperCase();
-      const scriptOverlay = words.length > 1 ? words[words.length - 1] : w0;
+      const topLine = up(words.length > 1 ? words.slice(0, words.length - 1).join(" ") : w0);
+      const scriptOverlay = words.length > 1 ? words[words.length - 1] : "";
       return wrap(
         <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <span
@@ -354,6 +369,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {topLine}
           </span>
+          {scriptOverlay && (
           <span
             style={{
               position: "absolute",
@@ -368,6 +384,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {scriptOverlay}
           </span>
+          )}
         </div>
       );
     }
@@ -430,16 +447,17 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-mint-pop": {
-      const hero = w1 || w0;
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = words.length >= 2 ? w1 : w0;
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "56%" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 alignSelf: "flex-start",
                 fontFamily: FONT_INTER,
                 fontWeight: 800,
-                fontSize: fit(w0, 0.78, 0.5),
+                fontSize: fit(lead, 0.78, 0.5),
                 color: "#FFFFFF",
                 lineHeight: 0.9,
                 marginBottom: "-6px",
@@ -447,7 +465,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
                 textShadow: shadow,
               }}
             >
-              {w0.toLowerCase()}
+              {lo(lead)}
             </span>
           )}
           <span
@@ -460,7 +478,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
               filter: `drop-shadow(0 0 ${glow}px rgba(34,197,94,0.46)) drop-shadow(0 4px 12px rgba(0,0,0,0.75))`,
             }}
           >
-            {hero.toLowerCase()}
+            {lo(hero)}
           </span>
           {w2 && (
             <span
@@ -476,7 +494,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
                 textShadow: shadow,
               }}
             >
-              {w2.toLowerCase()}
+              {lo(w2)}
             </span>
           )}
         </div>
@@ -526,22 +544,23 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-ekdam": {
-      const hero = w1 || w0;
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = words.length >= 2 ? w1 : w0;
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "2px" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 fontFamily: FONT_INTER,
                 fontWeight: 600,
                 fontStyle: "italic",
-                fontSize: fit(w0, 0.62, 0.52),
+                fontSize: fit(lead, 0.62, 0.52),
                 color: "#FFFFFF",
                 opacity: reveal(0, 10),
                 textShadow: shadow,
               }}
             >
-              {w0}
+              {lead}
             </span>
           )}
           <span
@@ -616,22 +635,23 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-trio-lockup": {
-      const hero = w1 || w0;
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = words.length >= 2 ? w1 : w0;
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 fontFamily: FONT_CAVEAT,
                 fontWeight: 600,
-                fontSize: fit(w0, 0.85, 0.45),
+                fontSize: fit(lead, 0.85, 0.45),
                 color: "#FFFFFF",
                 lineHeight: 0.8,
                 opacity: reveal(0, 10),
                 textShadow: shadow,
               }}
             >
-              {w0}
+              {lead}
             </span>
           )}
           <span
@@ -706,10 +726,11 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-zyada": {
-      const top = w0.toUpperCase();
-      const bot = words.slice(1).join(" ").toUpperCase() || top;
+      const top = words.length >= 2 ? up(w0) : "";
+      const bot = up(words.length >= 2 ? words.slice(1).join(" ") : w0);
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "4px" }}>
+          {top && (
           <span
             style={{
               fontFamily: FONT_INTER,
@@ -723,6 +744,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {top}
           </span>
+          )}
           <span
             style={{
               fontFamily: FONT_ARCHIVO,
@@ -740,15 +762,16 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-magazine": {
-      const hero = (w1 || w0).toUpperCase();
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = up(words.length >= 2 ? w1 : w0);
       return wrap(
         <div style={{ position: "relative", display: "flex", flexDirection: "column", alignItems: "center" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 alignSelf: "flex-end",
                 fontFamily: FONT_SCRIPT,
-                fontSize: fit(w0, 0.85, 0.44),
+                fontSize: fit(lead, 0.85, 0.44),
                 color: "#FFFFFF",
                 lineHeight: 0.8,
                 marginBottom: "-6px",
@@ -756,7 +779,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
                 textShadow: shadow,
               }}
             >
-              {w0}
+              {lead}
             </span>
           )}
           <span
@@ -794,23 +817,24 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-felt-forever": {
-      const hero = w1 || w0;
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = words.length >= 2 ? w1 : w0;
       const tail = words.slice(2).join(" ");
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 fontFamily: FONT_INTER,
                 fontWeight: 800,
                 fontStyle: "italic",
-                fontSize: fit(w0, 0.66, 0.52),
+                fontSize: fit(lead, 0.66, 0.52),
                 color: "#FFFFFF",
                 opacity: reveal(0, 10),
                 textShadow: shadow,
               }}
             >
-              {w0.toLowerCase()}
+              {lo(lead)}
             </span>
           )}
           <span
@@ -885,23 +909,24 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-back-green": {
-      const hero = (w1 || w0).toUpperCase();
+      const lead = words.length >= 2 ? w0 : "";
+      const hero = up(words.length >= 2 ? w1 : w0);
       return wrap(
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: "56%" }}>
-          {w0 && (
+          {lead && (
             <span
               style={{
                 alignSelf: "flex-start",
                 fontFamily: FONT_INTER,
                 fontWeight: 600,
-                fontSize: fit(w0, 0.62, 0.5),
+                fontSize: fit(lead, 0.62, 0.5),
                 color: "#FFFFFF",
                 lineHeight: 0.9,
                 opacity: reveal(0, 10),
                 textShadow: shadow,
               }}
             >
-              {w0.toLowerCase()}
+              {lo(lead)}
             </span>
           )}
           <span
@@ -929,7 +954,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
                 textShadow: shadow,
               }}
             >
-              {w2.toLowerCase()}
+              {lo(w2)}
             </span>
           )}
         </div>
@@ -937,8 +962,8 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     }
 
     case "fc-yellow-signature": {
-      const top = words.slice(0, Math.max(1, words.length - 1)).join(" ").toUpperCase();
-      const overlay = words.length > 1 ? words[words.length - 1] : w0;
+      const top = up(words.length > 1 ? words.slice(0, words.length - 1).join(" ") : w0);
+      const overlay = words.length > 1 ? words[words.length - 1] : "";
       return wrap(
         <div style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "center" }}>
           <span
@@ -952,6 +977,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {top}
           </span>
+          {overlay && (
           <span
             style={{
               position: "absolute",
@@ -967,6 +993,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
           >
             {overlay}
           </span>
+          )}
         </div>
       );
     }
