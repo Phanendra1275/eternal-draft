@@ -73,22 +73,33 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
   }, [activeWords, styleConfig.wordsPerLine]);
 
   // Strict monotonic line lookup aligned with speech timestamps:
-  // - Hide captions during silent intros (except frame 0 preview in editor)
-  // - Hide captions during long silence gaps (> 0.45s after line end)
+  // - Hide captions during silent intros (except static frame 0 preview in editor)
+  // - Hold across micro-pauses up to 0.28s, never overlapping the next line
   const currentLineInfo = useMemo(() => {
     if (lines.length === 0) return null;
-    if (currentTime < lines[0][0].start - 0.04) {
-      return !exportOverlayOnly && frame === 0 ? { line: lines[0], index: 0 } : null;
+    if (currentTime < lines[0][0].start) {
+      if (!exportOverlayOnly && frame === 0) {
+        const line0 = lines[0];
+        const nextLine0 = lines[1];
+        const winEnd0 = nextLine0
+          ? Math.min(nextLine0[0].start, line0[line0.length - 1].end + 0.28)
+          : line0[line0.length - 1].end + 0.25;
+        return { line: line0, index: 0, windowEnd: winEnd0, isStaticPreview: true };
+      }
+      return null;
     }
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineStart = line[0].start;
       const lineEnd = line[line.length - 1].end;
       const nextLine = lines[i + 1];
-      const windowEnd = nextLine ? Math.min(nextLine[0].start, lineEnd + 0.45) : lineEnd + 0.35;
+      const windowEnd = Math.max(
+        lineStart + 0.09,
+        nextLine ? Math.min(nextLine[0].start, lineEnd + 0.28) : lineEnd + 0.25
+      );
 
-      if (currentTime >= lineStart - 0.04 && currentTime < windowEnd) {
-        return { line, index: i };
+      if (currentTime >= lineStart && currentTime < windowEnd) {
+        return { line, index: i, windowEnd, isStaticPreview: false };
       }
     }
     return null;
@@ -96,6 +107,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
 
   const currentLine = currentLineInfo?.line ?? null;
   const currentGroupIndex = currentLineInfo?.index ?? 0;
+  const currentWindowEnd = currentLineInfo?.windowEnd;
+  const isStaticPreview = currentLineInfo?.isStaticPreview ?? false;
 
   const activeWordIndex = useMemo(
     () => (currentLine ? findActiveWordIndex(currentLine, currentTime) : -1),
@@ -201,6 +214,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             groupIndex={currentGroupIndex}
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
           />
         ) : isPromoTemplate(styleConfig.templateId) ? (
           <PromoRenderer
@@ -209,6 +224,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
             solidExport={exportOverlayOnly}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
           />
         ) : isFluxoTemplate(styleConfig.templateId) ? (
           <FluxoRenderer
@@ -218,6 +235,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             scaledFontSize={scaledFontSize}
             activeWordIndex={activeWordIndex}
             solidExport={exportOverlayOnly}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
           />
         ) : (
           <TxtfxRenderer
@@ -226,6 +245,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
             activeWordIndex={activeWordIndex}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
           />
         )}
         </div>

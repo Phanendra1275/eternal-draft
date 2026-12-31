@@ -274,8 +274,8 @@ async def extract_cover_thumbnail(
 async def detect_silences(
     audio_path: Path,
     duration: float,
-    min_duration: float = 0.4,
-    noise_db: str = "-32dB",
+    min_duration: float = 0.45,
+    noise_db: str = "-35dB",
 ) -> list[SilenceItem]:
     cmd = [
         "ffmpeg",
@@ -322,6 +322,27 @@ def merge_intervals(intervals: Iterable[tuple[float, float]]) -> list[tuple[floa
     return merged
 
 
+def _subtract_intervals(
+    base: tuple[float, float], protected: list[tuple[float, float]]
+) -> list[tuple[float, float]]:
+    """Subtract protected speech spans from a silence cut interval so spoken words never clip."""
+    segs = [base]
+    for ps, pe in protected:
+        nxt: list[tuple[float, float]] = []
+        for bs, be in segs:
+            if pe <= bs or ps >= be:
+                nxt.append((bs, be))
+            else:
+                if ps > bs:
+                    nxt.append((bs, ps))
+                if pe < be:
+                    nxt.append((pe, be))
+        segs = nxt
+        if not segs:
+            break
+    return [(s, e) for s, e in segs if e - s >= 0.12]
+
+
 def compute_keep_segments(
     duration: float,
     words: list[WordItem],
@@ -331,13 +352,22 @@ def compute_keep_segments(
     if not apply_auto_trim:
         return [(0.0, duration)] if duration > 0 else []
 
+    # Protect every non-cut spoken word (with small breath padding) so silence trimming
+    # never deletes soft consonants or causes spoken words to vanish from captions/exports.
+    protected_speech = merge_intervals(
+        (max(0.0, w.start - 0.05), min(duration, w.end + 0.05))
+        for w in words
+        if not w.isCut and w.end > w.start
+    )
+
     cut_ranges: list[tuple[float, float]] = []
     for w in words:
         if w.isCut and w.end > w.start:
             cut_ranges.append((max(0.0, w.start), min(duration, w.end)))
     for s in silences:
         if s.isCut and s.end > s.start:
-            cut_ranges.append((max(0.0, s.start), min(duration, s.end)))
+            base = (max(0.0, s.start), min(duration, s.end))
+            cut_ranges.extend(_subtract_intervals(base, protected_speech))
 
     merged_cuts = merge_intervals(cut_ranges)
     if not merged_cuts:
@@ -379,13 +409,15 @@ def remap_words_for_export(
             continue
         new_start = map_time_to_trimmed(w.start, keep_segments)
         new_end = map_time_to_trimmed(w.end, keep_segments)
-        if new_start is None or new_end is None or new_end <= new_start:
+        if new_start is None:
             continue
+        if new_end is None or new_end <= new_start:
+            new_end = new_start + max(0.09, min(0.35, w.end - w.start))
         remapped.append(
             w.model_copy(
                 update={
                     "start": round(new_start, 3),
-                    "end": round(max(new_start + 0.05, new_end), 3),
+                    "end": round(max(new_start + 0.08, new_end), 3),
                 }
             )
         )
@@ -703,8 +735,17 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for group_idx, line in enumerate(lines):
         if not line:
             continue
-        start_ts = _format_ts_ass(line[0].start)
-        end_ts = _format_ts_ass(line[-1].end + 0.08)
+        next_line = lines[group_idx + 1] if group_idx + 1 < len(lines) else None
+        line_start_val = line[0].start
+        line_end_val = line[-1].end
+        window_end_val = (
+            min(next_line[0].start, line_end_val + 0.28)
+            if next_line
+            else (line_end_val + 0.25)
+        )
+        window_end_val = max(line_start_val + 0.09, window_end_val)
+        start_ts = _format_ts_ass(line_start_val)
+        end_ts = _format_ts_ass(window_end_val)
 
         if tpl_id == "motion-orbit":
             beat = group_idx % 3
@@ -822,13 +863,13 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             continue
 
         # Inline word-highlighted mode (txt10, standard/fluxo/promo inline templates)
-        # Hold each active word across intra-line pauses up to the next word's start so highlights never blink out.
+        # Hold each active word across intra-line pauses up to the next word's start (and never overlap next line).
         scale_pct = int(round(100 + 14 * max(0.0, style.intensity or 1.0)))
         for active_idx, active_word in enumerate(line):
             next_word = line[active_idx + 1] if active_idx + 1 < len(line) else None
             a_start = _format_ts_ass(active_word.start)
-            a_end_val = next_word.start if next_word else (active_word.end + 0.08)
-            a_end = _format_ts_ass(max(active_word.start + 0.05, a_end_val))
+            a_end_val = next_word.start if next_word else window_end_val
+            a_end = _format_ts_ass(max(active_word.start + 0.05, min(window_end_val, a_end_val)))
             parts: list[str] = []
             for idx, w in enumerate(line):
                 txt = _ass_escape(_apply_transform(w.text, "uppercase" if (spec and spec["upper"]) else style.textTransform))

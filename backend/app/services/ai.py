@@ -138,7 +138,8 @@ GEMINI_MODEL_CANDIDATES = ("gemini-3.5-flash-lite", "gemini-3.5-flash")
 GEMINI_BATCH_SIZE = 180
 TELUGU_CHUNK_SECONDS = 12.0
 LONG_AUDIO_CHUNK_SECONDS = 25.0
-UNCOVERED_GAP_THRESHOLD = 2.5
+CHUNK_OVERLAP_SECONDS = 1.6
+UNCOVERED_GAP_THRESHOLD = 1.4
 
 
 class _StructuredCaptionWord(BaseModel):
@@ -360,22 +361,50 @@ def _split_segment_text_into_words(
     return _distribute_span_proportionally(chunk, seg_start, seg_end, min_word_dur)
 
 
+def _has_hallucinated_repeat(words: list[WordItem], run_limit: int = 4) -> bool:
+    """Detect Whisper looping on the same token repeatedly during a prompt retry."""
+    streak = 1
+    prev = ""
+    for w in words:
+        tok = re.sub(r"[^\w]+", "", (w.originalText or w.text).lower())
+        if tok and tok == prev:
+            streak += 1
+            if streak >= run_limit:
+                return True
+        else:
+            prev = tok
+            streak = 1
+    return False
+
+
+def _slice_words_owned_window(
+    words: list[WordItem], keep_start: float, keep_end: float
+) -> list[WordItem]:
+    """Keep words whose midpoint lies inside [keep_start, keep_end) so overlapping chunks stitch seamlessly."""
+    return [
+        w
+        for w in words
+        if keep_start <= (w.start + w.end) * 0.5 < keep_end
+    ]
+
+
 def normalize_word_timestamps(
     segments: list[dict],
     words: list[WordItem],
     total_duration: Optional[float] = None,
-    min_word_dur: float = 0.04,
-    min_valid_dur: float = 0.03,
+    min_word_dur: float = 0.09,
+    min_valid_dur: float = 0.04,
 ) -> list[WordItem]:
     """
     Guarantee distinct, strictly monotonic word-level timestamps within parent segments:
     1. If Whisper returned segments without distinct word timestamps, split segment.text
        and distribute [segment.start, segment.end] proportionally by character count.
-    2. Repair runs of words sharing identical start/end, tiny (< 0.06s) durations, or
+    2. Repair runs of words sharing identical start/end, tiny (< 0.04s) durations, or
        squished early-segment compression by distributing strictly within the parent
        segment's [segment.start, segment.end] bounds.
-    3. Cap extreme single-word silence stretches (> 1.8s) so playhead never freezes.
-    4. Enforce word.end >= word.start + 0.08 and words[i].start >= words[i-1].end.
+    3. Cap extreme single-word silence stretches while keeping held words visible.
+    4. Enforce word.end >= word.start + 0.09 and words[i].start >= words[i-1].end
+       without cumulative forward drift or deleting legitimate repeated words.
     """
     seg_list = [
         s for s in (segments or [])
@@ -418,8 +447,12 @@ def normalize_word_timestamps(
             seg_dur = se - ss
             seg_words = by_seg[idx]
             if not seg_words:
-                # Segment has text but zero words mapped to it — recover it!
-                repaired.extend(_split_segment_text_into_words(seg, len(repaired) + 1, min_word_dur))
+                # Only synthesize from segment.text if no word already covers this segment span
+                has_overlap = any(
+                    w.end > ss + 0.05 and w.start < se - 0.05 for w in words
+                )
+                if not has_overlap:
+                    repaired.extend(_split_segment_text_into_words(seg, len(repaired) + 1, min_word_dur))
                 continue
 
             # Only repair genuinely degenerate timestamps (never wipe accurate rapid speech followed by a pause!).
@@ -440,10 +473,13 @@ def normalize_word_timestamps(
                 repaired.extend(_distribute_span_proportionally(seg_words, ss, se, min_word_dur))
             else:
                 # Preserve Whisper's real word timestamps; only clamp slightly out-of-bounds edges
+                # without crushing a valid word down to zero duration.
                 clamped = []
                 for w in seg_words:
                     ws = max(ss, min(w.start, se))
                     we = max(ws, min(w.end, se))
+                    if (we - ws) < min_valid_dur and (w.end - w.start) >= min_valid_dur:
+                        ws, we = max(0.0, w.start), w.end
                     clamped.append(w.model_copy(update={"start": round(ws, 3), "end": round(we, 3)}))
                 repaired.extend(clamped)
 
@@ -490,13 +526,13 @@ def normalize_word_timestamps(
         s = max(0.0, round(float(w.start), 3))
         e = round(float(w.end), 3)
 
-        # Deduplicate identical edge words emitted at chunk seams
+        # Deduplicate only exact overlapping seam artifacts (never delete legitimate repeated words!)
         if normalized:
             prev = normalized[-1]
             same_text = re.sub(r"[^\w]+", "", (w.originalText or w.text).lower()) == re.sub(
                 r"[^\w]+", "", (prev.originalText or prev.text).lower()
             )
-            if same_text and abs(s - prev.start) < 0.08:
+            if same_text and abs(s - prev.start) < 0.08 and s < prev.end:
                 continue
             if s < prev.end:
                 # Trim the previous word's end backward instead of pushing future words forward (prevents drift!)
@@ -509,7 +545,7 @@ def normalize_word_timestamps(
             e = round(s + min_word_dur, 3)
 
         word_len = max(1, len(re.sub(r"\s+", "", w.originalText or w.text)))
-        natural_cap = round(max(0.95, min(1.8, word_len * 0.14)), 3)
+        natural_cap = round(max(1.3, min(2.4, word_len * 0.22)), 3)
         if e - s > natural_cap:
             e = round(s + natural_cap, 3)
 
@@ -744,13 +780,13 @@ async def _transcribe_chunk_best(
         )
 
         best_segs, best_words = segs_main, words_main
-        if lang_code == "te" and len(words_main) < max(4, int(chunk_dur * 0.9)):
+        if lang_code == "te" and len(words_main) < max(5, int(chunk_dur * 1.4)):
             try:
                 payload_p = await _post_whisper_transcription(
                     chunk_wav, provider, lang_code="te", prompt=TELUGU_WHISPER_PROMPT
                 )
                 segs_p, words_p = _parse_whisper_words(payload_p, total_duration=chunk_dur, offset=start)
-                if len(words_p) > len(best_words):
+                if len(words_p) > len(best_words) and not _has_hallucinated_repeat(words_p):
                     best_segs, best_words = segs_p, words_p
             except Exception:
                 pass
@@ -800,10 +836,25 @@ async def _transcribe_groq_or_openai(
                     _, segs, ws = await _transcribe_chunk_best(
                         audio_path, provider, t, end, lang_code="te", chunk_idx=idx
                     )
-            all_segs.extend(segs)
-            all_words.extend(ws)
-            print(f"[TRANSCRIBE] Chunk {idx} [{t:.2f}s->{end:.2f}s] lang={lang_code or 'auto'}: segs={len(segs)} words={len(ws)}")
-            t = end
+            is_first = idx == 0
+            is_last = end >= actual_dur - 0.05
+            keep_s = 0.0 if is_first else (t + CHUNK_OVERLAP_SECONDS * 0.5)
+            keep_e = (actual_dur + 0.5) if is_last else (end - CHUNK_OVERLAP_SECONDS * 0.5)
+            owned_ws = _slice_words_owned_window(ws, keep_s, keep_e)
+            owned_segs = [
+                s for s in segs
+                if keep_s <= (float(s["start"]) + float(s["end"])) * 0.5 < keep_e
+            ]
+            all_segs.extend(owned_segs)
+            all_words.extend(owned_ws)
+            print(
+                f"[TRANSCRIBE] Chunk {idx} [{t:.2f}s->{end:.2f}s] keep=[{keep_s:.2f}->{keep_e:.2f}] "
+                f"lang={lang_code or 'auto'}: segs={len(owned_segs)} words={len(owned_ws)}/{len(ws)}"
+            )
+            if is_last:
+                break
+            step = max(2.0, chunk_size - CHUNK_OVERLAP_SECONDS)
+            t += step
             idx += 1
     else:
         upload_path, temp_mp3 = await _prepare_upload_audio(audio_path)
@@ -851,8 +902,10 @@ async def _transcribe_groq_or_openai(
         gaps = _find_uncovered_speech_windows(actual_dur, all_words, sil_list, UNCOVERED_GAP_THRESHOLD)
         for g_idx, (gs, ge) in enumerate(gaps):
             print(f"[TRANSCRIBE] Filling uncovered speech gap [{gs:.2f}s->{ge:.2f}s] ({ge-gs:.2f}s) lang={lang_code or 'auto'}")
+            slice_s = max(0.0, gs - 0.25)
+            slice_e = min(actual_dur, ge + 0.25)
             gap_wav = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.wav"
-            if not await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_wav, gs, ge):
+            if not await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_wav, slice_s, slice_e):
                 continue
             try:
                 gap_words: list[WordItem] = []
@@ -862,12 +915,17 @@ async def _transcribe_groq_or_openai(
                     p_gap = await _post_whisper_transcription(
                         gap_wav, provider, lang_code=lang_code, prompt=None
                     )
-                    gap_segs, gap_words = _parse_whisper_words(p_gap, total_duration=ge - gs, offset=gs)
+                    raw_g_segs, raw_g_words = _parse_whisper_words(p_gap, total_duration=slice_e - slice_s, offset=slice_s)
+                    gap_words = _slice_words_owned_window(raw_g_words, gs - 0.05, ge + 0.05)
+                    gap_segs = [
+                        s for s in raw_g_segs
+                        if gs - 0.05 <= (float(s["start"]) + float(s["end"])) * 0.5 <= ge + 0.05
+                    ]
                 except Exception:
                     pass
 
                 # If Whisper still dropped this active speech gap, use Gemini multimodal audio fallback
-                if len(gap_words) < max(2, int((ge - gs) * 0.5)):
+                if len(gap_words) < max(2, int((ge - gs) * 0.6)):
                     gap_mp3 = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.mp3"
                     try:
                         if await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_mp3, gs, ge):
@@ -898,7 +956,9 @@ async def _transcribe_groq_or_openai(
     return detected_lang, normalized
 
 
-def _transcribe_faster_whisper_sync(audio_path: Path, language: str) -> tuple[str, list[WordItem]]:
+def _transcribe_faster_whisper_sync(
+    audio_path: Path, language: str, duration: float = 0.0
+) -> tuple[str, list[WordItem]]:
     from faster_whisper import WhisperModel
 
     model = WhisperModel("base", device="cpu", compute_type="int8")
@@ -933,7 +993,7 @@ def _transcribe_faster_whisper_sync(audio_path: Path, language: str) -> tuple[st
                     end=round(float(w.end), 3),
                 )
             )
-    words = normalize_word_timestamps(seg_dicts, words)
+    words = normalize_word_timestamps(seg_dicts, words, total_duration=duration or None)
     raw_lang = getattr(info, "language", None)
     detected_lang = (
         ISO_TO_CANONICAL_NAME.get(lang_arg, _canonical_language_name(language))
@@ -972,7 +1032,7 @@ async def transcribe_audio(
     if provider in ("auto", "faster-whisper"):
         try:
             detected, words = await asyncio.to_thread(
-                _transcribe_faster_whisper_sync, audio_path, language
+                _transcribe_faster_whisper_sync, audio_path, language, duration
             )
             if words:
                 return detected, words

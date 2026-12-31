@@ -72,6 +72,27 @@ function sanitizeFilename(title: string): string {
   );
 }
 
+function subtractProtectedSpans(
+  base: [number, number],
+  protectedSpans: Array<[number, number]>
+): Array<[number, number]> {
+  let segs: Array<[number, number]> = [base];
+  for (const [ps, pe] of protectedSpans) {
+    const next: Array<[number, number]> = [];
+    for (const [bs, be] of segs) {
+      if (pe <= bs || ps >= be) {
+        next.push([bs, be]);
+      } else {
+        if (ps > bs) next.push([bs, ps]);
+        if (pe < be) next.push([pe, be]);
+      }
+    }
+    segs = next;
+    if (!segs.length) break;
+  }
+  return segs.filter(([s, e]) => e - s >= 0.12);
+}
+
 function mergeKeepSegments(
   words: WordItem[],
   silences: SilenceItem[],
@@ -80,12 +101,35 @@ function mergeKeepSegments(
 ): Array<[number, number]> {
   const safeDur = Math.max(0.2, duration || 0.2);
   if (!applyAutoTrim) return [[0, safeDur]];
+
+  // Protect non-cut spoken words (with 50ms breath padding) so silence cuts never clip/drop words
+  const rawProtected: Array<[number, number]> = [];
+  for (const w of words) {
+    if (!w.isCut && w.end > w.start) {
+      rawProtected.push([Math.max(0, w.start - 0.05), Math.min(safeDur, w.end + 0.05)]);
+    }
+  }
+  rawProtected.sort((a, b) => a[0] - b[0]);
+  const protectedSpans: Array<[number, number]> = [];
+  for (const [ps, pe] of rawProtected) {
+    if (protectedSpans.length && ps <= protectedSpans[protectedSpans.length - 1][1] + 0.04) {
+      protectedSpans[protectedSpans.length - 1][1] = Math.max(
+        protectedSpans[protectedSpans.length - 1][1],
+        pe
+      );
+    } else {
+      protectedSpans.push([ps, pe]);
+    }
+  }
+
   const cuts: Array<[number, number]> = [];
   for (const w of words) {
     if (w.isCut && w.end > w.start) cuts.push([Math.max(0, w.start), Math.min(safeDur, w.end)]);
   }
   for (const s of silences) {
-    if (s.isCut && s.end > s.start) cuts.push([Math.max(0, s.start), Math.min(safeDur, s.end)]);
+    if (s.isCut && s.end > s.start) {
+      cuts.push(...subtractProtectedSpans([Math.max(0, s.start), Math.min(safeDur, s.end)], protectedSpans));
+    }
   }
   cuts.sort((a, b) => a[0] - b[0]);
   const merged: Array<[number, number]> = [];
@@ -140,7 +184,8 @@ function getRemappedWords(
     .map((w) => {
       const ns = applyAutoTrim ? mapSourceToTrimmed(w.start, keeps) : w.start;
       const ne = applyAutoTrim ? mapSourceToTrimmed(w.end, keeps) : w.end;
-      return { ...w, start: ns, end: Math.max(ns + 0.05, ne) };
+      const minDur = Math.max(0.09, Math.min(0.35, w.end - w.start));
+      return { ...w, start: ns, end: ne > ns + 0.08 ? ne : ns + minDur };
     })
     .filter((w) => w.end > w.start);
 }
@@ -299,6 +344,17 @@ function drawVideoFrameWithTransform(
   ctx.restore();
 }
 
+function findActiveWordIndexInChunk(chunk: WordItem[], currentTime: number): number {
+  if (!chunk.length) return -1;
+  for (let i = 0; i < chunk.length; i++) {
+    const w = chunk[i];
+    if (currentTime >= w.start && currentTime < w.end) return i;
+    const next = chunk[i + 1];
+    if (next && currentTime >= w.end && currentTime < next.start) return i;
+  }
+  return currentTime >= chunk[chunk.length - 1].end ? chunk.length - 1 : 0;
+}
+
 function drawCaptionOverlay(
   ctx: CanvasRenderingContext2D,
   width: number,
@@ -315,11 +371,16 @@ function drawCaptionOverlay(
   for (let i = 0, g = 0; i < words.length; i += perLine, g++) {
     const chunk = words.slice(i, i + perLine);
     if (!chunk.length) continue;
-    if (trimmedTime >= chunk[0].start && trimmedTime <= chunk[chunk.length - 1].end + 0.14) {
+    const nextStart = i + perLine < words.length ? words[i + perLine].start : null;
+    const chunkEnd = chunk[chunk.length - 1].end;
+    const windowEnd = Math.max(
+      chunk[0].start + 0.09,
+      nextStart !== null ? Math.min(nextStart, chunkEnd + 0.28) : chunkEnd + 0.25
+    );
+    if (trimmedTime >= chunk[0].start && trimmedTime < windowEnd) {
       activeLine = chunk;
       activeGroupIndex = g;
-      activeWordIdx = chunk.findIndex((w) => trimmedTime >= w.start && trimmedTime < w.end);
-      if (activeWordIdx === -1) activeWordIdx = chunk.length - 1;
+      activeWordIdx = findActiveWordIndexInChunk(chunk, trimmedTime);
       break;
     }
   }

@@ -60,6 +60,8 @@ interface MotionOrbitTemplateProps {
   groupIndex: number;
   styleConfig: StyleConfig;
   scaledFontSize: number;
+  windowEnd?: number;
+  isStaticPreview?: boolean;
 }
 
 export const MotionOrbitTemplate: React.FC<MotionOrbitTemplateProps> = ({
@@ -67,6 +69,8 @@ export const MotionOrbitTemplate: React.FC<MotionOrbitTemplateProps> = ({
   groupIndex,
   styleConfig,
   scaledFontSize,
+  windowEnd,
+  isStaticPreview,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -78,7 +82,8 @@ export const MotionOrbitTemplate: React.FC<MotionOrbitTemplateProps> = ({
   const speed = styleConfig.animationSpeed ?? MOTION_ORBIT_META.defaultSpeed;
   const lineStart = line[0].start;
   const lineEnd = line[line.length - 1].end;
-  const isOutside = rawTime < lineStart || rawTime >= lineEnd + 0.18;
+  const effectiveWindowEnd = Math.max(lineStart + 0.09, windowEnd ?? lineEnd + 0.25);
+  const isOutside = isStaticPreview ?? rawTime < lineStart;
 
   // When paused at 0:00 or outside a phrase window, display the crisp revealed peak frame
   const effectiveTime = isOutside ? Math.max(lineEnd, lineStart + 1.0) : rawTime;
@@ -113,10 +118,11 @@ export const MotionOrbitTemplate: React.FC<MotionOrbitTemplateProps> = ({
     );
   };
 
-  // Exit fade cleanly at the tail of an active phrase
+  // Exit fade cleanly over the final 0.14s before windowEnd (never flashes back to 1!)
+  const exitFadeStart = Math.max(lineStart, effectiveWindowEnd - 0.14);
   const exitOpacity = isOutside
     ? 1
-    : interpolate(rawTime, [lineEnd + 0.02, lineEnd + 0.18], [1, 0], {
+    : interpolate(rawTime, [exitFadeStart, effectiveWindowEnd], [1, 0], {
         easing: EASE_OUT,
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",

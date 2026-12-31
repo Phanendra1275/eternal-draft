@@ -477,17 +477,22 @@ export function drawTemplateCaptionOverlay(
     lines.push(activeWords.slice(i, i + perLine));
   }
 
-  // Strict monotonic line lookup aligned with speech timestamps (matches CaptionComposition.tsx)
-  if (currentTime < lines[0][0].start - 0.04) return;
+  // Strict monotonic line lookup aligned with CaptionComposition.tsx (exact [lineStart, windowEnd))
+  if (currentTime < lines[0][0].start) return;
   let lineIndex = -1;
+  let windowEnd = 0;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const lineStart = line[0].start;
     const lineEnd = line[line.length - 1].end;
     const nextLine = lines[i + 1];
-    const windowEnd = nextLine ? Math.min(nextLine[0].start, lineEnd + 0.45) : lineEnd + 0.35;
-    if (currentTime >= lineStart - 0.04 && currentTime < windowEnd) {
+    const candidateEnd = Math.max(
+      lineStart + 0.09,
+      nextLine ? Math.min(nextLine[0].start, lineEnd + 0.28) : lineEnd + 0.25
+    );
+    if (currentTime >= lineStart && currentTime < candidateEnd) {
       lineIndex = i;
+      windowEnd = candidateEnd;
       break;
     }
   }
@@ -503,11 +508,11 @@ export function drawTemplateCaptionOverlay(
   const scaleFactor = width / 1080;
   const glow = Math.round((style.glowIntensity ?? 14) * scaleFactor);
   const lineFrame = Math.max(0, (currentTime - lineStart) * fps * speed);
-  const isOutside = currentTime < lineStart || currentTime >= lineEnd + 0.16;
-  const exitAlpha = isOutside
-    ? 1
-    : currentTime > lineEnd - 0.04
-      ? clamp(1 - (currentTime - (lineEnd - 0.04)) / 0.18, 0, 1)
+  const isOutside = false;
+  const exitFadeStart = Math.max(lineStart, windowEnd - 0.14);
+  const exitAlpha =
+    currentTime > exitFadeStart
+      ? clamp((windowEnd - currentTime) / Math.max(0.01, windowEnd - exitFadeStart), 0, 1)
       : 1;
 
   // Exact Remotion CC Light Sweep cadence: 56 frames sweep + 24 frames calm pause

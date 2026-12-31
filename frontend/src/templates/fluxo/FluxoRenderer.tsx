@@ -12,6 +12,8 @@ interface FluxoRendererProps {
   scaledFontSize: number;
   activeWordIndex?: number;
   solidExport?: boolean;
+  windowEnd?: number;
+  isStaticPreview?: boolean;
 }
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -32,6 +34,8 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
   scaledFontSize,
   activeWordIndex,
   solidExport = false,
+  windowEnd,
+  isStaticPreview,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -39,8 +43,17 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
 
   const lineStart = line[0]?.start ?? 0;
   const lineEnd = line[line.length - 1]?.end ?? lineStart + 1.5;
-  const isOutside = rawTime < lineStart || rawTime >= lineEnd + 0.15;
+  const effectiveWindowEnd = Math.max(lineStart + 0.09, windowEnd ?? lineEnd + 0.25);
+  const isOutside = isStaticPreview ?? rawTime < lineStart;
   const lineFrame = isOutside ? 24 : Math.max(0, (rawTime - lineStart) * fps);
+  const exitFadeStart = Math.max(lineStart, effectiveWindowEnd - 0.14);
+  const exitOpacity = isOutside
+    ? 1
+    : interpolate(rawTime, [exitFadeStart, effectiveWindowEnd], [1, 0], {
+        easing: EASE_OUT,
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
 
   // Restrained breathing glow + silky AE right-to-left shine sweep
   const scaleFactor = width / 1080;
@@ -125,6 +138,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
         textAlign: "center",
         pointerEvents: "none",
         overflow: "visible",
+        opacity: exitOpacity,
       }}
     >
       {children}

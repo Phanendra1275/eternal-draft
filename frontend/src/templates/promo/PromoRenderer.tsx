@@ -11,6 +11,8 @@ interface PromoRendererProps {
   styleConfig: StyleConfig;
   scaledFontSize: number;
   solidExport?: boolean;
+  windowEnd?: number;
+  isStaticPreview?: boolean;
 }
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -35,6 +37,8 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
   styleConfig,
   scaledFontSize,
   solidExport = false,
+  windowEnd,
+  isStaticPreview,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -42,9 +46,18 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
 
   const lineStart = line[0]?.start ?? 0;
   const lineEnd = line[line.length - 1]?.end ?? lineStart + 1.5;
-  const isOutside = rawTime < lineStart || rawTime >= lineEnd + 0.15;
+  const effectiveWindowEnd = Math.max(lineStart + 0.09, windowEnd ?? lineEnd + 0.25);
+  const isOutside = isStaticPreview ?? rawTime < lineStart;
   const lf = isOutside ? 22 : Math.max(0, (rawTime - lineStart) * fps);
   const speed = styleConfig.animationSpeed ?? 1;
+  const exitFadeStart = Math.max(lineStart, effectiveWindowEnd - 0.14);
+  const exitOpacity = isOutside
+    ? 1
+    : interpolate(rawTime, [exitFadeStart, effectiveWindowEnd], [1, 0], {
+        easing: EASE_OUT,
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      });
 
   const reveal = (delay = 0, dur = 16) =>
     isOutside
@@ -140,6 +153,7 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
         textAlign: "center",
         pointerEvents: "none",
         overflow: "visible",
+        opacity: exitOpacity,
       }}
     >
       {children}

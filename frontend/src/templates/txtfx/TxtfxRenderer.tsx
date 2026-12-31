@@ -22,6 +22,8 @@ interface TxtfxRendererProps {
   styleConfig: StyleConfig;
   scaledFontSize: number;
   activeWordIndex?: number;
+  windowEnd?: number;
+  isStaticPreview?: boolean;
 }
 
 function resolveActiveWordIndex(line: WordItem[], currentTime: number): number {
@@ -65,6 +67,8 @@ export const TxtfxRenderer: React.FC<TxtfxRendererProps> = ({
   styleConfig,
   scaledFontSize,
   activeWordIndex,
+  windowEnd,
+  isStaticPreview,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -72,7 +76,9 @@ export const TxtfxRenderer: React.FC<TxtfxRendererProps> = ({
 
   const lineStart = line[0].start;
   const lineEnd = line[line.length - 1].end;
-  const isPausedOutsideWindow = rawTime < lineStart || rawTime >= lineEnd + 0.15;
+  const effectiveWindowEnd = Math.max(lineStart + 0.09, windowEnd ?? lineEnd + 0.25);
+  // Never snap back to opacity 1 after lineEnd during playback — only use peak preview before lineStart / on frame 0
+  const isPausedOutsideWindow = isStaticPreview ?? rawTime < lineStart;
 
   // Keep active word index locked with strict [start, end) + intra-line gap hold semantics.
   const currentActiveIdx =
@@ -267,10 +273,11 @@ export const TxtfxRenderer: React.FC<TxtfxRendererProps> = ({
     };
   };
 
-  // Smooth exit fade during the last 0.12s of a phrase (only while actively playing)
+  // Smooth exit fade strictly over the final 0.14s before windowEnd (never flashes back to 1!)
+  const exitFadeStart = Math.max(lineStart, effectiveWindowEnd - 0.14);
   const exitOpacity = isPausedOutsideWindow
     ? 1
-    : interpolate(rawTime, [lineEnd - 0.04, lineEnd + 0.14], [1, 0], {
+    : interpolate(rawTime, [exitFadeStart, effectiveWindowEnd], [1, 0], {
         easing: AE_EASE_IN_OUT,
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
