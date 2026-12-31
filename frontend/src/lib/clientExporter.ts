@@ -896,14 +896,66 @@ async function exportWithWebCodecs(
     videoEncoder.configure(videoConfig);
 
     let audioEncoder: AudioEncoder | null = null;
+    let pumpAudioUpTo = (_sec: number) => {};
     if (audioSel && audioBuffer) {
       audioEncoder = new AudioEncoder({
-        output: (chunk, meta) => muxer.addAudioChunk(chunk, meta),
+        output: (chunk, meta) => {
+          try {
+            muxer.addAudioChunk(chunk, meta);
+          } catch {
+            // Keep exporting crisp video even if an audio chunk errors
+          }
+        },
         error: () => {
           // Keep exporting crisp video even if an audio chunk errors
         },
       });
       audioEncoder.configure(audioSel.config);
+
+      // Interleave AAC audio chunks concurrently with video chunks so Windows/Chrome/Android
+      // players never stall seeking across a massive non-interleaved trailing audio block.
+      const channels = Math.min(2, audioBuffer.numberOfChannels);
+      const sr = audioBuffer.sampleRate;
+      const chunkFrames = 1024;
+      let aSegIdx = 0;
+      let aSegPos = keeps.length ? Math.max(0, Math.floor(keeps[0][0] * sr)) : 0;
+      let aOutSamples = 0;
+      pumpAudioUpTo = (targetSec: number) => {
+        if (!audioEncoder) return;
+        try {
+          while (aSegIdx < keeps.length && aOutSamples / sr < targetSec) {
+            if (opts.signal?.aborted) break;
+            const s1 = Math.min(audioBuffer.length, Math.floor(keeps[aSegIdx][1] * sr));
+            if (aSegPos >= s1) {
+              aSegIdx++;
+              if (aSegIdx < keeps.length) {
+                aSegPos = Math.max(0, Math.floor(keeps[aSegIdx][0] * sr));
+              }
+              continue;
+            }
+            const len = Math.min(chunkFrames, s1 - aSegPos);
+            const planar = new Float32Array(len * channels);
+            for (let ch = 0; ch < channels; ch++) {
+              const chData = audioBuffer.getChannelData(ch);
+              planar.set(chData.subarray(aSegPos, aSegPos + len), ch * len);
+            }
+            const audioData = new AudioData({
+              format: "f32-planar",
+              sampleRate: sr,
+              numberOfFrames: len,
+              numberOfChannels: channels,
+              timestamp: Math.round((aOutSamples / sr) * 1_000_000),
+              data: planar,
+            });
+            audioEncoder.encode(audioData);
+            audioData.close();
+            aSegPos += len;
+            aOutSamples += len;
+          }
+        } catch {
+          // Keep exporting video even if an audio chunk fails
+        }
+      };
     }
 
     const canvas = document.createElement("canvas");
@@ -935,8 +987,10 @@ async function exportWithWebCodecs(
       // Scale playback speed down by pixel count so decoders & canvas never drop or stall frames
       // (timestamps come from metadata.mediaTime, so output speed stays exactly 1.0x!).
       rvfcVideo.playbackRate = is4k ? 0.25 : isHighRes ? 0.4 : 0.5;
-      // Attach at non-degenerate size so Chromium never throttles hardware decoding or layer updates
-      rvfcVideo.style.cssText = "position:fixed;top:0;left:0;width:16px;height:9px;opacity:0.01;pointer-events:none;z-index:-1;";
+      // Keep the hidden decoder UN-OCCLUDED above the opaque page background so Desktop Chrome/Edge
+      // (D3D11/DirectComposition) never triggers occluded-video frame throttling while rVFC advances!
+      rvfcVideo.style.cssText =
+        "position:fixed;right:0;bottom:0;width:64px;height:36px;opacity:0.01;pointer-events:none;z-index:2147483647;";
       document.body.appendChild(rvfcVideo);
 
       if (keeps.length > 0 && keeps[0][0] > 0.04) {
@@ -1053,7 +1107,7 @@ async function exportWithWebCodecs(
               return;
             }
             try {
-              drawVideoFrameWithTransform(ctx, width, height, imgSrc, opts.canvasBg, opts.style, sourceW, sourceH);
+              drawVideoFrameWithTransform(ctx, width, height, imgSrc, opts.canvasBg, opts.style);
               bmpToClose?.close();
               bmpToClose = undefined;
               drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
@@ -1062,6 +1116,7 @@ async function exportWithWebCodecs(
               const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
               videoEncoder.encode(frame, { keyFrame: isKeyFrame });
               frame.close();
+              pumpAudioUpTo(outTime + 0.35);
 
               if (isKeyFrame) lastKeyframeOutTime = outTime;
               lastOutTime = outTime;
@@ -1167,6 +1222,7 @@ async function exportWithWebCodecs(
         });
         videoEncoder.encode(frame, { keyFrame: i % 30 === 0 });
         frame.close();
+        pumpAudioUpTo(outTime + 0.35);
         encodedFrames++;
 
         while (videoEncoder.encodeQueueSize > 8) {
@@ -1193,38 +1249,10 @@ async function exportWithWebCodecs(
       throw new DOMException("Export cancelled", "AbortError");
     }
 
-    // Encode trimmed audio segments in planar f32 chunks matching keepSegments
+    // Flush any remaining tail audio chunks so audio duration matches trimmed video
     if (audioEncoder && audioBuffer) {
       try {
-        const channels = Math.min(2, audioBuffer.numberOfChannels);
-        const sr = audioBuffer.sampleRate;
-        const chunkFrames = 1024;
-        let outSampleCursor = 0;
-
-        for (const [segStart, segEnd] of keeps) {
-          const s0 = Math.max(0, Math.floor(segStart * sr));
-          const s1 = Math.min(audioBuffer.length, Math.floor(segEnd * sr));
-          for (let pos = s0; pos < s1; pos += chunkFrames) {
-            if (opts.signal?.aborted) break;
-            const len = Math.min(chunkFrames, s1 - pos);
-            const planar = new Float32Array(len * channels);
-            for (let ch = 0; ch < channels; ch++) {
-              const chData = audioBuffer.getChannelData(ch);
-              planar.set(chData.subarray(pos, pos + len), ch * len);
-            }
-            const audioData = new AudioData({
-              format: "f32-planar",
-              sampleRate: sr,
-              numberOfFrames: len,
-              numberOfChannels: channels,
-              timestamp: Math.round((outSampleCursor / sr) * 1_000_000),
-              data: planar,
-            });
-            audioEncoder.encode(audioData);
-            audioData.close();
-            outSampleCursor += len;
-          }
-        }
+        pumpAudioUpTo(Number.POSITIVE_INFINITY);
         await audioEncoder.flush();
       } catch {
         // Video-only still succeeds cleanly if audio flush fails
