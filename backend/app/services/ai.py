@@ -139,7 +139,20 @@ GEMINI_BATCH_SIZE = 180
 TELUGU_CHUNK_SECONDS = 12.0
 LONG_AUDIO_CHUNK_SECONDS = 25.0
 CHUNK_OVERLAP_SECONDS = 1.6
-UNCOVERED_GAP_THRESHOLD = 1.4
+UNCOVERED_GAP_THRESHOLD = 2.5
+
+# Classic Whisper silence/music hallucination phrases (only filtered when Whisper itself reports elevated no_speech_prob).
+_WHISPER_HALLUCINATION_RE = re.compile(
+    r"^\s*(thank\s+you\s+(very\s+much\s+)?for\s+watching[.!]*|"
+    r"thanks\s+for\s+watching[.!]*|"
+    r"subtitles?\s+by\b.*|"
+    r"transcribed\s+by\b.*|"
+    r"amara\.org\b.*|"
+    r"please\s+transcribe\s+accurately\b.*|"
+    r"transcribe\s+accurately\b.*|"
+    r"please\s+subscribe\b[.!]*)\s*$",
+    re.IGNORECASE,
+)
 
 
 class _StructuredCaptionWord(BaseModel):
@@ -614,31 +627,52 @@ def _parse_whisper_words(
     raw_segments = payload.get("segments") or []
 
     shifted_segs: list[dict] = []
+    bad_spans: list[tuple[float, float]] = []
     for seg in raw_segments:
         if not isinstance(seg, dict):
             continue
+        seg_s = round(float(seg.get("start", 0.0)) + offset, 3)
+        seg_e = round(float(seg.get("end", 0.0)) + offset, 3)
+        seg_text = str(seg.get("text", ""))
+        no_speech = float(seg.get("no_speech_prob") or 0.0)
+        avg_logprob = float(seg.get("avg_logprob") or 0.0)
+        is_music_hallucination = no_speech > 0.72 and avg_logprob < -0.9
+        is_boilerplate_hallucination = bool(
+            _WHISPER_HALLUCINATION_RE.match(seg_text) and no_speech > 0.35
+        )
+        if is_music_hallucination or is_boilerplate_hallucination:
+            bad_spans.append((seg_s, seg_e))
+            continue
         shifted_segs.append({
-            "start": round(float(seg.get("start", 0.0)) + offset, 3),
-            "end": round(float(seg.get("end", 0.0)) + offset, 3),
-            "text": str(seg.get("text", "")),
+            "start": seg_s,
+            "end": seg_e,
+            "text": seg_text,
         })
+
+    def _in_bad_span(ws: float, we: float) -> bool:
+        mid = (ws + we) * 0.5
+        return any(bs - 0.02 <= mid <= be + 0.02 for bs, be in bad_spans)
 
     words: list[WordItem] = []
     for idx, w in enumerate(raw_words):
         token = str(w.get("word", "")).strip()
         if not token:
             continue
+        ws = round(float(w.get("start", 0.0)) + offset, 3)
+        we = round(float(w.get("end", 0.0)) + offset, 3)
+        if bad_spans and _in_bad_span(ws, we):
+            continue
         words.append(
             WordItem(
                 id=f"w_{idx + 1}",
                 text=token,
                 originalText=token,
-                start=round(float(w.get("start", 0.0)) + offset, 3),
-                end=round(float(w.get("end", 0.0)) + offset, 3),
+                start=ws,
+                end=we,
             )
         )
 
-    # Always recover words from segment.text if Whisper returned segments without words
+    # Always recover words from valid segment.text if Whisper returned segments without words
     if not words and shifted_segs:
         for seg in shifted_segs:
             words.extend(_split_segment_text_into_words(seg, len(words) + 1))
@@ -667,9 +701,10 @@ async def _transcribe_slice_gemini_audio(
         else "the exact spoken language"
     )
     prompt = (
-        f"Transcribe every spoken word in this audio clip accurately in {lang_hint}. "
+        f"Transcribe ONLY clear human speech heard in this audio clip in {lang_hint}. "
         "Return ONLY a JSON array of word strings in exact spoken order (e.g. [\"hello\", \"world\"]). "
-        "Do NOT summarize, skip phrases, or add commentary."
+        "If the clip contains only silence, background music, sound effects, singing, or unclear noise "
+        "with NO clear spoken words, return []. NEVER guess, invent, or substitute words."
     )
     client = genai.Client(api_key=settings.gemini_api_key)
     for model_name in GEMINI_MODEL_CANDIDATES:
@@ -765,13 +800,14 @@ async def _transcribe_chunk_best(
 
     chunk_dur = max(0.2, end - start)
     try:
-        # Use explicit language-matched prompt (never force Telugu prompt for other languages).
-        matched_prompt = WHISPER_PROMPTS_BY_ISO.get(lang_code) if lang_code else NEUTRAL_MULTILINGUAL_PROMPT
+        # Never pass instruction-style prompts to Whisper (Whisper treats `prompt` as prior
+        # transcript text and echoes/hallucinates it during pauses or music!). Use explicit
+        # `language=lang_code` instead for faithful, repeatable transcription.
         payload_main = await _post_whisper_transcription(
             chunk_wav,
             provider,
             lang_code=lang_code,
-            prompt=None if lang_code == "te" else matched_prompt,
+            prompt=None,
         )
         segs_main, words_main = _parse_whisper_words(payload_main, total_duration=chunk_dur, offset=start)
         raw_det = str(payload_main.get("language") or "")
@@ -779,19 +815,7 @@ async def _transcribe_chunk_best(
             ISO_TO_CANONICAL_NAME.get(lang_code, "english") if lang_code else "english"
         )
 
-        best_segs, best_words = segs_main, words_main
-        if lang_code == "te" and len(words_main) < max(5, int(chunk_dur * 1.4)):
-            try:
-                payload_p = await _post_whisper_transcription(
-                    chunk_wav, provider, lang_code="te", prompt=TELUGU_WHISPER_PROMPT
-                )
-                segs_p, words_p = _parse_whisper_words(payload_p, total_duration=chunk_dur, offset=start)
-                if len(words_p) > len(best_words) and not _has_hallucinated_repeat(words_p):
-                    best_segs, best_words = segs_p, words_p
-            except Exception:
-                pass
-
-        return detected, best_segs, best_words
+        return detected, segs_main, words_main
     finally:
         chunk_wav.unlink(missing_ok=True)
 
@@ -859,12 +883,12 @@ async def _transcribe_groq_or_openai(
     else:
         upload_path, temp_mp3 = await _prepare_upload_audio(audio_path)
         try:
-            chosen_prompt = WHISPER_PROMPTS_BY_ISO.get(lang_code) if lang_code else NEUTRAL_MULTILINGUAL_PROMPT
+            # Pure acoustic transcription with prompt=None (prevents prompt echo & hallucinated intros)
             payload = await _post_whisper_transcription(
                 upload_path,
                 provider,
                 lang_code=lang_code,
-                prompt=chosen_prompt,
+                prompt=None,
             )
             raw_det = str(payload.get("language") or "")
             detected_lang = (
@@ -924,8 +948,9 @@ async def _transcribe_groq_or_openai(
                 except Exception:
                     pass
 
-                # If Whisper still dropped this active speech gap, use Gemini multimodal audio fallback
-                if len(gap_words) < max(2, int((ge - gs) * 0.6)):
+                # Only invoke Gemini multimodal fallback on genuinely long uncovered windows (>= 3.0s)
+                # so short music/breath pauses never get hallucinated fake words.
+                if (ge - gs) >= 3.0 and len(gap_words) < max(2, int((ge - gs) * 0.5)):
                     gap_mp3 = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.mp3"
                     try:
                         if await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_mp3, gs, ge):
@@ -963,11 +988,11 @@ def _transcribe_faster_whisper_sync(
 
     model = WhisperModel("base", device="cpu", compute_type="int8")
     lang_arg = _normalize_whisper_language(language)
-    prompt_arg = WHISPER_PROMPTS_BY_ISO.get(lang_arg) if lang_arg else None
     segments, info = model.transcribe(
         str(audio_path),
         language=lang_arg,
-        initial_prompt=prompt_arg,
+        initial_prompt=None,
+        vad_filter=True,
         word_timestamps=True,
     )
     words: list[WordItem] = []
@@ -1126,10 +1151,9 @@ def _build_telugu_system_instruction(script_mode: str, target_language: Optional
         "You are an expert Telugu, Telugish, and Telugu-English code-switching caption editor.\n"
         "You receive a word-timed ASR transcript as an index-keyed JSON object `words` (`{\"0\": \"...\", \"1\": \"...\"}`).\n\n"
         "STRICT LINGUISTIC RULES:\n"
-        "1. Contextual ASR Error Correction: Repair obvious speech-to-text phonetic errors using the surrounding "
-        "Telugu sentence context (e.g., fixing misheard verb suffixes like -tunnanu, -kuntaaru, -pokandi, "
-        "'zalu' -> 'chaalu', 'ganpistanhga' -> 'kanipistundi', 'instagamu' -> 'Instagram', 'feechyula' -> 'feature', "
-        "'cheppesi', 'akkadatho', 'aagipokandi').\n"
+        "1. Faithful ASR Correction Only: Preserve the exact spoken meaning and word identity. "
+        "Only fix unambiguous spelling/transliteration typos when sentence context clearly confirms the intended "
+        "word. NEVER replace spoken words with unrelated words, invent extra content, or drop words.\n"
         "2. Preserve English Loanwords in Clean English: Always keep spoken English words in standard English "
         "spelling (life, video, reels, camera, subscribe, comment, content, followers, link, bro, dude, actually, "
         "basically, Instagram, post, click, symbol, feature, cool). NEVER transliterate them phonetically.\n"
