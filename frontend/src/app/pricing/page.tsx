@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { MarketingNavbar } from "@/components/MarketingNavbar";
 import { Footer } from "@/components/Footer";
+import { PricingPromoBar } from "@/components/PricingPromoBar";
 import { InstagramPromoPoster } from "@/components/landing/InstagramPromoPoster";
 import {
   ApiError,
@@ -917,6 +918,12 @@ export default function PricingPage() {
             <span>Add — {formatInr(addonPrice)}</span>
           </button>
         </div>
+
+        {/* Promo Code Redemption Bar */}
+        <PricingPromoBar
+          onRedeemed={(updated) => setBillingStatus(updated)}
+          className="mb-8"
+        />
 
         {/* Instagram Follow Promo Poster */}
         <InstagramPromoPoster contained={false} className="mb-10" />
