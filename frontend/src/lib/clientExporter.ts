@@ -637,27 +637,35 @@ async function selectVideoEncoderConfig(
   bitrate: number
 ): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === "undefined") return null;
-  // Prefer High Profile Level 5.1 (universal 4K@30 hardware support) before 5.2 / 4.2 / 4.0
-  const codecs = ["avc1.640033", "avc1.640034", "avc1.64002a", "avc1.640028", "avc1.4d0033", "avc1.42001f"];
+  // Match H.264 level to pixel count: Level 4.0/4.2 first for 1080p, Level 5.1 first for 2K/4K.
+  // Use latencyMode: "realtime" to forbid B-frames — mp4-muxer does NOT receive compositionTimeOffset
+  // from WebCodecs EncodedVideoChunk, so B-frames cause frozen/out-of-order video playback!
+  const isHighRes = width * height >= 2_500_000;
+  const codecs = isHighRes
+    ? ["avc1.640033", "avc1.640034", "avc1.64002a", "avc1.4d0033", "avc1.42001f"]
+    : ["avc1.640028", "avc1.64002a", "avc1.4d002a", "avc1.640033", "avc1.42001f"];
   const hwModes: HardwareAcceleration[] = ["prefer-hardware", "no-preference"];
+  const bitrateModes: Array<BitrateMode | undefined> = ["variable", undefined];
   for (const codec of codecs) {
     for (const hardwareAcceleration of hwModes) {
-      const cfg: VideoEncoderConfig = {
-        codec,
-        width,
-        height,
-        bitrate,
-        bitrateMode: "variable",
-        framerate: fps,
-        latencyMode: "quality",
-        hardwareAcceleration,
-        avc: { format: "avc" },
-      };
-      try {
-        const res = await VideoEncoder.isConfigSupported(cfg);
-        if (res.supported) return res.config || cfg;
-      } catch {
-        // Try next codec candidate
+      for (const bitrateMode of bitrateModes) {
+        const cfg: VideoEncoderConfig = {
+          codec,
+          width,
+          height,
+          bitrate,
+          ...(bitrateMode ? { bitrateMode } : {}),
+          framerate: fps,
+          latencyMode: "realtime",
+          hardwareAcceleration,
+          avc: { format: "avc" },
+        };
+        try {
+          const res = await VideoEncoder.isConfigSupported(cfg);
+          if (res.supported) return res.config || cfg;
+        } catch {
+          // Try next codec candidate
+        }
       }
     }
   }
@@ -795,9 +803,9 @@ async function exportWithWebCodecs(
     }
 
     // Try requested resolution first with crisp, universally decodable bitrates
-    // (4K @ 24 Mbps Level 5.1 -> 2K @ 16 Mbps -> 1080p @ 12 Mbps).
+    // (4K @ 24 Mbps Level 5.1 -> 2K @ 16 Mbps -> 1080p @ 10 Mbps).
     const targetBitrateForRes = (res: ExportResolution): number =>
-      res === "4k" ? 24_000_000 : res === "2k" ? 16_000_000 : 12_000_000;
+      res === "4k" ? 24_000_000 : res === "2k" ? 16_000_000 : 10_000_000;
     const resLadder: ExportResolution[] =
       opts.resolution === "4k"
         ? ["4k", "2k", "1080p"]
@@ -866,8 +874,21 @@ async function exportWithWebCodecs(
     });
 
     let videoEncodeError: Error | null = null;
+    let lastMuxedVideoTs = -1;
     const videoEncoder = new VideoEncoder({
-      output: (chunk, meta) => muxer.addVideoChunk(chunk, meta),
+      output: (chunk, meta) => {
+        try {
+          // Enforce strictly monotonic chunk timestamps matching frame 0 = 0 so mp4-muxer
+          // never rejects or stalls on encoder timestamp jitter.
+          const rawTs = Math.max(0, Math.round(chunk.timestamp));
+          const safeTs =
+            lastMuxedVideoTs < 0 ? 0 : rawTs <= lastMuxedVideoTs ? lastMuxedVideoTs + 1000 : rawTs;
+          lastMuxedVideoTs = safeTs;
+          muxer.addVideoChunk(chunk, meta, safeTs);
+        } catch (err) {
+          videoEncodeError = err instanceof Error ? err : new Error(String(err));
+        }
+      },
       error: (err) => {
         videoEncodeError = err instanceof Error ? err : new Error(String(err));
       },
@@ -895,10 +916,10 @@ async function exportWithWebCodecs(
     const is4k = pixelCount >= 4_000_000;
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = is4k ? "medium" : "high";
-    // Tight VRAM-safe encoder backpressure so 4K VideoFrames never exhaust GPU surfaces
-    const maxQueueSize = is4k ? 3 : isHighRes ? 6 : 12;
-    const resumeQueueSize = is4k ? 1 : isHighRes ? 2 : 4;
-    const watchdogMs = is4k ? 25_000 : 12_000;
+    // Tight VRAM-safe encoder backpressure across ALL resolutions so decoded video frames never freeze
+    const maxQueueSize = is4k ? 3 : isHighRes ? 5 : 6;
+    const resumeQueueSize = is4k ? 1 : 2;
+    const watchdogMs = is4k ? 25_000 : 15_000;
 
     let encodedFrames = 0;
 
@@ -911,9 +932,9 @@ async function exportWithWebCodecs(
         cancelVideoFrameCallback?: (id: number) => void;
       };
       const rvfcVideo = videoEl as RVFCVideo;
-      // Scale playback speed down by pixel count so 4K/2K decoders & canvas never drop or stall frames
+      // Scale playback speed down by pixel count so decoders & canvas never drop or stall frames
       // (timestamps come from metadata.mediaTime, so output speed stays exactly 1.0x!).
-      rvfcVideo.playbackRate = is4k ? 0.25 : isHighRes ? 0.4 : 0.6;
+      rvfcVideo.playbackRate = is4k ? 0.25 : isHighRes ? 0.4 : 0.5;
       // Attach at non-degenerate size so Chromium never throttles hardware decoding or layer updates
       rvfcVideo.style.cssText = "position:fixed;top:0;left:0;width:16px;height:9px;opacity:0.01;pointer-events:none;z-index:-1;";
       document.body.appendChild(rvfcVideo);
@@ -1095,9 +1116,10 @@ async function exportWithWebCodecs(
             }
           };
 
-          // On 2K/4K materialize the exact decoded frame via createImageBitmap while pausing playback
-          // briefly so Chromium NEVER draws a stale/uncommitted GPU texture beneath moving captions.
-          if (isHighRes && typeof createImageBitmap === "function") {
+          // Always materialize the exact decoded frame via createImageBitmap while pausing playback
+          // briefly so Chromium NEVER draws a stale/uncommitted GPU texture beneath moving captions
+          // at 1080p, 2K, OR 4K.
+          if (typeof createImageBitmap === "function") {
             backpressurePaused = true;
             rvfcVideo.pause();
             createImageBitmap(rvfcVideo)
