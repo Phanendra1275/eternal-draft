@@ -11,6 +11,7 @@ interface FluxoRendererProps {
   styleConfig: StyleConfig;
   scaledFontSize: number;
   activeWordIndex?: number;
+  solidExport?: boolean;
 }
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -30,6 +31,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
   styleConfig,
   scaledFontSize,
   activeWordIndex,
+  solidExport = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -50,16 +52,23 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  const shineText = (baseColor: string, sheen = "rgba(255,255,255,0.88)"): React.CSSProperties => ({
-    backgroundImage: `linear-gradient(108deg, ${baseColor} 0%, ${baseColor} 36%, ${sheen} 50%, ${baseColor} 64%, ${baseColor} 100%)`,
-    backgroundSize: "300% 100%",
-    backgroundPosition: `${(sweepP * 100).toFixed(2)}% 0%`,
-    backgroundRepeat: "no-repeat",
-    WebkitBackgroundClip: "text",
-    backgroundClip: "text",
-    WebkitTextFillColor: "transparent",
-    color: "transparent",
-  });
+  const shineText = (baseColor: string, sheen = "rgba(255,255,255,0.88)"): React.CSSProperties =>
+    solidExport
+      ? {
+          color: baseColor,
+          WebkitTextFillColor: baseColor,
+          textShadow: `0 0 ${Math.round(glow * 1.1)}px rgba(255,255,255,0.32), 0 4px 14px rgba(0,0,0,0.78)`,
+        }
+      : {
+          backgroundImage: `linear-gradient(108deg, ${baseColor} 0%, ${baseColor} 36%, ${sheen} 50%, ${baseColor} 64%, ${baseColor} 100%)`,
+          backgroundSize: "300% 100%",
+          backgroundPosition: `${(sweepP * 100).toFixed(2)}% 0%`,
+          backgroundRepeat: "no-repeat",
+          WebkitBackgroundClip: "text",
+          backgroundClip: "text",
+          WebkitTextFillColor: "transparent",
+          color: "transparent",
+        };
   const baseSize = Math.round(scaledFontSize * 1.45);
   const maxWidthPx = width * 0.84;
 
@@ -115,6 +124,7 @@ export const FluxoRenderer: React.FC<FluxoRendererProps> = ({
         justifyContent: "center",
         textAlign: "center",
         pointerEvents: "none",
+        overflow: "visible",
       }}
     >
       {children}

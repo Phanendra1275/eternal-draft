@@ -573,6 +573,38 @@ _ASS_TXTFX_SPECS: dict[str, dict[str, Any]] = {
     "txt20": {"layout": "script", "main_font": "Anton",            "sec_font": "Pinyon Script",    "text": "#FFFFFF", "hero": "#FF0000", "glow": "#FF0000", "upper": True,  "italic_sec": True},
     "txt21": {"layout": "stack3", "main_font": "Inter",            "sec_font": "Lato",             "text": "#FFFFFF", "hero": "#4A35FF", "glow": "#4A35FF", "upper": True,  "italic_sec": True},
     "txt22": {"layout": "stack3", "main_font": "Inter",            "sec_font": "Lato",             "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": True},
+    # All 20 Fluxo Signature templates (fc-*) — faithful colors, fonts & layouts on cloud FFmpeg .ass exports
+    "fc-lyrical-pop":       {"layout": "stack3",     "main_font": "Inter",             "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#A855F7", "upper": False, "italic_sec": False},
+    "fc-center-script":     {"layout": "script",     "main_font": "Inter",             "sec_font": "Caveat",        "text": "#FFFFFF", "hero": "#EF233C", "glow": "#EF233C", "upper": False, "italic_sec": False},
+    "fc-script-lessons":    {"layout": "script",     "main_font": "Bebas Neue",        "sec_font": "Pinyon Script", "text": "#FFFFFF", "hero": "#EF233C", "glow": "#EF233C", "upper": True,  "italic_sec": False},
+    "fc-hand-wiggle":       {"layout": "inline",     "main_font": "Caveat",            "sec_font": "Caveat",        "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": False, "italic_sec": False},
+    "fc-hand-underline":    {"layout": "inline",     "main_font": "Caveat",            "sec_font": "Caveat",        "text": "#FFFFFF", "hero": "#EF4444", "glow": "#EF4444", "upper": False, "italic_sec": False},
+    "fc-red-signature":     {"layout": "script",     "main_font": "Anton",             "sec_font": "Pinyon Script", "text": "#DC2626", "hero": "#FFFFFF", "glow": "#DC2626", "upper": True,  "italic_sec": False},
+    "fc-glow-caps":         {"layout": "stack2",     "main_font": "Montserrat",        "sec_font": "Montserrat",    "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#38BDF8", "upper": True,  "italic_sec": False},
+    "fc-italic-glow":       {"layout": "inline",     "main_font": "Inter",             "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#4ADE80", "upper": False, "italic_sec": True},
+    "fc-mint-pop":          {"layout": "stack3",     "main_font": "Anton",             "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#22C55E", "glow": "#22C55E", "upper": False, "italic_sec": False},
+    "fc-paper-tags":        {"layout": "paper_tags", "main_font": "Plus Jakarta Sans", "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#A05A38", "glow": "#7C4426", "upper": False, "italic_sec": False},
+    "fc-ekdam":             {"layout": "stack3",     "main_font": "Plus Jakarta Sans", "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#F97316", "glow": "#F97316", "upper": False, "italic_sec": True},
+    "fc-kinetic-stack":     {"layout": "stack3",     "main_font": "Anton",             "sec_font": "Anton",         "text": "#FFFFFF", "hero": "#D9F936", "glow": "#D9F936", "upper": True,  "italic_sec": False},
+    "fc-trio-lockup":       {"layout": "stack3",     "main_font": "Inter",             "sec_font": "Caveat",        "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": False, "italic_sec": False},
+    "fc-neon-script":       {"layout": "script",     "main_font": "Archivo Black",     "sec_font": "Pinyon Script", "text": "#39FF14", "hero": "#FFFFFF", "glow": "#39FF14", "upper": False, "italic_sec": False},
+    "fc-zyada":             {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#22C55E", "glow": "#22C55E", "upper": True,  "italic_sec": False},
+    "fc-magazine":          {"layout": "stack3",     "main_font": "Montserrat",        "sec_font": "Pinyon Script", "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": True},
+    "fc-felt-forever":      {"layout": "script",     "main_font": "Inter",             "sec_font": "Pinyon Script", "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": False, "italic_sec": False},
+    "fc-editorial-justify": {"layout": "stack2",     "main_font": "Inter",             "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#FFFFFF", "glow": "#FFFFFF", "upper": True,  "italic_sec": False},
+    "fc-back-green":        {"layout": "stack3",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#22C55E", "glow": "#22C55E", "upper": True,  "italic_sec": False},
+    "fc-yellow-signature":  {"layout": "script",     "main_font": "Anton",             "sec_font": "Caveat",        "text": "#FDE047", "hero": "#EF233C", "glow": "#FDE047", "upper": True,  "italic_sec": False},
+    # All 10 Promo Hook templates (pr-*)
+    "pr-short-form":        {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#FACC15", "glow": "#FACC15", "upper": True,  "italic_sec": True},
+    "pr-viral-edit":        {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#A855F7", "glow": "#8B5CF6", "upper": True,  "italic_sec": True},
+    "pr-retention":         {"layout": "stack2",     "main_font": "Playfair Display",  "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#EF4444", "glow": "#EF4444", "upper": False, "italic_sec": False},
+    "pr-attention":         {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#4ADE80", "glow": "#4ADE80", "upper": True,  "italic_sec": True},
+    "pr-glowing-text":      {"layout": "script",     "main_font": "Plus Jakarta Sans", "sec_font": "Pinyon Script", "text": "#FFFFFF", "hero": "#FDBA74", "glow": "#FB923C", "upper": False, "italic_sec": False},
+    "pr-nonstop-feeling":   {"layout": "stack2",     "main_font": "Anton",             "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#6EE7B7", "glow": "#34D399", "upper": True,  "italic_sec": True},
+    "pr-transitions":       {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#A5B4FC", "glow": "#818CF8", "upper": True,  "italic_sec": True},
+    "pr-success":           {"layout": "stack2",     "main_font": "Archivo Black",     "sec_font": "Inter",         "text": "#FFFFFF", "hero": "#FDE047", "glow": "#FACC15", "upper": True,  "italic_sec": False},
+    "pr-infinite":          {"layout": "inline",     "main_font": "Plus Jakarta Sans", "sec_font": "Plus Jakarta Sans", "text": "#E879F9", "hero": "#60A5FA", "glow": "#A855F7", "upper": False, "italic_sec": False},
+    "pr-preset-ice":        {"layout": "stack2",     "main_font": "Playfair Display",  "sec_font": "Plus Jakarta Sans", "text": "#FFFFFF", "hero": "#7DD3FC", "glow": "#38BDF8", "upper": False, "italic_sec": False},
 }
 
 
@@ -714,6 +746,36 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 add_crisp_event(2, start_ts, end_ts, "Script", x_px, sub_y, sec_font, sub_fs, spec["hero"], sub_txt, italic=sub_italic, pop=True)
             continue
 
+        if spec and spec["layout"] == "stack2":
+            top_txt = line[0].text if len(line) >= 2 else ""
+            hero_txt = " ".join(w.text for w in (line[1:] if len(line) >= 2 else line))
+            if spec["upper"]:
+                hero_txt = hero_txt.upper()
+            if top_txt:
+                top_fs = _ass_fit_font_size(top_txt, int(base_hero_px * 0.58), max_w, 0.54)
+                hero_fs = _ass_fit_font_size(hero_txt, int(base_hero_px * 1.15), max_w, 0.52)
+                top_y = y_px - int((top_fs * 0.48 + hero_fs * 0.42) * line_gap_mult)
+                hero_y = y_px + int(top_fs * 0.34)
+                add_crisp_event(1, start_ts, end_ts, "Sub", x_px, top_y, sec_font, top_fs, spec["text"], top_txt, italic=italic_sec_flag and 1 or 0)
+                add_glow_event(hero_y, start_ts, end_ts, main_font, hero_fs, spec["glow"], hero_txt)
+                add_crisp_event(2, start_ts, end_ts, "Hero", x_px, hero_y, main_font, hero_fs, spec["hero"], hero_txt, pop=True)
+            else:
+                hero_fs = _ass_fit_font_size(hero_txt, int(base_hero_px * 1.15), max_w, 0.52)
+                add_glow_event(y_px, start_ts, end_ts, main_font, hero_fs, spec["glow"], hero_txt)
+                add_crisp_event(2, start_ts, end_ts, "Hero", x_px, y_px, main_font, hero_fs, spec["hero"], hero_txt, pop=True)
+            continue
+
+        if spec and spec["layout"] == "paper_tags":
+            tag_bg = _hex_to_ass_color(spec["hero"], 1.0)
+            full_txt = "  ".join(_ass_escape(w.text) for w in line)
+            fs = _ass_fit_font_size(full_txt, int(base_inline_px * 1.12), max_w, 0.58)
+            pad_x = int(16 * res_scale)
+            pad_y = int(8 * res_scale)
+            events.append(
+                f"Dialogue: 2,{start_ts},{end_ts},Hero,,0,0,0,,{{\\an5\\pos({x_px},{y_px})\\fn{main_font}\\fs{fs}\\c&H00FFFFFF&\\3c{tag_bg}\\4c{tag_bg}\\bord{pad_y}\\xbord{pad_x}\\ybord{pad_y}\\shad{shadow_px}\\frz-2\\fad(50,80)\\fscx92\\fscy92\\t(0,130,\\fscx100\\fscy100)}}{full_txt}"
+            )
+            continue
+
         if spec and spec["layout"] == "stack3":
             # TXTFX 3-line framing stack: w0 / w2 secondary + huge glowing center hero w1
             w0 = line[0].text if len(line) >= 1 else ""
@@ -747,11 +809,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 add_crisp_event(1, start_ts, end_ts, "Sub", x_px, y_px + gap_bot, sec_font, fs2, spec["text"], w2, italic=italic_sec_flag and 1 or 0)
             continue
 
-        # Inline word-highlighted mode (txt10, standard/fluxo/promo templates)
+        # Inline word-highlighted mode (txt10, standard/fluxo/promo inline templates)
+        # Hold each active word across intra-line pauses up to the next word's start so highlights never blink out.
         scale_pct = int(round(100 + 14 * max(0.0, style.intensity or 1.0)))
         for active_idx, active_word in enumerate(line):
+            next_word = line[active_idx + 1] if active_idx + 1 < len(line) else None
             a_start = _format_ts_ass(active_word.start)
-            a_end = _format_ts_ass(active_word.end)
+            a_end_val = next_word.start if next_word else (active_word.end + 0.08)
+            a_end = _format_ts_ass(max(active_word.start + 0.05, a_end_val))
             parts: list[str] = []
             for idx, w in enumerate(line):
                 txt = _ass_escape(_apply_transform(w.text, "uppercase" if (spec and spec["upper"]) else style.textTransform))

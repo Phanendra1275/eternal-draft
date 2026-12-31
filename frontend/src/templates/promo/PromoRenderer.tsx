@@ -10,6 +10,7 @@ interface PromoRendererProps {
   line: WordItem[];
   styleConfig: StyleConfig;
   scaledFontSize: number;
+  solidExport?: boolean;
 }
 
 const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
@@ -33,6 +34,7 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
   line,
   styleConfig,
   scaledFontSize,
+  solidExport = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width } = useVideoConfig();
@@ -73,23 +75,40 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
   const baseGlow = Math.min(20, Math.max(0, (styleConfig.glowIntensity ?? 12) * 1.05));
   const g = Math.round(baseGlow * glowBreath) * scaleFactor;
 
-  // Glossy specular shine layered cleanly over any base linear-gradient
+  // Glossy specular shine layered cleanly over any base linear-gradient.
+  // In transparent VP9 alpha overlays (`solidExport`), avoid `WebkitTextFillColor: transparent`
+  // because Chromium software compositing can render clipped/invisible glyphs over alpha.
+  const extractMidHex = (gradient: string): string => {
+    const matches = gradient.match(/#[0-9a-fA-F]{6}/g) || [];
+    return matches[Math.min(1, matches.length - 1)] || matches[0] || "#FFFFFF";
+  };
+
   const shinyGradient = (
     baseGradient: string,
     glowRgba: string,
     sheenOpacity = 0.72
-  ): React.CSSProperties => ({
-    backgroundImage: `linear-gradient(108deg, rgba(255,255,255,0) 36%, rgba(255,255,255,${sheenOpacity}) 50%, rgba(255,255,255,0) 64%), ${baseGradient}`,
-    backgroundSize: "300% 100%, 100% 100%",
-    backgroundPosition: `${shineBgX}% 0%, 0% 0%`,
-    backgroundRepeat: "no-repeat, no-repeat",
-    WebkitBackgroundClip: "text",
-    backgroundClip: "text",
-    WebkitTextFillColor: "transparent",
-    color: "transparent",
-    filter: `drop-shadow(0 0 ${g}px ${glowRgba}) drop-shadow(0 4px 12px rgba(0,0,0,0.68))`,
-    willChange: "background-position, filter",
-  });
+  ): React.CSSProperties => {
+    if (solidExport) {
+      const solidHex = extractMidHex(baseGradient);
+      return {
+        color: solidHex,
+        WebkitTextFillColor: solidHex,
+        textShadow: `0 0 ${Math.round(g * 1.1)}px ${glowRgba}, 0 4px 12px rgba(0,0,0,0.75)`,
+      };
+    }
+    return {
+      backgroundImage: `linear-gradient(108deg, rgba(255,255,255,0) 36%, rgba(255,255,255,${sheenOpacity}) 50%, rgba(255,255,255,0) 64%), ${baseGradient}`,
+      backgroundSize: "300% 100%, 100% 100%",
+      backgroundPosition: `${shineBgX}% 0%, 0% 0%`,
+      backgroundRepeat: "no-repeat, no-repeat",
+      WebkitBackgroundClip: "text",
+      backgroundClip: "text",
+      WebkitTextFillColor: "transparent",
+      color: "transparent",
+      filter: `drop-shadow(0 0 ${g}px ${glowRgba}) drop-shadow(0 4px 12px rgba(0,0,0,0.68))`,
+      willChange: "background-position, filter",
+    };
+  };
 
   const maxWidthPx = width * 0.84;
   const base = Math.round(scaledFontSize * 1.38);
@@ -120,6 +139,7 @@ export const PromoRenderer: React.FC<PromoRendererProps> = ({
         justifyContent: "center",
         textAlign: "center",
         pointerEvents: "none",
+        overflow: "visible",
       }}
     >
       {children}

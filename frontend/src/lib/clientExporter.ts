@@ -7,13 +7,26 @@ async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
   const families = new Set<string>([
     "Anton",
     "Archivo Black",
+    "Bebas Neue",
+    "Caveat",
+    "Fredoka",
+    "Great Vibes",
+    "Alex Brush",
     "Inter",
     "Lato",
-    "Playfair Display",
+    "Montserrat",
+    "Oswald",
+    "Pacifico",
     "Pinyon Script",
-    "Yellowtail",
-    "Fredoka",
+    "Playfair Display",
+    "Plus Jakarta Sans",
     "Poppins",
+    "Syne",
+    "Yellowtail",
+    "Noto Sans Telugu",
+    "Anek Telugu",
+    "Ramabhadra",
+    "Tiro Telugu",
   ]);
   if (style.fontFamily) families.add(style.fontFamily);
   await Promise.allSettled(
@@ -806,6 +819,7 @@ async function exportWithWebCodecs(
       let keepIdx = 0;
       let lastOutTime = -1;
       let lastKeyframeOutTime = -10;
+      let lastSeekTarget = -1;
       let rvfcHandle = 0;
       let backpressurePaused = false;
       let lastProgressAt = 0;
@@ -874,10 +888,14 @@ async function exportWithWebCodecs(
             return;
           }
           if (srcTime < keeps[keepIdx][0] - 0.02) {
-            rvfcVideo.currentTime = keeps[keepIdx][0];
+            if (Math.abs(lastSeekTarget - keeps[keepIdx][0]) > 0.02) {
+              lastSeekTarget = keeps[keepIdx][0];
+              rvfcVideo.currentTime = keeps[keepIdx][0];
+            }
             rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
             return;
           }
+          lastSeekTarget = -1;
 
           const outTime = mapSourceToTrimmed(srcTime, keeps);
           // Reject any non-monotonic / duplicate frame timestamp mathematically
@@ -886,10 +904,11 @@ async function exportWithWebCodecs(
             return;
           }
 
-          const timestampUs = lastOutTime < 0 ? 0 : Math.round(outTime * 1_000_000);
+          // Preserve exact source->trimmed timestamp alignment with the PCM audio track
+          const timestampUs = Math.round(Math.max(0, outTime) * 1_000_000);
           const durationUs =
             lastOutTime < 0
-              ? 40_000
+              ? Math.max(16_000, Math.round(1_000_000 / fps))
               : Math.max(16_000, Math.min(100_000, Math.round((outTime - lastOutTime) * 1_000_000)));
 
           drawVideoFrameWithTransform(ctx, width, height, rvfcVideo, opts.canvasBg, opts.style);

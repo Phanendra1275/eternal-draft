@@ -477,22 +477,21 @@ export function drawTemplateCaptionOverlay(
     lines.push(activeWords.slice(i, i + perLine));
   }
 
-  // Strict monotonic line lookup matching CaptionComposition.tsx
-  let lineIndex = 0;
+  // Strict monotonic line lookup aligned with speech timestamps (matches CaptionComposition.tsx)
+  if (currentTime < lines[0][0].start - 0.04) return;
+  let lineIndex = -1;
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const lineStart = line[0].start;
     const lineEnd = line[line.length - 1].end;
     const nextLine = lines[i + 1];
-    const windowEnd = nextLine ? nextLine[0].start : lineEnd + 0.35;
-    if (currentTime >= lineStart && currentTime < windowEnd) {
+    const windowEnd = nextLine ? Math.min(nextLine[0].start, lineEnd + 0.45) : lineEnd + 0.35;
+    if (currentTime >= lineStart - 0.04 && currentTime < windowEnd) {
       lineIndex = i;
       break;
     }
-    if (i === lines.length - 1 && currentTime >= lineEnd) {
-      lineIndex = i;
-    }
   }
+  if (lineIndex === -1) return;
   const line = lines[lineIndex];
   if (!line || !line.length) return;
 
@@ -1203,7 +1202,19 @@ export function drawTemplateCaptionOverlay(
       });
       break;
     default: {
-      // Styled Fluxo / Promo / Custom templates with dynamic font, active word pop & shine sweep
+      // Dedicated faithful Canvas 2D renderers for all 20 Fluxo (fc-*) and 10 Promo (pr-*) templates
+      const F_BEBAS = buildFontStack("Bebas Neue", "display", isTelugu, userFont);
+      const F_MONTS = buildFontStack("Montserrat", "display", isTelugu, userFont);
+      const F_JAKARTA = buildFontStack("Plus Jakarta Sans", "display", isTelugu, userFont);
+      const F_CAVEAT = buildFontStack("Caveat", "script", isTelugu, userFont);
+      const wordsTxt = line.map((w) => w.text);
+      const fullTxt = wordsTxt.join(" ");
+      const topTxt = wordsTxt.length >= 2 ? wordsTxt[0] : "";
+      const heroTxt = wordsTxt.length >= 2 ? wordsTxt.slice(1).join(" ") : wordsTxt[0] || "";
+      const pReveal = isOutside ? 1 : easeAEOut(lineFrame / 14);
+      const pPop = isOutside ? 1 : easeOutBack(lineFrame / 14);
+      const baseNonTxt = Math.round((style.fontSize || 48) * scaleFactor * 1.48);
+
       const activeIdx = Math.max(
         0,
         line.findIndex((w, i) => {
@@ -1211,6 +1222,340 @@ export function drawTemplateCaptionOverlay(
           return currentTime >= w.start && currentTime < (next ? next.start : lineEnd + 0.35);
         })
       );
+
+      const drawGradientHero = (
+        txt: string,
+        font: string,
+        sizePx: number,
+        yy: number,
+        colorTop: string,
+        colorBot: string,
+        glowCol: string,
+        italic = false,
+        weight = "900"
+      ) => {
+        if (!txt) return;
+        const grad = ctx.createLinearGradient(cx, yy - sizePx * 0.55, cx, yy + sizePx * 0.55);
+        grad.addColorStop(0, colorTop);
+        grad.addColorStop(1, colorBot);
+        ctx.save();
+        ctx.translate(cx, yy);
+        const sc = 0.88 + 0.12 * pPop;
+        ctx.scale(sc, sc);
+        ctx.font = `${italic ? "italic " : ""}${weight} ${sizePx}px ${font}`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.globalAlpha *= pReveal;
+        // Shadow pass
+        ctx.shadowColor = "rgba(0,0,0,0.85)";
+        ctx.shadowBlur = Math.max(10 * scaleFactor, sizePx * 0.16);
+        ctx.shadowOffsetY = Math.max(4 * scaleFactor, sizePx * 0.055);
+        ctx.fillStyle = colorBot;
+        ctx.fillText(txt, 0, 0);
+        // Colored bloom glow pass
+        ctx.shadowOffsetY = 0;
+        ctx.shadowColor = hexToRgba(glowCol, 0.72);
+        ctx.shadowBlur = Math.max(10 * scaleFactor, glow * 0.9);
+        ctx.fillStyle = colorTop;
+        ctx.fillText(txt, 0, 0);
+        // Crisp gradient core
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = grad;
+        ctx.fillText(txt, 0, 0);
+        ctx.restore();
+      };
+
+      const drawPromoTwoLine = (
+        lead: string,
+        hero: string,
+        heroFont: string,
+        cTop: string,
+        cBot: string,
+        glowCol: string,
+        opts?: { upper?: boolean; heroItalic?: boolean; leadNormal?: boolean; diamonds?: boolean; heroMult?: number; heroWeight?: string }
+      ) => {
+        const hText = opts?.upper ? (isTelugu ? hero : hero.toUpperCase()) : hero;
+        const lSize = lead ? fitTextSize(ctx, lead, baseNonTxt * 0.68, maxW, "700", !opts?.leadNormal, F_INTER, minPx) : 0;
+        const hSize = fitTextSize(ctx, hText, baseNonTxt * (opts?.heroMult ?? 1.38), maxW, opts?.heroWeight ?? "900", Boolean(opts?.heroItalic), heroFont, minPx);
+        const yLead = cy - (hSize * 0.44 + lSize * 0.42) * gapScale;
+        const yHero = lead ? cy + lSize * 0.34 * gapScale : cy;
+        if (lead) {
+          const leadDisplay = opts?.diamonds ? `${lead.toUpperCase()}  ◆◆◆` : lead;
+          drawStyledText(ctx, leadDisplay, cx, yLead + (1 - pReveal) * 10 * scaleFactor, {
+            font: F_INTER,
+            sizePx: lSize,
+            weight: "800",
+            italic: !opts?.leadNormal,
+            fill: "#FFFFFF",
+            glowColor: opts?.diamonds ? "#34D399" : undefined,
+            glowBlur: opts?.diamonds ? glow * 0.6 : 0,
+            alpha: pReveal,
+          });
+        }
+        drawGradientHero(hText, heroFont, hSize, yHero, cTop, cBot, glowCol, Boolean(opts?.heroItalic), opts?.heroWeight ?? "900");
+      };
+
+      const drawOverlapScript = (
+        mainTxt: string,
+        subTxt: string,
+        mainFont: string,
+        scriptFont: string,
+        mainCol: string,
+        subCol: string,
+        glowCol: string,
+        opts?: { mainMult?: number; subMult?: number; subYOff?: number; subRotateDeg?: number }
+      ) => {
+        const fsMain = fitTextSize(ctx, mainTxt, baseNonTxt * (opts?.mainMult ?? 1.4), maxW, "900", false, mainFont, minPx);
+        drawStyledText(ctx, mainTxt, cx, cy, {
+          font: mainFont,
+          sizePx: fsMain,
+          weight: "900",
+          fill: mainCol,
+          glowColor: mainCol,
+          glowBlur: Math.max(8 * scaleFactor, glow * 0.65),
+          alpha: pReveal,
+          shinePhase,
+          shineColor: "#FFFFFF",
+        });
+        if (subTxt) {
+          const fsSub = fitTextSize(ctx, subTxt, baseNonTxt * (opts?.subMult ?? 1.35), maxW * 0.92, isTelugu ? "600" : "400", false, scriptFont, minPx);
+          drawStyledText(ctx, subTxt, cx, cy + (opts?.subYOff ?? fsMain * 0.34), {
+            font: scriptFont,
+            sizePx: fsSub,
+            weight: isTelugu ? "600" : "700",
+            fill: subCol,
+            glowColor: glowCol,
+            glowBlur: Math.max(8 * scaleFactor, glow * 0.8),
+            rotateRad: ((opts?.subRotateDeg ?? -4) * Math.PI) / 180,
+            scaleX: 0.88 + 0.12 * pPop,
+            scaleY: 0.88 + 0.12 * pPop,
+            alpha: pReveal,
+          });
+        }
+      };
+
+      // --- 10 PROMO HOOK TEMPLATES (pr-*) ---
+      if (tpl === "pr-short-form") {
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#FEF08A", "#FACC15", "#FACC15", { upper: true, heroItalic: true });
+        break;
+      }
+      if (tpl === "pr-viral-edit") {
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#60A5FA", "#A855F7", "#8B5CF6", { upper: true, heroItalic: true });
+        break;
+      }
+      if (tpl === "pr-retention") {
+        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, "#F87171", "#DC2626", "#EF4444", { heroItalic: true, leadNormal: true, heroMult: 1.56, heroWeight: "700" });
+        break;
+      }
+      if (tpl === "pr-attention") {
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#DCFCE7", "#22C55E", "#4ADE80", { upper: true, heroItalic: true });
+        break;
+      }
+      if (tpl === "pr-glowing-text") {
+        drawPromoTwoLine(topTxt, heroTxt, F_SCRIPT, "#FEF9C3", "#EA580C", "#FB923C", { leadNormal: true, heroMult: 1.72, heroWeight: isTelugu ? "600" : "400" });
+        break;
+      }
+      if (tpl === "pr-nonstop-feeling") {
+        drawPromoTwoLine(topTxt || "NONSTOP", heroTxt, F_IMPACT, "#FFFFFF", "#10B981", "#34D399", { upper: true, diamonds: true, heroMult: 1.85 });
+        break;
+      }
+      if (tpl === "pr-transitions") {
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#E0E7FF", "#7C3AED", "#818CF8", { upper: true, heroItalic: true, heroMult: 1.3 });
+        break;
+      }
+      if (tpl === "pr-success") {
+        drawPromoTwoLine(topTxt, heroTxt, F_AKIRA, "#FEF9C3", "#CA8A04", "#FACC15", { upper: true, heroItalic: true, leadNormal: true, heroMult: 1.44 });
+        break;
+      }
+      if (tpl === "pr-infinite") {
+        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 1.0, maxW, "800", false, F_JAKARTA, minPx);
+        drawGradientHero(fullTxt, F_JAKARTA, fs, cy, "#EC4899", "#3B82F6", "#A855F7", false, "800");
+        break;
+      }
+      if (tpl === "pr-preset-ice") {
+        drawPromoTwoLine(topTxt, heroTxt, F_PLAYFAIR, "#F0F9FF", "#0284C7", "#38BDF8", { leadNormal: true, heroMult: 1.5 });
+        break;
+      }
+
+      // --- 20 FLUXO SIGNATURE TEMPLATES (fc-*) ---
+      if (tpl === "fc-lyrical-pop") {
+        const rows = [w0, [w1, w2].filter(Boolean).join("  ")].filter(Boolean).map((s) => (isTelugu ? s : s.toLowerCase()));
+        const fs = fitTextSize(ctx, rows.reduce((a, b) => (a.length >= b.length ? a : b), fullTxt), baseNonTxt * 1.05, maxW, "600", false, F_INTER, minPx);
+        const step = fs * (isTelugu ? 1.3 : 1.1);
+        rows.forEach((r, i) => {
+          drawStyledText(ctx, r, cx, cy + (i - (rows.length - 1) / 2) * step, {
+            font: F_INTER, sizePx: fs, weight: "600", fill: style.textColor || "#FFFFFF",
+            glowColor: "#FFFFFF", glowBlur: glow * 0.45, alpha: pReveal,
+          });
+        });
+        break;
+      }
+      if (tpl === "fc-center-script") {
+        drawOverlapScript(
+          isTelugu ? w0 : w0.toLowerCase(),
+          isTelugu ? (w1 || w0) : (w1 || w0).toLowerCase(),
+          F_INTER, F_CAVEAT, "#FFFFFF", "#EF233C", "#EF233C",
+          { mainMult: 0.92, subMult: 1.62, subYOff: 12 * scaleFactor, subRotateDeg: -3 }
+        );
+        break;
+      }
+      if (tpl === "fc-script-lessons") {
+        const bot = (wordsTxt.slice(1).join(" ") || w0).toUpperCase();
+        drawOverlapScript(w0, isTelugu ? bot : bot, F_SCRIPT, F_BEBAS, "#FFFFFF", "#EF233C", "#EF233C", { mainMult: 1.45, subMult: 1.28, subYOff: baseNonTxt * 0.52, subRotateDeg: 0 });
+        break;
+      }
+      if (tpl === "fc-hand-wiggle" || tpl === "fc-hand-underline") {
+        const isUnd = tpl === "fc-hand-underline";
+        const wigStep = isOutside ? 0 : Math.floor((currentTime * 30) / 4);
+        const ang = (((wigStep * 17) % 5) - 2) * 0.011;
+        const txtArr = wordsTxt.map((t) => (isTelugu ? t : t.toLowerCase()));
+        const fs = fitTextSize(ctx, txtArr.join(" "), baseNonTxt * 1.15, maxW, "700", false, F_CAVEAT, minPx);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(ang);
+        ctx.font = `700 ${fs}px ${F_CAVEAT}`;
+        const sp = fs * 0.3;
+        const ws = txtArr.map((t) => ctx.measureText(t).width);
+        let xCur = -(ws.reduce((a, b) => a + b, 0) + sp * Math.max(0, txtArr.length - 1)) / 2;
+        txtArr.forEach((t, i) => {
+          drawStyledText(ctx, t, xCur + ws[i] / 2, 0, {
+            font: F_CAVEAT, sizePx: fs, weight: "700", fill: "#FFFFFF",
+            glowColor: "#FFFFFF", glowBlur: 8 * scaleFactor,
+          });
+          if (isUnd && i === activeIdx) {
+            ctx.save();
+            ctx.strokeStyle = "#EF4444";
+            ctx.lineWidth = Math.max(4, 5 * scaleFactor);
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            ctx.moveTo(xCur, fs * 0.44);
+            ctx.quadraticCurveTo(xCur + ws[i] * 0.5, fs * 0.32, xCur + ws[i], fs * 0.44);
+            ctx.stroke();
+            ctx.restore();
+          }
+          xCur += ws[i] + sp;
+        });
+        ctx.restore();
+        break;
+      }
+      if (tpl === "fc-red-signature") {
+        const base = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join(" ");
+        const ov = wordsTxt.length > 1 ? wordsTxt[wordsTxt.length - 1] : "";
+        drawOverlapScript(isTelugu ? base : base.toUpperCase(), ov, F_IMPACT, F_SCRIPT, "#DC2626", "#FFFFFF", "#FFFFFF", { mainMult: 1.38, subMult: 1.32, subYOff: 16 * scaleFactor, subRotateDeg: -4 });
+        break;
+      }
+      if (tpl === "fc-glow-caps") {
+        const mid = Math.ceil(wordsTxt.length / 2);
+        const l1 = wordsTxt.slice(0, mid).join(" ").toUpperCase();
+        const l2 = wordsTxt.slice(mid).join(" ").toUpperCase();
+        const fs = fitTextSize(ctx, l1.length >= l2.length ? l1 : l2, baseNonTxt * 1.18, maxW, "800", false, F_MONTS, minPx);
+        const step = fs * (isTelugu ? 1.28 : 1.06);
+        drawStyledText(ctx, l1, cx, l2 ? cy - step * 0.5 : cy, { font: F_MONTS, sizePx: fs, weight: "800", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow, letterSpacingPx: 2 * scaleFactor, shinePhase, shineColor: "#E0F2FE" });
+        if (l2) drawStyledText(ctx, l2, cx, cy + step * 0.5, { font: F_MONTS, sizePx: fs, weight: "800", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow, letterSpacingPx: 2 * scaleFactor, shinePhase, shineColor: "#E0F2FE" });
+        break;
+      }
+      if (tpl === "fc-italic-glow") {
+        const txt = isTelugu ? fullTxt : fullTxt.toLowerCase();
+        const fs = fitTextSize(ctx, txt, baseNonTxt * 1.22, maxW, "800", true, F_INTER, minPx);
+        drawStyledText(ctx, txt, cx, cy, { font: F_INTER, sizePx: fs, weight: "800", italic: true, fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow, alpha: pReveal });
+        break;
+      }
+      if (tpl === "fc-mint-pop" || tpl === "fc-back-green") {
+        const isMint = tpl === "fc-mint-pop";
+        const hero = isMint ? (isTelugu ? (w1 || w0) : (w1 || w0).toLowerCase()) : (isTelugu ? (w1 || w0) : (w1 || w0).toUpperCase());
+        const lFont = isMint ? F_IMPACT : F_AKIRA;
+        const fsH = fitTextSize(ctx, hero, baseNonTxt * (isMint ? 1.9 : 1.5), maxW, "900", false, lFont, minPx);
+        const fsS = fitTextSize(ctx, w0 || w2, baseNonTxt * 0.72, maxW, "800", false, F_INTER, minPx);
+        if (w0) drawStyledText(ctx, isTelugu ? w0 : w0.toLowerCase(), cx - maxW * 0.16, cy - fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: "800", fill: "#FFFFFF" });
+        drawStyledText(ctx, hero, cx, cy, { font: lFont, sizePx: fsH, weight: "900", fill: "#22C55E", glowColor: "#22C55E", glowBlur: glow, shinePhase, shineColor: "#DCFCE7", scaleX: 0.88 + 0.12 * pPop, scaleY: 0.88 + 0.12 * pPop });
+        if (w2) drawStyledText(ctx, isTelugu ? w2 : w2.toLowerCase(), cx + maxW * 0.16, cy + fsH * 0.5 * gapScale, { font: F_INTER, sizePx: fsS, weight: "800", fill: "#FFFFFF" });
+        break;
+      }
+      if (tpl === "fc-paper-tags") {
+        const palette = ["#A05A38", "#7C4426", "#9A5B37", "#8B4E2F"];
+        const tilts = [-0.06, 0.04, -0.036, 0.05];
+        const fs = fitTextSize(ctx, fullTxt, baseNonTxt * 0.94, maxW * 0.88, "800", false, F_JAKARTA, minPx);
+        ctx.font = `800 ${fs}px ${F_JAKARTA}`;
+        const padX = 18 * scaleFactor;
+        const padY = 10 * scaleFactor;
+        const gap = 12 * scaleFactor;
+        const boxes = wordsTxt.map((t) => ctx.measureText(t).width + padX * 2);
+        let cur = cx - (boxes.reduce((a, b) => a + b, 0) + gap * Math.max(0, wordsTxt.length - 1)) / 2;
+        wordsTxt.forEach((t, i) => {
+          const bw = boxes[i];
+          const bh = fs + padY * 2;
+          const bx = cur + bw / 2;
+          ctx.save();
+          ctx.translate(bx, cy);
+          ctx.rotate(tilts[i % tilts.length]);
+          const sc = i === activeIdx ? 1.07 : 1;
+          ctx.scale(sc, sc);
+          ctx.fillStyle = palette[i % palette.length];
+          ctx.shadowColor = "rgba(0,0,0,0.55)";
+          ctx.shadowBlur = 16 * scaleFactor;
+          ctx.shadowOffsetY = 6 * scaleFactor;
+          drawRoundedRectPath(ctx, -bw / 2, -bh / 2, bw, bh, 6 * scaleFactor);
+          ctx.fill();
+          ctx.shadowColor = "transparent";
+          ctx.font = `800 ${fs}px ${F_JAKARTA}`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillText(t, 0, 0);
+          ctx.restore();
+          cur += bw + gap;
+        });
+        break;
+      }
+      if (tpl === "fc-ekdam") {
+        drawStack3(F_INTER, F_JAKARTA, "#FFFFFF", "#F97316", "#F97316", 0.62, 1.38, { topItalic: true, heroItalic: true, heroShine: "#FFEDD5" });
+        break;
+      }
+      if (tpl === "fc-kinetic-stack") {
+        drawStack3(F_IMPACT, F_IMPACT, "#FFFFFF", "#D9F936", "#D9F936", 1.15, 1.32, { heroShine: "#ECFCCB" });
+        break;
+      }
+      if (tpl === "fc-trio-lockup") {
+        const fs0 = w0 ? fitTextSize(ctx, w0, baseNonTxt * 0.85, maxW, "600", false, F_CAVEAT, minPx) : 0;
+        const fs1 = fitTextSize(ctx, w1 || w0, baseNonTxt * 1.32, maxW, "900", false, F_INTER, minPx);
+        const fs2 = w2 ? fitTextSize(ctx, w2.toUpperCase(), baseNonTxt * 0.46, maxW, "600", false, F_INTER, minPx) : 0;
+        if (w0) drawStyledText(ctx, w0, cx, cy - fs1 * 0.62 * gapScale, { font: F_CAVEAT, sizePx: fs0, weight: "600", fill: "#FFFFFF" });
+        drawStyledText(ctx, w1 || w0, cx, cy, { font: F_INTER, sizePx: fs1, weight: "900", fill: "#FFFFFF", glowColor: "#FFFFFF", glowBlur: glow * 0.6 });
+        if (w2) drawStyledText(ctx, w2.toUpperCase(), cx, cy + fs1 * 0.62 * gapScale, { font: F_INTER, sizePx: fs2, weight: "600", fill: "#E4E4E7", letterSpacingPx: 5 * scaleFactor });
+        break;
+      }
+      if (tpl === "fc-neon-script") {
+        const sub = wordsTxt.slice(1).join(" ");
+        drawOverlapScript(isTelugu ? w0 : w0.toLowerCase(), isTelugu ? sub : sub.toLowerCase(), F_AKIRA, F_SCRIPT, "#39FF14", "#FFFFFF", "#39FF14", { mainMult: 1.48, subMult: 1.05, subYOff: baseNonTxt * 0.56, subRotateDeg: -2 });
+        break;
+      }
+      if (tpl === "fc-zyada") {
+        drawPromoTwoLine(w0.toUpperCase(), (wordsTxt.slice(1).join(" ") || w0).toUpperCase(), F_AKIRA, "#4ADE80", "#16A34A", "#22C55E", { upper: true, leadNormal: true, heroMult: 1.24 });
+        break;
+      }
+      if (tpl === "fc-magazine") {
+        drawStack3(F_SCRIPT, F_MONTS, "#FFFFFF", "#FFFFFF", "#FFFFFF", 0.72, 1.26, { heroItalic: true, heroShine: "#E0F2FE" });
+        break;
+      }
+      if (tpl === "fc-felt-forever") {
+        drawOverlapScript(isTelugu ? w0 : w0.toLowerCase(), w1 || w0, F_INTER, F_SCRIPT, "#FFFFFF", "#FFFFFF", "#FFFFFF", { mainMult: 0.68, subMult: 1.72, subYOff: baseNonTxt * 0.44, subRotateDeg: -2 });
+        break;
+      }
+      if (tpl === "fc-editorial-justify") {
+        const topW = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join("   ");
+        const botW = (wordsTxt[wordsTxt.length - 1] || w0).toUpperCase();
+        drawPromoTwoLine(topW, botW, F_INTER, "#FFFFFF", "#E4E4E7", "#FFFFFF", { upper: true, leadNormal: true, heroMult: 1.05 });
+        break;
+      }
+      if (tpl === "fc-yellow-signature") {
+        const base = wordsTxt.slice(0, Math.max(1, wordsTxt.length - 1)).join(" ");
+        const ov = wordsTxt.length > 1 ? wordsTxt[wordsTxt.length - 1] : "";
+        drawOverlapScript(isTelugu ? base : base.toUpperCase(), ov, F_IMPACT, F_CAVEAT, "#FDE047", "#EF233C", "#EF233C", { mainMult: 1.56, subMult: 1.48, subYOff: 22 * scaleFactor, subRotateDeg: -7 });
+        break;
+      }
+
+      // Generic fallback for any future custom template
       const family = buildFontStack(userFont, "display", isTelugu, userFont);
       const rendered = line.map((w) => {
         if (style.textTransform === "uppercase") return w.text.toUpperCase();

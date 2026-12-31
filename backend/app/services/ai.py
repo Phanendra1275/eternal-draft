@@ -280,20 +280,22 @@ def _build_demo_words(duration: float, language: str) -> tuple[str, list[WordIte
 
 
 def _slice_audio_to_mp3_sync(
-    audio_path: Path, out_mp3: Path, start: Optional[float] = None, end: Optional[float] = None
+    audio_path: Path, out_path: Path, start: Optional[float] = None, end: Optional[float] = None
 ) -> bool:
+    """Slice audio sample-accurately. Uses lossless 16kHz mono PCM WAV for .wav targets to eliminate MP3 priming drift."""
     cmd = ["ffmpeg", "-y"]
     if start is not None:
         cmd.extend(["-ss", f"{max(0.0, start):.3f}"])
+    cmd.extend(["-i", str(audio_path)])
     if end is not None:
-        cmd.extend(["-to", f"{max(0.0, end):.3f}"])
-    cmd.extend([
-        "-i", str(audio_path),
-        "-ac", "1", "-ar", "16000", "-b:a", "64k",
-        str(out_mp3),
-    ])
+        chunk_len = max(0.05, float(end) - float(start or 0.0))
+        cmd.extend(["-t", f"{chunk_len:.3f}"])
+    if out_path.suffix.lower() == ".wav":
+        cmd.extend(["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(out_path)])
+    else:
+        cmd.extend(["-ac", "1", "-ar", "16000", "-b:a", "64k", str(out_path)])
     proc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return proc.returncode == 0 and out_mp3.exists() and out_mp3.stat().st_size > 256
+    return proc.returncode == 0 and out_path.exists() and out_path.stat().st_size > 256
 
 
 async def _prepare_upload_audio(audio_path: Path) -> tuple[Path, Optional[Path]]:
@@ -362,8 +364,8 @@ def normalize_word_timestamps(
     segments: list[dict],
     words: list[WordItem],
     total_duration: Optional[float] = None,
-    min_word_dur: float = 0.08,
-    min_valid_dur: float = 0.06,
+    min_word_dur: float = 0.04,
+    min_valid_dur: float = 0.03,
 ) -> list[WordItem]:
     """
     Guarantee distinct, strictly monotonic word-level timestamps within parent segments:
@@ -420,23 +422,24 @@ def normalize_word_timestamps(
                 repaired.extend(_split_segment_text_into_words(seg, len(repaired) + 1, min_word_dur))
                 continue
 
-            # Detect squished compression (e.g., 10+ words crammed into tiny start of a long segment)
+            # Only repair genuinely degenerate timestamps (never wipe accurate rapid speech followed by a pause!).
             tiny_count = sum(1 for w in seg_words if (w.end - w.start) < min_valid_dur)
-            covered_span = max(w.end for w in seg_words) - min(w.start for w in seg_words)
-            is_squished = (
-                len(seg_words) >= 4
-                and seg_dur >= 2.0
-                and covered_span < seg_dur * 0.40
+            avg_dur = sum(max(0.0, w.end - w.start) for w in seg_words) / max(1, len(seg_words))
+            is_degenerate_span = (
+                len(seg_words) >= 5
+                and seg_dur >= 3.0
+                and avg_dur < 0.045
             )
-            has_dups = any(
-                abs(seg_words[k].start - seg_words[k - 1].start) < 0.02
-                and abs(seg_words[k].end - seg_words[k - 1].end) < 0.02
+            dup_count = sum(
+                1
                 for k in range(1, len(seg_words))
+                if abs(seg_words[k].start - seg_words[k - 1].start) < 0.015
+                and abs(seg_words[k].end - seg_words[k - 1].end) < 0.015
             )
-            if is_squished or has_dups or tiny_count > max(1, len(seg_words) // 3):
+            if is_degenerate_span or dup_count >= max(2, len(seg_words) // 3) or tiny_count > max(2, len(seg_words) // 2):
                 repaired.extend(_distribute_span_proportionally(seg_words, ss, se, min_word_dur))
             else:
-                # Clamp slightly outside words strictly inside this segment's window
+                # Preserve Whisper's real word timestamps; only clamp slightly out-of-bounds edges
                 clamped = []
                 for w in seg_words:
                     ws = max(ss, min(w.start, se))
@@ -481,15 +484,26 @@ def normalize_word_timestamps(
         else:
             i += 1
 
-    # Step 4: Cap extreme single-word silence stretches & enforce strict monotonicity + sequential IDs.
+    # Step 4: Enforce strict monotonicity WITHOUT cumulative forward drift, cap silence stretches & deduplicate chunk edges.
     normalized: list[WordItem] = []
-    prev_end = 0.0
-    for idx, w in enumerate(working):
+    for w in working:
         s = max(0.0, round(float(w.start), 3))
         e = round(float(w.end), 3)
 
-        if idx > 0 and s < prev_end:
-            s = prev_end
+        # Deduplicate identical edge words emitted at chunk seams
+        if normalized:
+            prev = normalized[-1]
+            same_text = re.sub(r"[^\w]+", "", (w.originalText or w.text).lower()) == re.sub(
+                r"[^\w]+", "", (prev.originalText or prev.text).lower()
+            )
+            if same_text and abs(s - prev.start) < 0.08:
+                continue
+            if s < prev.end:
+                # Trim the previous word's end backward instead of pushing future words forward (prevents drift!)
+                if s - prev.start >= min_word_dur:
+                    normalized[-1] = prev.model_copy(update={"end": s})
+                else:
+                    s = prev.end
 
         if e - s < min_word_dur:
             e = round(s + min_word_dur, 3)
@@ -501,15 +515,14 @@ def normalize_word_timestamps(
 
         if total_duration and total_duration > 0:
             if s >= total_duration:
-                s = round(max(prev_end, total_duration - min_word_dur), 3)
+                s = round(max(normalized[-1].end if normalized else 0.0, total_duration - min_word_dur), 3)
             if e > total_duration and s + min_word_dur <= total_duration:
                 e = round(total_duration, 3)
 
-        prev_end = e
         normalized.append(
             w.model_copy(
                 update={
-                    "id": f"w_{idx + 1}",
+                    "id": f"w_{len(normalized) + 1}",
                     "start": s,
                     "end": e,
                 }
@@ -708,9 +721,9 @@ async def _transcribe_chunk_best(
     lang_code: Optional[str],
     chunk_idx: int,
 ) -> tuple[str, list[dict], list[WordItem]]:
-    """Transcribe one audio window with segment+word granularity and Telugu prompt fallback."""
-    chunk_mp3 = audio_path.parent / f"{audio_path.stem}_ch{chunk_idx}.mp3"
-    ok = await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, chunk_mp3, start, end)
+    """Transcribe one audio window with lossless PCM WAV slicing (zero MP3 priming drift)."""
+    chunk_wav = audio_path.parent / f"{audio_path.stem}_ch{chunk_idx}.wav"
+    ok = await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, chunk_wav, start, end)
     if not ok:
         return (lang_code or "english"), [], []
 
@@ -719,7 +732,7 @@ async def _transcribe_chunk_best(
         # Use explicit language-matched prompt (never force Telugu prompt for other languages).
         matched_prompt = WHISPER_PROMPTS_BY_ISO.get(lang_code) if lang_code else NEUTRAL_MULTILINGUAL_PROMPT
         payload_main = await _post_whisper_transcription(
-            chunk_mp3,
+            chunk_wav,
             provider,
             lang_code=lang_code,
             prompt=None if lang_code == "te" else matched_prompt,
@@ -734,7 +747,7 @@ async def _transcribe_chunk_best(
         if lang_code == "te" and len(words_main) < max(4, int(chunk_dur * 0.9)):
             try:
                 payload_p = await _post_whisper_transcription(
-                    chunk_mp3, provider, lang_code="te", prompt=TELUGU_WHISPER_PROMPT
+                    chunk_wav, provider, lang_code="te", prompt=TELUGU_WHISPER_PROMPT
                 )
                 segs_p, words_p = _parse_whisper_words(payload_p, total_duration=chunk_dur, offset=start)
                 if len(words_p) > len(best_words):
@@ -744,7 +757,7 @@ async def _transcribe_chunk_best(
 
         return detected, best_segs, best_words
     finally:
-        chunk_mp3.unlink(missing_ok=True)
+        chunk_wav.unlink(missing_ok=True)
 
 
 async def _transcribe_groq_or_openai(
@@ -838,8 +851,8 @@ async def _transcribe_groq_or_openai(
         gaps = _find_uncovered_speech_windows(actual_dur, all_words, sil_list, UNCOVERED_GAP_THRESHOLD)
         for g_idx, (gs, ge) in enumerate(gaps):
             print(f"[TRANSCRIBE] Filling uncovered speech gap [{gs:.2f}s->{ge:.2f}s] ({ge-gs:.2f}s) lang={lang_code or 'auto'}")
-            gap_mp3 = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.mp3"
-            if not await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_mp3, gs, ge):
+            gap_wav = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.wav"
+            if not await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_wav, gs, ge):
                 continue
             try:
                 gap_words: list[WordItem] = []
@@ -847,7 +860,7 @@ async def _transcribe_groq_or_openai(
                 try:
                     # NEVER force "te" when lang_code is None/auto or another language!
                     p_gap = await _post_whisper_transcription(
-                        gap_mp3, provider, lang_code=lang_code, prompt=None
+                        gap_wav, provider, lang_code=lang_code, prompt=None
                     )
                     gap_segs, gap_words = _parse_whisper_words(p_gap, total_duration=ge - gs, offset=gs)
                 except Exception:
@@ -855,19 +868,24 @@ async def _transcribe_groq_or_openai(
 
                 # If Whisper still dropped this active speech gap, use Gemini multimodal audio fallback
                 if len(gap_words) < max(2, int((ge - gs) * 0.5)):
-                    gem_words = await _transcribe_slice_gemini_audio(
-                        gap_mp3, gs, ge, detected_lang if explicit_lang_code else "auto"
-                    )
-                    if len(gem_words) > len(gap_words):
-                        gap_words = gem_words
-                        gap_segs = [{"start": gs, "end": ge, "text": " ".join(w.text for w in gem_words)}]
-                        print(f"[TRANSCRIBE] Gemini audio fallback recovered {len(gem_words)} words in [{gs:.2f}s->{ge:.2f}s]")
+                    gap_mp3 = audio_path.parent / f"{audio_path.stem}_gap{g_idx}.mp3"
+                    try:
+                        if await asyncio.to_thread(_slice_audio_to_mp3_sync, audio_path, gap_mp3, gs, ge):
+                            gem_words = await _transcribe_slice_gemini_audio(
+                                gap_mp3, gs, ge, detected_lang if explicit_lang_code else "auto"
+                            )
+                            if len(gem_words) > len(gap_words):
+                                gap_words = gem_words
+                                gap_segs = [{"start": gs, "end": ge, "text": " ".join(w.text for w in gem_words)}]
+                                print(f"[TRANSCRIBE] Gemini audio fallback recovered {len(gem_words)} words in [{gs:.2f}s->{ge:.2f}s]")
+                    finally:
+                        gap_mp3.unlink(missing_ok=True)
 
                 if gap_words:
                     all_segs.extend(gap_segs)
                     all_words.extend(gap_words)
             finally:
-                gap_mp3.unlink(missing_ok=True)
+                gap_wav.unlink(missing_ok=True)
 
     all_segs.sort(key=lambda s: float(s.get("start", 0.0)))
     all_words.sort(key=lambda w: w.start)

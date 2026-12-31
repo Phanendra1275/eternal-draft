@@ -72,29 +72,27 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
     return grouped;
   }, [activeWords, styleConfig.wordsPerLine]);
 
-  // Strict monotonic line lookup:
-  // Advance immediately as soon as currentTime >= lines[i+1][0].start.
+  // Strict monotonic line lookup aligned with speech timestamps:
+  // - Hide captions during silent intros (except frame 0 preview in editor)
+  // - Hide captions during long silence gaps (> 0.45s after line end)
   const currentLineInfo = useMemo(() => {
     if (lines.length === 0) return null;
+    if (currentTime < lines[0][0].start - 0.04) {
+      return !exportOverlayOnly && frame === 0 ? { line: lines[0], index: 0 } : null;
+    }
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const lineStart = line[0].start;
       const lineEnd = line[line.length - 1].end;
       const nextLine = lines[i + 1];
-      const windowEnd = nextLine ? nextLine[0].start : lineEnd + 0.35;
+      const windowEnd = nextLine ? Math.min(nextLine[0].start, lineEnd + 0.45) : lineEnd + 0.35;
 
-      if (currentTime >= lineStart && currentTime < lineEnd) {
-        return { line, index: i };
-      }
-      if (currentTime >= lineEnd && currentTime < windowEnd) {
+      if (currentTime >= lineStart - 0.04 && currentTime < windowEnd) {
         return { line, index: i };
       }
     }
-    if (currentTime < lines[0][0].start) {
-      return { line: lines[0], index: 0 };
-    }
-    return { line: lines[lines.length - 1], index: lines.length - 1 };
-  }, [lines, currentTime]);
+    return null;
+  }, [lines, currentTime, exportOverlayOnly, frame]);
 
   const currentLine = currentLineInfo?.line ?? null;
   const currentGroupIndex = currentLineInfo?.index ?? 0;
@@ -210,6 +208,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             line={currentLine}
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
+            solidExport={exportOverlayOnly}
           />
         ) : isFluxoTemplate(styleConfig.templateId) ? (
           <FluxoRenderer
@@ -218,6 +217,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
             activeWordIndex={activeWordIndex}
+            solidExport={exportOverlayOnly}
           />
         ) : (
           <TxtfxRenderer
