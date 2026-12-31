@@ -337,7 +337,8 @@ export default function PricingPage() {
         order_id: session.mode === "order" ? session.razorpayOrderId : undefined,
         subscription_id:
           session.mode === "subscription" ? session.razorpaySubscriptionId : undefined,
-        prefill: session.prefillEmail ? { email: session.prefillEmail } : undefined,
+        // Do not prefill or reuse a previously remembered customer email across accounts/devices.
+        remember_customer: false,
         theme: { color: isDark ? "#49B0EA" : "#0369A1" },
         handler: async (resp) => {
           try {

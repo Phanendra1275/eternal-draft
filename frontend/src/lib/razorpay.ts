@@ -15,7 +15,8 @@ export interface RazorpayOptions {
   description: string;
   order_id?: string;
   subscription_id?: string;
-  prefill?: { email?: string; name?: string };
+  prefill?: { email?: string; name?: string; contact?: string };
+  remember_customer?: boolean;
   theme?: { color?: string };
   handler: (response: RazorpaySuccessPayload) => void;
   modal?: {
