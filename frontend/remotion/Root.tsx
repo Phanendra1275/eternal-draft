@@ -51,7 +51,8 @@ export const RemotionRoot: React.FC = () => {
       calculateMetadata={({ props }) => {
         const p = props as unknown as RenderRootProps;
         const ratio = p.styleConfig?.aspectRatio || "9:16";
-        const fps = p.fps && p.fps >= 45 ? 60 : 30;
+        const fps =
+          p.fps && p.fps >= 20 && p.fps <= 60 ? Math.round(p.fps) : 30;
         const resScale = p.resolution === "4k" ? 2 : p.resolution === "2k" ? 4 / 3 : 1;
 
         let baseW = 1080;

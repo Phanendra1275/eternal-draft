@@ -24,9 +24,9 @@ RESOLUTION_SCALE: dict[str, float] = {
 }
 
 RESOLUTION_CRF: dict[str, int] = {
-    "1080p": 17,
-    "2k": 16,
-    "4k": 15,
+    "1080p": 16,
+    "2k": 15,
+    "4k": 14,
 }
 
 BT709_COLOR_FLAGS: list[str] = [
@@ -200,7 +200,19 @@ async def probe_media(file_path: Path) -> dict:
                 val = float(num) / float(den) if float(den) else 30.0
             else:
                 val = float(raw_rate)
-            fps = 60 if val >= 45.0 else 30
+            # Preserve native standard frame rates (avoid 24/25/50fps pulldown judder!)
+            if val >= 55.0:
+                fps = 60
+            elif val >= 45.0:
+                fps = 50
+            elif val >= 27.5:
+                fps = 30
+            elif val >= 24.5:
+                fps = 25
+            elif val >= 20.0:
+                fps = 24
+            else:
+                fps = 30
         except (ValueError, ZeroDivisionError):
             fps = 30
     return {
@@ -846,19 +858,36 @@ async def export_burned_mp4(
     enhance_colors: bool = True,
     low_ram_mode: bool = False,
 ) -> float:
-    src_probe = await probe_media(input_path) if media_type == "video" else {"width": 0, "height": 0}
+    src_probe = await probe_media(input_path) if media_type == "video" else {"width": 0, "height": 0, "fps": 30}
+    target_fps = int(src_probe.get("fps") or 30)
     width, height = get_target_dimensions(
         style.aspectRatio,
         resolution,
         int(src_probe.get("width") or 0),
         int(src_probe.get("height") or 0),
     )
+    level = (
+        "5.2"
+        if (resolution == "4k" and target_fps >= 50)
+        else ("5.1" if resolution in ("2k", "4k") else "4.2")
+    )
     if low_ram_mode:
-        # Cap encoder footprint cleanly on 512MB-1GB containers
-        enc_args = ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-threads", "2", "-pix_fmt", "yuv420p"]
+        # Preserve sharp CABAC/deblocking/B-frame quality & smooth CFR playback while keeping RAM low (512MB safe)
+        enc_args = [
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "17",
+            "-profile:v", "high", "-level:v", level,
+            "-x264-params", "rc-lookahead=10:ref=1:me=hex",
+            "-threads", "2", "-pix_fmt", "yuv420p",
+            "-fps_mode", "cfr", "-r", str(target_fps),
+        ]
     else:
-        crf = RESOLUTION_CRF.get(resolution, 17)
-        enc_args = ["-c:v", "libx264", "-preset", "fast", "-crf", str(crf), "-pix_fmt", "yuv420p"]
+        crf = RESOLUTION_CRF.get(resolution, 16)
+        enc_args = [
+            "-c:v", "libx264", "-preset", "medium", "-crf", str(crf),
+            "-profile:v", "high", "-level:v", level,
+            "-pix_fmt", "yuv420p",
+            "-fps_mode", "cfr", "-r", str(target_fps),
+        ]
     keep_segments = compute_keep_segments(duration, words, silences, apply_auto_trim)
     remapped_words = remap_words_for_export(words, keep_segments, apply_auto_trim)
     trimmed_duration = round(sum(e - s for s, e in keep_segments), 3)
@@ -921,6 +950,7 @@ async def export_burned_mp4(
             else ""
         )
         scale_pad = (
+            f"fps={target_fps},"
             f"scale={width}:{height}:flags=lanczos:force_original_aspect_ratio=decrease,"
             f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,"
             f"setsar=1{enhance_chain}"
@@ -1057,9 +1087,9 @@ async def trim_media_only(
             "ffmpeg", "-y", "-threads", "0", "-i", str(input_path),
             "-filter_complex", filter_complex,
             "-map", "[vout]", "-map", "[aout]",
-            *_encoder_args(encoder, 16, fast_preset=True),
-            "-pix_fmt", "yuv420p",
-            "-c:a", "aac", "-b:a", "192k",
+            *_encoder_args(encoder, 13, fast_preset=True),
+            "-pix_fmt", "yuv420p", "-fps_mode", "cfr",
+            "-c:a", "aac", "-b:a", "256k",
             str(trimmed_path),
         ]
         proc = await run_cmd(cmd)
@@ -1068,9 +1098,9 @@ async def trim_media_only(
                 "ffmpeg", "-y", "-threads", "0", "-i", str(input_path),
                 "-filter_complex", filter_complex,
                 "-map", "[vout]", "-map", "[aout]",
-                *_encoder_args("libx264", 17, fast_preset=True),
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac", "-b:a", "192k",
+                *_encoder_args("libx264", 13, fast_preset=True),
+                "-pix_fmt", "yuv420p", "-fps_mode", "cfr",
+                "-c:a", "aac", "-b:a", "256k",
                 str(trimmed_path),
             ]
             proc = await run_cmd(cmd_sw)
@@ -1114,7 +1144,7 @@ def _encoder_args(encoder: str, crf: int, fast_preset: bool = False) -> list[str
         return ["-c:v", "h264_amf", "-quality", "speed" if fast_preset else "quality", "-qp_i", str(crf), "-qp_p", str(crf)]
     if encoder == "h264_videotoolbox":
         return ["-c:v", "h264_videotoolbox", "-q:v", "65"]
-    return ["-c:v", "libx264", "-preset", "superfast" if fast_preset else "veryfast", "-crf", str(crf)]
+    return ["-c:v", "libx264", "-preset", "veryfast" if fast_preset else "medium", "-profile:v", "high", "-crf", str(crf)]
 
 
 async def composite_overlay_ffmpeg(
@@ -1174,17 +1204,17 @@ async def composite_overlay_ffmpeg(
         )
         dims_match = source_w == target_w and source_h == target_h
 
-        # Fast path: when source matches target resolution with default transform, skip color canvas & double overlay!
+        # Fast path: when source matches target resolution with default transform, lock CFR fps to eliminate VFR stutter!
         if is_default_transform and dims_match:
             if enhance_colors:
                 filter_complex = (
-                    "[0:v]eq=contrast=1.05:saturation=1.10,unsharp=3:3:0.5:3:3:0.0[vid];"
+                    f"[0:v]fps={target_fps},eq=contrast=1.05:saturation=1.10,unsharp=3:3:0.5:3:3:0.0[vid];"
                     "[vid][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
                 )
             else:
-                filter_complex = "[0:v][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
+                filter_complex = f"[0:v]fps={target_fps}[vid];[vid][1:v]overlay=0:0:shortest=1,format=yuv420p[vout]"
         else:
-            v_chain: list[str] = []
+            v_chain: list[str] = [f"fps={target_fps}"]
             if has_crop:
                 w_ratio = max(0.05, 1.0 - (c_left + c_right) / 100.0)
                 h_ratio = max(0.05, 1.0 - (c_top + c_bottom) / 100.0)
@@ -1238,6 +1268,10 @@ async def composite_overlay_ffmpeg(
             *_encoder_args(candidate, crf),
             "-pix_fmt",
             "yuv420p",
+            "-fps_mode",
+            "cfr",
+            "-r",
+            str(target_fps),
             *BT709_COLOR_FLAGS,
             *audio_args,
             "-movflags",
@@ -1310,7 +1344,7 @@ async def export_remotion_mp4(
     was_trimmed = trimmed_media != input_path
 
     source_probe = await probe_media(trimmed_media) if media_type == "video" else {"fps": 30, "width": 0, "height": 0}
-    target_fps = 60 if source_probe.get("fps") == 60 else 30
+    target_fps = int(source_probe.get("fps") or 30)
     target_w, target_h = get_target_dimensions(
         style.aspectRatio,
         resolution,

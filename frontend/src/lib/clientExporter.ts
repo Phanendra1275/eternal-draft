@@ -254,6 +254,8 @@ function drawVideoFrameWithTransform(
 ) {
   ctx.fillStyle = canvasBg || "#0b0b0d";
   ctx.fillRect(0, 0, width, height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
 
   if (!mediaEl || mediaEl.videoWidth <= 0 || mediaEl.videoHeight <= 0) return;
 
@@ -558,7 +560,8 @@ async function selectVideoEncoderConfig(
   bitrate: number
 ): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === "undefined") return null;
-  const codecs = ["avc1.640028", "avc1.640033", "avc1.4d002a", "avc1.42001f"];
+  // Prefer High Profile Level 5.2 / 5.1 / 4.2 / 4.0 so 1080p60, 2K & 4K encode smoothly without fallback smear
+  const codecs = ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.4d0033", "avc1.42001f"];
   const hwModes: HardwareAcceleration[] = ["prefer-hardware", "no-preference"];
   for (const codec of codecs) {
     for (const hardwareAcceleration of hwModes) {
@@ -598,7 +601,7 @@ async function selectAudioEncoderConfig(
       codec: c.mime,
       sampleRate,
       numberOfChannels,
-      bitrate: 128_000,
+      bitrate: 192_000,
     };
     try {
       const res = await AudioEncoder.isConfigSupported(config);
@@ -708,14 +711,30 @@ async function exportWithWebCodecs(
       }
     }
 
-    // Clamp 4K gracefully to 2K if Level 4.0 encoder rejects higher resolution
-    const preferredRes: ExportResolution = opts.resolution === "4k" ? "2k" : opts.resolution;
-    let dims = getCanvasDims(opts.aspectRatio, preferredRes, sourceW, sourceH);
-    const bitrate = preferredRes === "2k" ? 12_000_000 : 8_000_000;
-    let videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, bitrate);
-    if (!videoConfig && preferredRes !== "1080p") {
-      dims = getCanvasDims(opts.aspectRatio, "1080p", sourceW, sourceH);
-      videoConfig = await selectVideoEncoderConfig(dims.width, dims.height, fps, 8_000_000);
+    // Try requested resolution first (true 4K -> 2K -> 1080p graceful fallback only if encoder rejects it)
+    const targetBitrateForRes = (res: ExportResolution): number =>
+      res === "4k" ? 38_000_000 : res === "2k" ? 22_000_000 : 14_000_000;
+    const resLadder: ExportResolution[] =
+      opts.resolution === "4k"
+        ? ["4k", "2k", "1080p"]
+        : opts.resolution === "2k"
+          ? ["2k", "1080p"]
+          : ["1080p"];
+    let dims = getCanvasDims(opts.aspectRatio, resLadder[0], sourceW, sourceH);
+    let videoConfig: VideoEncoderConfig | null = null;
+    for (const candidateRes of resLadder) {
+      const candidateDims = getCanvasDims(opts.aspectRatio, candidateRes, sourceW, sourceH);
+      const cfg = await selectVideoEncoderConfig(
+        candidateDims.width,
+        candidateDims.height,
+        fps,
+        targetBitrateForRes(candidateRes)
+      );
+      if (cfg) {
+        dims = candidateDims;
+        videoConfig = cfg;
+        break;
+      }
     }
     if (!videoConfig) {
       throw new Error("WebCodecs H.264 encoder unavailable");
@@ -746,6 +765,8 @@ async function exportWithWebCodecs(
         codec: "avc",
         width,
         height,
+        // On rVFC keep mp4-muxer's default 57600 timescale so 24/25/29.97/30/50/60fps
+        // timestamps never quantize to 30Hz ticks (eliminates uneven frame judder).
         ...(canUseRVFC ? {} : { frameRate: fps }),
       },
       ...(audioSel && audioBuffer
@@ -783,8 +804,10 @@ async function exportWithWebCodecs(
     const canvas = document.createElement("canvas");
     canvas.width = width;
     canvas.height = height;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
     if (!ctx) throw new Error("2D canvas context unavailable");
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
 
     let encodedFrames = 0;
 
@@ -904,12 +927,13 @@ async function exportWithWebCodecs(
             return;
           }
 
-          // Preserve exact source->trimmed timestamp alignment with the PCM audio track
-          const timestampUs = Math.round(Math.max(0, outTime) * 1_000_000);
+          // Preserve exact source->trimmed timestamp alignment with the PCM audio track (no artificial 100ms clamp!).
+          // First chunk must be 0 under mp4-muxer's default strict firstTimestampBehavior.
+          const timestampUs = lastOutTime < 0 ? 0 : Math.round(Math.max(0, outTime) * 1_000_000);
           const durationUs =
             lastOutTime < 0
               ? Math.max(16_000, Math.round(1_000_000 / fps))
-              : Math.max(16_000, Math.min(100_000, Math.round((outTime - lastOutTime) * 1_000_000)));
+              : Math.max(16_000, Math.round((outTime - lastOutTime) * 1_000_000));
 
           drawVideoFrameWithTransform(ctx, width, height, rvfcVideo, opts.canvasBg, opts.style);
           drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
@@ -942,13 +966,13 @@ async function exportWithWebCodecs(
             return;
           }
 
-          // Backpressure guard: pause source playback briefly if encoder queue fills up so zero frames drop
-          if (videoEncoder.encodeQueueSize > 12 && !backpressurePaused) {
+          // Backpressure guard: allow deeper encoder queue before pausing so playback decoding stays fluid
+          if (videoEncoder.encodeQueueSize > 24 && !backpressurePaused) {
             backpressurePaused = true;
             rvfcVideo.pause();
             const drain = () => {
               if (finished) return;
-              if (videoEncoder.encodeQueueSize <= 4) {
+              if (videoEncoder.encodeQueueSize <= 8) {
                 backpressurePaused = false;
                 lastCallbackWall = performance.now();
                 rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
@@ -1206,7 +1230,7 @@ async function exportWithMediaRecorder(
     try {
       recorder = new MediaRecorder(stream, {
         mimeType,
-        videoBitsPerSecond: 5_500_000,
+        videoBitsPerSecond: 12_000_000,
         audioBitsPerSecond: 192_000,
       });
     } catch {
