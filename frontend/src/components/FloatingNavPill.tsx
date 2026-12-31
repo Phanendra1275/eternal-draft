@@ -1,166 +1,236 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { NavAccountPill } from "@/components/auth/NavAccountPill";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export type CapsuleTab = "captioner" | "pricing";
+export type CapsuleTab = "home" | "captioner";
 
 interface FloatingNavPillProps {
-  active: CapsuleTab;
+  active?: CapsuleTab | "none";
   extraAction?: React.ReactNode;
 }
 
-const SPRING_EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+const FLUID_SPRING = "ease-[cubic-bezier(0.16,1,0.3,1)]";
+
+interface ThumbRect {
+  left: number;
+  width: number;
+  ready: boolean;
+}
 
 export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
-  active,
+  active = "home",
   extraAction,
 }) => {
   const [mounted, setMounted] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [selectedTab, setSelectedTab] = useState<CapsuleTab>(active);
+  const [selectedTab, setSelectedTab] = useState<CapsuleTab | "none">(active);
   const [hoveredTab, setHoveredTab] = useState<CapsuleTab | null>(null);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const homeRef = useRef<HTMLAnchorElement | null>(null);
+  const captionerRef = useRef<HTMLAnchorElement | null>(null);
+
+  const [activeRect, setActiveRect] = useState<ThumbRect>({
+    left: 4,
+    width: 40,
+    ready: false,
+  });
+  const [hoverRect, setHoverRect] = useState<ThumbRect>({
+    left: 4,
+    width: 40,
+    ready: false,
+  });
 
   useEffect(() => {
     setSelectedTab(active);
   }, [active]);
 
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => setMounted(true));
-    const onScroll = () => {
-      const y = window.scrollY;
-      // Hysteresis prevents flicker near the collapse threshold
-      setScrolled((prev) => (prev ? y > 28 : y > 64));
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.cancelAnimationFrame(raf);
-      window.removeEventListener("scroll", onScroll);
+  const measureSlot = useCallback((tab: CapsuleTab | "none"): ThumbRect | null => {
+    const nav = navRef.current;
+    if (!nav || tab === "none") return null;
+    const el = tab === "home" ? homeRef.current : captionerRef.current;
+    if (!el) return null;
+    return {
+      left: el.offsetLeft,
+      width: el.offsetWidth,
+      ready: true,
     };
   }, []);
 
-  const isPricing = selectedTab === "pricing";
+  const syncThumbs = useCallback(() => {
+    const nextActive = measureSlot(selectedTab);
+    if (nextActive) setActiveRect(nextActive);
+    else setActiveRect((prev) => ({ ...prev, ready: false }));
+
+    if (hoveredTab) {
+      const nextHover = measureSlot(hoveredTab);
+      if (nextHover) setHoverRect(nextHover);
+    }
+  }, [hoveredTab, measureSlot, selectedTab]);
+
+  useLayoutEffect(() => {
+    syncThumbs();
+  }, [syncThumbs, scrolled]);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      setMounted(true);
+      syncThumbs();
+    });
+
+    const nav = navRef.current;
+    const ro =
+      typeof ResizeObserver !== "undefined" && nav
+        ? new ResizeObserver(() => syncThumbs())
+        : null;
+    if (ro && nav) ro.observe(nav);
+
+    let scrollRaf: number | null = null;
+    const updateScroll = () => {
+      scrollRaf = null;
+      const y = window.scrollY;
+      // Wide hysteresis keeps the collapse buttery with zero flicker
+      setScrolled((prev) => (prev ? y > 24 : y > 72));
+    };
+    const onScroll = () => {
+      if (scrollRaf !== null) return;
+      scrollRaf = window.requestAnimationFrame(updateScroll);
+    };
+
+    updateScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.cancelAnimationFrame(raf);
+      if (scrollRaf !== null) window.cancelAnimationFrame(scrollRaf);
+      window.removeEventListener("scroll", onScroll);
+      ro?.disconnect();
+    };
+  }, [syncThumbs]);
+
+  const showHover = Boolean(hoverRect.ready && hoveredTab && hoveredTab !== selectedTab);
 
   return (
     <header
-      className={`fixed inset-x-0 z-50 px-3 sm:px-6 flex justify-center items-center pointer-events-none transition-[top] duration-500 ${SPRING_EASE} motion-reduce:transition-none ${
-        scrolled ? "top-3" : "top-4 sm:top-5"
-      }`}
+      className={`fixed inset-x-0 z-50 px-3 sm:px-6 flex justify-center items-center pointer-events-none transition-transform duration-[520ms] ${FLUID_SPRING} motion-reduce:transition-none`}
+      style={{
+        top: "16px",
+        transform: scrolled ? "translate3d(0, -4px, 0)" : "translate3d(0, 0, 0)",
+      }}
     >
-      {/* Main Capsule Navbar: expands at top, morphs cleanly into center [Captioner | Pricing] on scroll */}
+      {/* Main Capsule Navbar — keeps constant backdrop-blur to avoid GPU raster flicker */}
       <div
-        className={`pointer-events-auto inline-flex items-center rounded-full border max-w-full transition-all duration-[440ms] ${SPRING_EASE} motion-reduce:transition-none motion-reduce:transform-none ${
-          mounted ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2.5"
+        className={`pointer-events-auto inline-flex items-center rounded-full border max-w-full backdrop-blur-xl transition-[padding,background-color,border-color,box-shadow,transform,opacity] duration-[520ms] ${FLUID_SPRING} motion-reduce:transition-none motion-reduce:transform-none will-change-[transform,opacity] ${
+          mounted ? "opacity-100 translate-y-0" : "opacity-0 -translate-y-2"
         } ${
           scrolled
-            ? "gap-0 p-1 bg-[#F4F6F9]/92 dark:bg-[#17191B]/95 backdrop-blur-2xl border-slate-300/80 dark:border-white/[0.12] shadow-[0_14px_38px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_18px_46px_-12px_rgba(0,0,0,0.92)]"
-            : "gap-2 sm:gap-3 p-1.5 pl-4 sm:pl-5 bg-white/88 dark:bg-[#1B1D1F]/88 backdrop-blur-xl border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.8)]"
+            ? "p-1 bg-[#F4F6F9]/92 dark:bg-[#17191B]/94 border-slate-300/80 dark:border-white/[0.12] shadow-[0_14px_38px_-12px_rgba(15,23,42,0.22)] dark:shadow-[0_18px_46px_-12px_rgba(0,0,0,0.9)]"
+            : "p-1.5 bg-white/90 dark:bg-[#1B1D1F]/90 border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)]"
         }`}
       >
-        {/* 1. Brand Slot — collapses smoothly to 0 width when scrolled */}
+        {/* 1. Left Brand Wordmark Slot — smoothly glides & collapses to 0 width when scrolled */}
         <div
           aria-hidden={scrolled}
-          className={`grid transition-[grid-template-columns,opacity,transform] duration-[420ms] ${SPRING_EASE} motion-reduce:transition-none ${
+          className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
             scrolled
-              ? "grid-cols-[0fr] opacity-0 scale-90 pointer-events-none"
-              : "grid-cols-[1fr] opacity-100 scale-100"
+              ? "grid-cols-[0fr] opacity-0 -translate-x-1 scale-95 mr-0 pointer-events-none"
+              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 mr-2 sm:mr-3"
           }`}
         >
           <div className="min-w-0 overflow-hidden">
             <Link
               href="/"
               tabIndex={scrolled ? -1 : undefined}
-              onClick={() => setSelectedTab("captioner")}
-              className="group flex items-center gap-2 pr-1 font-bold text-[15px] tracking-[-0.025em] shrink-0 whitespace-nowrap transition-opacity duration-200 hover:opacity-90 active:scale-[0.97]"
+              onClick={() => setSelectedTab("home")}
+              className="group flex items-center pl-2.5 sm:pl-3.5 pr-0.5 font-bold text-[15px] tracking-[-0.025em] shrink-0 whitespace-nowrap transition-opacity duration-200 hover:opacity-90 active:scale-[0.97]"
             >
-              <img
-                src="/eternal-draft-icon.png"
-                alt="Eternal Draft"
-                className="w-5 h-5 rounded-[5px] object-cover shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105"
-              />
-              <span>
-                <span className="text-slate-900 dark:text-white">eternal</span>
-                <span className="text-[#0369A1] dark:text-[#49B0EA]">Draft</span>
-              </span>
+              <span className="text-slate-900 dark:text-white">eternal</span>
+              <span className="text-[#0369A1] dark:text-[#49B0EA]">Draft</span>
             </Link>
           </div>
         </div>
 
-        {/* 2. Center Segmented Switch — stays centered as the sole capsule when scrolled */}
+        {/* 2. Center Segmented Switch: [ Icon (/) | Captioner (/projects) ] */}
         <nav
+          ref={navRef}
           aria-label="Primary"
           onMouseLeave={() => setHoveredTab(null)}
-          className={`relative grid grid-cols-2 items-center rounded-full shrink-0 text-[13px] font-medium transition-all duration-[420ms] ${SPRING_EASE} motion-reduce:transition-none ${
+          className={`relative inline-flex items-center rounded-full shrink-0 transition-[padding,background-color,border-color] duration-[480ms] ${FLUID_SPRING} motion-reduce:transition-none ${
             scrolled
               ? "p-0.5 bg-transparent border border-transparent"
-              : "p-1 bg-slate-100 dark:bg-[#242628] border border-slate-200/70 dark:border-white/[0.06]"
+              : "p-1 bg-slate-100/95 dark:bg-[#242628] border border-slate-200/70 dark:border-white/[0.06]"
           }`}
         >
-          {/* Subtle Hover Highlight Pill */}
+          {/* Fluid Hover Highlight Pill */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute rounded-full bg-slate-200/65 dark:bg-white/[0.06] transition-all duration-300 ${SPRING_EASE} motion-reduce:transition-none ${
-              scrolled
-                ? "top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)]"
-                : "top-1 bottom-1 left-1 w-[calc(50%-4px)]"
-            }`}
+            className={`pointer-events-none absolute rounded-full bg-slate-200/70 dark:bg-white/[0.07] transition-[transform,width,opacity,top,bottom] duration-[380ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[transform,width,opacity]`}
             style={{
-              opacity: hoveredTab && hoveredTab !== selectedTab ? 1 : 0,
-              transform:
-                hoveredTab === "pricing" ? "translateX(100%)" : "translateX(0%)",
+              left: 0,
+              top: scrolled ? "2px" : "4px",
+              bottom: scrolled ? "2px" : "4px",
+              width: `${hoverRect.width}px`,
+              transform: `translate3d(${hoverRect.left}px, 0, 0)`,
+              opacity: showHover ? 1 : 0,
             }}
           />
 
-          {/* Sliding Solid Active Thumb */}
+          {/* Fluid Measured Active Pill Thumb (adapts seamlessly between compact Icon and wide Captioner) */}
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute rounded-full bg-slate-900 dark:bg-[#EAEAEA] shadow-[0_2px_10px_rgba(15,23,42,0.18)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.45)] transition-all duration-[360ms] ${SPRING_EASE} motion-reduce:transition-none ${
-              scrolled
-                ? "top-0.5 bottom-0.5 left-0.5 w-[calc(50%-2px)]"
-                : "top-1 bottom-1 left-1 w-[calc(50%-4px)]"
-            }`}
+            className={`pointer-events-none absolute rounded-full bg-slate-900 dark:bg-[#EAEAEA] shadow-[0_2px_10px_rgba(15,23,42,0.18)] dark:shadow-[0_2px_12px_rgba(0,0,0,0.45)] transition-[transform,width,opacity,top,bottom] duration-[440ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[transform,width]`}
             style={{
-              transform: isPricing ? "translateX(100%)" : "translateX(0%)",
+              left: 0,
+              top: scrolled ? "2px" : "4px",
+              bottom: scrolled ? "2px" : "4px",
+              width: `${activeRect.width}px`,
+              transform: `translate3d(${activeRect.left}px, 0, 0)`,
+              opacity: activeRect.ready ? 1 : 0,
             }}
           />
 
+          {/* Left Slot: eternalDraft Icon → Home (/) */}
           <Link
+            ref={homeRef}
             href="/"
+            aria-label="eternalDraft Home"
+            title="Home"
+            onClick={() => setSelectedTab("home")}
+            onMouseEnter={() => setHoveredTab("home")}
+            className="group relative z-10 h-8 w-10 sm:w-11 rounded-full inline-flex items-center justify-center shrink-0 transition-transform duration-250 active:scale-[0.94]"
+          >
+            <img
+              src="/eternal-draft-icon.png"
+              alt=""
+              className={`w-5 h-5 rounded-[6px] object-cover shrink-0 transition-transform duration-[380ms] ${FLUID_SPRING} group-hover:scale-105`}
+            />
+          </Link>
+
+          {/* Right Slot: Captioner → Studio (/projects) */}
+          <Link
+            ref={captionerRef}
+            href="/projects"
             onClick={() => setSelectedTab("captioner")}
             onMouseEnter={() => setHoveredTab("captioner")}
-            className={`relative z-10 px-3 sm:px-5 h-8 rounded-full inline-flex items-center justify-center whitespace-nowrap transition-colors duration-300 ${SPRING_EASE} active:scale-[0.96] ${
-              !isPricing
+            className={`relative z-10 px-4 sm:px-5 h-8 rounded-full inline-flex items-center justify-center text-[13px] whitespace-nowrap transition-colors duration-[360ms] ${FLUID_SPRING} active:scale-[0.95] ${
+              selectedTab === "captioner"
                 ? "text-white dark:text-[#0B0D0F] font-semibold"
-                : "text-slate-500 hover:text-slate-900 dark:text-[#8F9499] dark:hover:text-zinc-200"
+                : "text-slate-600 hover:text-slate-900 dark:text-[#9CA1A7] dark:hover:text-white font-medium"
             }`}
           >
             Captioner
           </Link>
-
-          <Link
-            href="/pricing"
-            onClick={() => setSelectedTab("pricing")}
-            onMouseEnter={() => setHoveredTab("pricing")}
-            className={`relative z-10 px-3 sm:px-5 h-8 rounded-full inline-flex items-center justify-center whitespace-nowrap transition-colors duration-300 ${SPRING_EASE} active:scale-[0.96] ${
-              isPricing
-                ? "text-white dark:text-[#0B0D0F] font-semibold"
-                : "text-slate-500 hover:text-slate-900 dark:text-[#8F9499] dark:hover:text-zinc-200"
-            }`}
-          >
-            Pricing
-          </Link>
         </nav>
 
-        {/* 3. Right Action Slot — collapses smoothly to 0 width when scrolled */}
+        {/* 3. Right Action Slot (Sign In ↗ / Studio ↗) — smoothly collapses on scroll */}
         <div
           aria-hidden={scrolled}
-          className={`grid transition-[grid-template-columns,opacity,transform] duration-[420ms] ${SPRING_EASE} motion-reduce:transition-none ${
+          className={`grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
             scrolled
-              ? "grid-cols-[0fr] opacity-0 scale-90 pointer-events-none"
-              : "grid-cols-[1fr] opacity-100 scale-100"
+              ? "grid-cols-[0fr] opacity-0 translate-x-1 scale-95 ml-0 pointer-events-none"
+              : "grid-cols-[1fr] opacity-100 translate-x-0 scale-100 ml-2 sm:ml-3"
           }`}
         >
           <div className="min-w-0 overflow-hidden flex items-center gap-1.5">
@@ -170,21 +240,23 @@ export const FloatingNavPill: React.FC<FloatingNavPillProps> = ({
         </div>
       </div>
 
-      {/* Detached Theme Toggle — collapses cleanly so the compact pill stays dead-center */}
+      {/* Detached Theme Toggle — collapses smoothly so [ Icon | Captioner ] stays dead-center */}
       <div
         aria-hidden={scrolled}
-        className={`pointer-events-auto hidden sm:flex items-center overflow-hidden transition-all duration-[420ms] ${SPRING_EASE} motion-reduce:transition-none ${
-          mounted ? "translate-y-0" : "-translate-y-2.5"
+        className={`pointer-events-auto hidden sm:grid transition-[grid-template-columns,opacity,transform,margin] duration-[500ms] ${FLUID_SPRING} motion-reduce:transition-none will-change-[opacity,transform] ${
+          mounted ? "translate-y-0" : "-translate-y-2"
         } ${
           scrolled
-            ? "w-0 ml-0 opacity-0 scale-75 pointer-events-none"
-            : "w-10 ml-2 opacity-100 scale-100"
+            ? "grid-cols-[0fr] ml-0 opacity-0 scale-75 pointer-events-none"
+            : "grid-cols-[1fr] ml-2 opacity-100 scale-100"
         }`}
       >
-        <ThemeToggle
-          size="circle"
-          className="w-10 h-10 shrink-0 bg-white/90 dark:bg-[#1B1D1F]/90 backdrop-blur-xl border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.85)] transition-transform duration-200 hover:scale-105 active:scale-95"
-        />
+        <div className="min-w-0 overflow-hidden p-0.5">
+          <ThemeToggle
+            size="circle"
+            className="w-10 h-10 shrink-0 bg-white/90 dark:bg-[#1B1D1F]/90 backdrop-blur-xl border-slate-200/90 dark:border-white/[0.1] shadow-[0_12px_34px_-12px_rgba(15,23,42,0.14)] dark:shadow-[0_16px_42px_-12px_rgba(0,0,0,0.82)] transition-transform duration-250 hover:scale-105 active:scale-95"
+          />
+        </div>
       </div>
     </header>
   );

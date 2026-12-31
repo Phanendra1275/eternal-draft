@@ -18,5 +18,5 @@ interface MarketingNavbarProps {
 }
 
 export const MarketingNavbar: React.FC<MarketingNavbarProps> = ({ active }) => {
-  return <FloatingNavPill active={active === "pricing" ? "pricing" : "captioner"} />;
+  return <FloatingNavPill active={active === "home" ? "home" : "none"} />;
 };
