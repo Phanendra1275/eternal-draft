@@ -255,6 +255,15 @@ function getCanvasDims(
   sourceH = 1920
 ): { width: number; height: number } {
   const mult = resolution === "4k" ? 2 : resolution === "2k" ? 4 / 3 : 1;
+  const maxLong = resolution === "4k" ? 3840 : resolution === "2k" ? 2560 : 1920;
+  if (ratio === "original" && sourceW > 0 && sourceH > 0) {
+    // Cap long edge to the requested tier so a 4K source video NEVER doubles into 8K (7680x4320)
+    const fitRatio = Math.min(mult, maxLong / Math.max(sourceW, sourceH));
+    return {
+      width: Math.max(2, Math.round(sourceW * fitRatio) & ~1),
+      height: Math.max(2, Math.round(sourceH * fitRatio) & ~1),
+    };
+  }
   const base =
     ratio === "16:9"
       ? { w: 1920, h: 1080 }
@@ -262,9 +271,7 @@ function getCanvasDims(
         ? { w: 1080, h: 1080 }
         : ratio === "4:5"
           ? { w: 1080, h: 1350 }
-          : ratio === "original" && sourceW > 0 && sourceH > 0
-            ? { w: sourceW, h: sourceH }
-            : { w: 1080, h: 1920 };
+          : { w: 1080, h: 1920 };
   return {
     width: Math.max(2, Math.round(base.w * mult) & ~1),
     height: Math.max(2, Math.round(base.h * mult) & ~1),
@@ -293,16 +300,25 @@ function drawVideoFrameWithTransform(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  mediaEl: HTMLVideoElement | null,
+  mediaEl: HTMLVideoElement | ImageBitmap | null,
   canvasBg: string,
-  style: StyleConfig
+  style: StyleConfig,
+  explicitSrcW?: number,
+  explicitSrcH?: number
 ) {
   ctx.fillStyle = canvasBg || "#0b0b0d";
   ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = "high";
+  ctx.imageSmoothingQuality = width * height >= 4_000_000 ? "medium" : "high";
 
-  if (!mediaEl || mediaEl.videoWidth <= 0 || mediaEl.videoHeight <= 0) return;
+  if (!mediaEl) return;
+  const srcWidth =
+    explicitSrcW ??
+    (mediaEl instanceof HTMLVideoElement ? mediaEl.videoWidth : mediaEl.width);
+  const srcHeight =
+    explicitSrcH ??
+    (mediaEl instanceof HTMLVideoElement ? mediaEl.videoHeight : mediaEl.height);
+  if (srcWidth <= 0 || srcHeight <= 0) return;
 
   const mt = style.mediaTransform;
   const cTop = Math.max(0, Math.min(48, mt?.cropTop ?? 0)) / 100;
@@ -310,10 +326,10 @@ function drawVideoFrameWithTransform(
   const cBottom = Math.max(0, Math.min(48, mt?.cropBottom ?? 0)) / 100;
   const cLeft = Math.max(0, Math.min(48, mt?.cropLeft ?? 0)) / 100;
 
-  const sx = mediaEl.videoWidth * cLeft;
-  const sy = mediaEl.videoHeight * cTop;
-  const sw = Math.max(2, mediaEl.videoWidth * Math.max(0.05, 1 - cLeft - cRight));
-  const sh = Math.max(2, mediaEl.videoHeight * Math.max(0.05, 1 - cTop - cBottom));
+  const sx = srcWidth * cLeft;
+  const sy = srcHeight * cTop;
+  const sw = Math.max(2, srcWidth * Math.max(0.05, 1 - cLeft - cRight));
+  const sh = Math.max(2, srcHeight * Math.max(0.05, 1 - cTop - cBottom));
 
   const scaleVal = (mt?.scale ?? 100) / 100;
   const wMul = (mt?.width ?? 100) / 100;
@@ -621,8 +637,8 @@ async function selectVideoEncoderConfig(
   bitrate: number
 ): Promise<VideoEncoderConfig | null> {
   if (typeof VideoEncoder === "undefined") return null;
-  // Prefer High Profile Level 5.2 / 5.1 / 4.2 / 4.0 so 1080p60, 2K & 4K encode smoothly without fallback smear
-  const codecs = ["avc1.640034", "avc1.640033", "avc1.64002a", "avc1.640028", "avc1.4d0033", "avc1.42001f"];
+  // Prefer High Profile Level 5.1 (universal 4K@30 hardware support) before 5.2 / 4.2 / 4.0
+  const codecs = ["avc1.640033", "avc1.640034", "avc1.64002a", "avc1.640028", "avc1.4d0033", "avc1.42001f"];
   const hwModes: HardwareAcceleration[] = ["prefer-hardware", "no-preference"];
   for (const codec of codecs) {
     for (const hardwareAcceleration of hwModes) {
@@ -701,14 +717,20 @@ async function waitForSeek(video: HTMLVideoElement, targetSec: number): Promise<
     return;
   }
   await new Promise<void>((resolve) => {
-    const timer = window.setTimeout(resolve, 900);
+    const timer = window.setTimeout(resolve, 4000);
     video.addEventListener("seeked", () => {
       window.clearTimeout(timer);
-      // Wait one paint tick so Chromium commits the decoded frame to the compositor before drawImage
-      if (typeof requestAnimationFrame === "function") {
-        requestAnimationFrame(() => resolve());
+      const waitFrame = () => {
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(() => resolve());
+        } else {
+          resolve();
+        }
+      };
+      if (video.readyState >= 2) {
+        waitFrame();
       } else {
-        resolve();
+        video.addEventListener("loadeddata", waitFrame, { once: true });
       }
     }, { once: true });
     try {
@@ -772,9 +794,10 @@ async function exportWithWebCodecs(
       }
     }
 
-    // Try requested resolution first (true 4K -> 2K -> 1080p graceful fallback only if encoder rejects it)
+    // Try requested resolution first with crisp, universally decodable bitrates
+    // (4K @ 24 Mbps Level 5.1 -> 2K @ 16 Mbps -> 1080p @ 12 Mbps).
     const targetBitrateForRes = (res: ExportResolution): number =>
-      res === "4k" ? 38_000_000 : res === "2k" ? 22_000_000 : 14_000_000;
+      res === "4k" ? 24_000_000 : res === "2k" ? 16_000_000 : 12_000_000;
     const resLadder: ExportResolution[] =
       opts.resolution === "4k"
         ? ["4k", "2k", "1080p"]
@@ -867,8 +890,15 @@ async function exportWithWebCodecs(
     canvas.height = height;
     const ctx = canvas.getContext("2d", { alpha: false, colorSpace: "srgb" });
     if (!ctx) throw new Error("2D canvas context unavailable");
+    const pixelCount = width * height;
+    const isHighRes = pixelCount >= 2_500_000;
+    const is4k = pixelCount >= 4_000_000;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
+    ctx.imageSmoothingQuality = is4k ? "medium" : "high";
+    // Tight VRAM-safe encoder backpressure so 4K VideoFrames never exhaust GPU surfaces
+    const maxQueueSize = is4k ? 3 : isHighRes ? 6 : 12;
+    const resumeQueueSize = is4k ? 1 : isHighRes ? 2 : 4;
+    const watchdogMs = is4k ? 25_000 : 12_000;
 
     let encodedFrames = 0;
 
@@ -881,11 +911,11 @@ async function exportWithWebCodecs(
         cancelVideoFrameCallback?: (id: number) => void;
       };
       const rvfcVideo = videoEl as RVFCVideo;
-      // Play at 0.5x so Chromium's compositor & 2D canvas have ~2x time budget per source frame
-      // (timestamps come from metadata.mediaTime, so output speed stays exactly 1.0x with zero drops!).
-      rvfcVideo.playbackRate = 0.5;
-      // Attach minimally to the DOM so Chromium/Safari never throttle hardware decoding or rVFC
-      rvfcVideo.style.cssText = "position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;";
+      // Scale playback speed down by pixel count so 4K/2K decoders & canvas never drop or stall frames
+      // (timestamps come from metadata.mediaTime, so output speed stays exactly 1.0x!).
+      rvfcVideo.playbackRate = is4k ? 0.25 : isHighRes ? 0.4 : 0.6;
+      // Attach at non-degenerate size so Chromium never throttles hardware decoding or layer updates
+      rvfcVideo.style.cssText = "position:fixed;top:0;left:0;width:16px;height:9px;opacity:0.01;pointer-events:none;z-index:-1;";
       document.body.appendChild(rvfcVideo);
 
       if (keeps.length > 0 && keeps[0][0] > 0.04) {
@@ -941,7 +971,7 @@ async function exportWithWebCodecs(
             stopAll();
             return;
           }
-          if (performance.now() - lastCallbackWall > 10_000) {
+          if (performance.now() - lastCallbackWall > watchdogMs) {
             stopAll(new Error("Timed out waiting for decoded video frame"));
           }
         }, 1000);
@@ -996,57 +1026,95 @@ async function exportWithWebCodecs(
               ? Math.max(16_000, Math.round(1_000_000 / fps))
               : Math.max(16_000, Math.round((outTime - lastOutTime) * 1_000_000));
 
-          drawVideoFrameWithTransform(ctx, width, height, rvfcVideo, opts.canvasBg, opts.style);
-          drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
+          const encodeFromSource = (imgSrc: HTMLVideoElement | ImageBitmap, bmpToClose?: ImageBitmap) => {
+            if (finished) {
+              bmpToClose?.close();
+              return;
+            }
+            try {
+              drawVideoFrameWithTransform(ctx, width, height, imgSrc, opts.canvasBg, opts.style, sourceW, sourceH);
+              bmpToClose?.close();
+              bmpToClose = undefined;
+              drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);
 
-          const isKeyFrame = encodedFrames === 0 || outTime - lastKeyframeOutTime >= 1.0;
-          const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
-          videoEncoder.encode(frame, { keyFrame: isKeyFrame });
-          frame.close();
+              const isKeyFrame = encodedFrames === 0 || outTime - lastKeyframeOutTime >= 1.0;
+              const frame = new VideoFrame(canvas, { timestamp: timestampUs, duration: durationUs });
+              videoEncoder.encode(frame, { keyFrame: isKeyFrame });
+              frame.close();
 
-          if (isKeyFrame) lastKeyframeOutTime = outTime;
-          lastOutTime = outTime;
-          encodedFrames++;
+              if (isKeyFrame) lastKeyframeOutTime = outTime;
+              lastOutTime = outTime;
+              encodedFrames++;
 
-          const nowMs = performance.now();
-          if (nowMs - lastProgressAt >= 180 || outTime >= trimmedDuration - 0.08) {
-            lastProgressAt = nowMs;
-            const prog = Math.max(0, Math.min(0.98, outTime / trimmedDuration));
-            const elapsedSec = Math.max(0.1, (nowMs - t0) / 1000);
-            opts.onProgress({
-              currentFrame: encodedFrames,
-              totalFrames: Math.max(encodedFrames, estimatedTotalFrames),
-              percent: Math.min(97, Math.round(prog * 96)),
-              renderFps: Math.round(encodedFrames / elapsedSec),
-              etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
-            });
-          }
+              const nowMs = performance.now();
+              if (nowMs - lastProgressAt >= 180 || outTime >= trimmedDuration - 0.08) {
+                lastProgressAt = nowMs;
+                const prog = Math.max(0, Math.min(0.98, outTime / trimmedDuration));
+                const elapsedSec = Math.max(0.1, (nowMs - t0) / 1000);
+                opts.onProgress({
+                  currentFrame: encodedFrames,
+                  totalFrames: Math.max(encodedFrames, estimatedTotalFrames),
+                  percent: Math.min(97, Math.round(prog * 96)),
+                  renderFps: Math.round(encodedFrames / elapsedSec),
+                  etaSeconds: prog > 0.03 ? Math.max(0, Math.round(((1 - prog) * elapsedSec) / prog)) : 0,
+                });
+              }
 
-          if (srcTime >= sourceDur - 0.03) {
-            stopAll();
-            return;
-          }
+              if (srcTime >= sourceDur - 0.03) {
+                stopAll();
+                return;
+              }
 
-          // Backpressure guard: allow deeper encoder queue before pausing so playback decoding stays fluid
-          if (videoEncoder.encodeQueueSize > 24 && !backpressurePaused) {
+              // Backpressure guard: keep 4K/2K VRAM queue tight so decoded video frames never freeze
+              if (videoEncoder.encodeQueueSize > maxQueueSize || backpressurePaused) {
+                backpressurePaused = true;
+                rvfcVideo.pause();
+                const drain = () => {
+                  if (finished) return;
+                  if (videoEncodeError) {
+                    stopAll(videoEncodeError);
+                    return;
+                  }
+                  if (videoEncoder.encodeQueueSize <= resumeQueueSize) {
+                    backpressurePaused = false;
+                    lastCallbackWall = performance.now();
+                    rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+                    rvfcVideo.play().catch((e) => stopAll(e));
+                  } else {
+                    window.setTimeout(drain, 15);
+                  }
+                };
+                window.setTimeout(drain, 15);
+                return;
+              }
+
+              rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+            } catch (err) {
+              bmpToClose?.close();
+              stopAll(err);
+            }
+          };
+
+          // On 2K/4K materialize the exact decoded frame via createImageBitmap while pausing playback
+          // briefly so Chromium NEVER draws a stale/uncommitted GPU texture beneath moving captions.
+          if (isHighRes && typeof createImageBitmap === "function") {
             backpressurePaused = true;
             rvfcVideo.pause();
-            const drain = () => {
-              if (finished) return;
-              if (videoEncoder.encodeQueueSize <= 8) {
-                backpressurePaused = false;
-                lastCallbackWall = performance.now();
-                rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
-                rvfcVideo.play().catch((e) => stopAll(e));
-              } else {
-                window.setTimeout(drain, 15);
-              }
-            };
-            window.setTimeout(drain, 15);
+            createImageBitmap(rvfcVideo)
+              .then((bmp) => {
+                if (finished) {
+                  bmp.close();
+                  return;
+                }
+                encodeFromSource(bmp, bmp);
+              })
+              .catch(() => {
+                encodeFromSource(rvfcVideo);
+              });
             return;
           }
 
-          rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
+          encodeFromSource(rvfcVideo);
         };
 
         rvfcHandle = rvfcVideo.requestVideoFrameCallback(onFrame);
@@ -1450,12 +1518,23 @@ export async function exportVideoInBrowser(
     sourceBlob = await res.blob();
   }
 
-  try {
-    return await exportWithWebCodecs(opts, sourceBlob);
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw err;
+  // Try WebCodecs cleanly down the resolution ladder (e.g. 4K -> 2K -> 1080p) before
+  // ever falling back to MediaRecorder, so a flaky hardware 4K encoder never causes frozen frames.
+  const attemptOrder: ExportResolution[] =
+    opts.resolution === "4k"
+      ? ["4k", "2k", "1080p"]
+      : opts.resolution === "2k"
+        ? ["2k", "1080p"]
+        : ["1080p"];
+  for (const res of attemptOrder) {
+    try {
+      return await exportWithWebCodecs({ ...opts, resolution: res }, sourceBlob);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw err;
+      }
+      console.warn(`[clientExporter] WebCodecs failed at ${res}, trying next fallback:`, err);
     }
-    return await exportWithMediaRecorder(opts, sourceBlob);
   }
+  return await exportWithMediaRecorder(opts, sourceBlob);
 }

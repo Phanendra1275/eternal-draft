@@ -44,10 +44,14 @@ def get_target_dimensions(
     source_height: int = 0,
 ) -> tuple[int, int]:
     scale = RESOLUTION_SCALE.get(resolution, 1.0)
+    max_long = 3840 if resolution == "4k" else (2560 if resolution == "2k" else 1920)
     if aspect_ratio == "original" and source_width > 0 and source_height > 0:
-        base_w, base_h = source_width, source_height
-    else:
-        base_w, base_h = ASPECT_DIMENSIONS.get(aspect_ratio, (1080, 1920))
+        long_edge = max(source_width, source_height)
+        fit_ratio = min(scale, max_long / float(long_edge))
+        w = max(2, round((source_width * fit_ratio) / 2) * 2)
+        h = max(2, round((source_height * fit_ratio) / 2) * 2)
+        return w, h
+    base_w, base_h = ASPECT_DIMENSIONS.get(aspect_ratio, (1080, 1920))
     w = max(2, round((base_w * scale) / 2) * 2)
     h = max(2, round((base_h * scale) / 2) * 2)
     return w, h
