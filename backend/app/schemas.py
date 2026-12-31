@@ -182,3 +182,19 @@ class PromoRedeemResponse(BaseModel):
     alreadyRedeemed: bool = False
     eligible: bool = True
     message: str
+
+
+class AdminDailyLimitsUpdate(BaseModel):
+    freeDailyProjectsLimit: int = Field(ge=1, le=10000)
+    freeDailyMinutesLimit: float = Field(ge=0.5, le=10000.0)
+    freeDailyExportsLimit: int = Field(ge=1, le=10000)
+    subDailyProjectsLimit: int = Field(ge=1, le=100000)
+    subDailyMinutesLimit: float = Field(ge=1.0, le=100000.0)
+    subDailyExportsLimit: int = Field(ge=1, le=100000)
+    enforceDailyLimits: bool = True
+
+
+class AdminRateLimitRuleUpdate(BaseModel):
+    maxRequests: int = Field(ge=1, le=100000)
+    windowSeconds: int = Field(ge=1, le=86400)
+    enabled: bool = True

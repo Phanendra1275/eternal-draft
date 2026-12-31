@@ -12,7 +12,7 @@ from typing import Literal, Optional
 
 from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,6 +23,7 @@ from app.database import (
     AsyncSessionLocal,
     BillingOrderRecord,
     ProjectRecord,
+    RateLimitRuleRecord,
     UsageRecord,
     WebhookEventRecord,
     ensure_usage_record,
@@ -30,6 +31,8 @@ from app.database import (
     init_db,
 )
 from app.schemas import (
+    AdminDailyLimitsUpdate,
+    AdminRateLimitRuleUpdate,
     BillingCheckoutRequest,
     BillingOrderSummary,
     BillingStatusResponse,
@@ -44,6 +47,17 @@ from app.schemas import (
     PromoRedeemRequest,
     PromoRedeemResponse,
     StyleConfig,
+)
+from app.services.admin import (
+    check_daily_usage_limit,
+    compute_admin_overview,
+    ensure_default_rate_limit_rules,
+    get_admin_email_set,
+    get_or_create_system_settings,
+    is_admin_email,
+    rate_limiter,
+    record_daily_usage,
+    require_admin,
 )
 from app.services.billing import (
     PLAN_CATALOG,
@@ -190,6 +204,10 @@ async def lifespan(_app: FastAPI):
     for directory in (UPLOADS_DIR, EXPORTS_DIR, TEMP_DIR):
         directory.mkdir(parents=True, exist_ok=True)
     await init_db()
+    async with AsyncSessionLocal() as session:
+        await get_or_create_system_settings(session)
+        rule_rows = await ensure_default_rate_limit_rules(session)
+        rate_limiter.update_cache(rule_rows)
     cleanup_task = asyncio.create_task(_periodic_cleanup_loop())
     try:
         yield
@@ -216,6 +234,136 @@ app.add_middleware(
 
 app.mount("/uploads", StaticFiles(directory=str(UPLOADS_DIR)), name="uploads")
 app.mount("/exports", StaticFiles(directory=str(EXPORTS_DIR)), name="exports")
+
+
+@app.middleware("http")
+async def _rate_limit_middleware(request: Request, call_next):
+    path = request.url.path
+    if (
+        request.method == "OPTIONS"
+        or not path.startswith("/api/")
+        or path == "/api/health"
+        or path.startswith("/api/admin/")
+        or path == "/api/billing/webhook"
+    ):
+        return await call_next(request)
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    client_ip = forwarded or (request.client.host if request.client else "unknown")
+    await rate_limiter.refresh_if_stale()
+    allowed, retry_after, _remaining = rate_limiter.evaluate("api_general", client_ip)
+    if not allowed:
+        return JSONResponse(
+            status_code=429,
+            headers={"Retry-After": str(retry_after)},
+            content={
+                "detail": {
+                    "code": "RATE_LIMITED",
+                    "ruleKey": "api_general",
+                    "retryAfter": retry_after,
+                    "error_message": f"Rate limit exceeded. Please wait {retry_after}s and try again.",
+                }
+            },
+        )
+    return await call_next(request)
+
+
+@app.get("/api/admin/access")
+async def admin_access(user: AuthUser = Depends(get_current_user)):
+    configured = bool(get_admin_email_set())
+    return {
+        "isAdmin": is_admin_email(user.email),
+        "configured": configured,
+    }
+
+
+@app.get("/api/admin/overview")
+async def admin_overview(
+    days: int = Query(14, ge=7, le=90),
+    _admin: AuthUser = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    return await compute_admin_overview(db, days=days)
+
+
+@app.put("/api/admin/limits")
+async def admin_update_limits(
+    payload: AdminDailyLimitsUpdate,
+    admin: AuthUser = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    cfg = await get_or_create_system_settings(db)
+    cfg.free_daily_projects_limit = int(payload.freeDailyProjectsLimit)
+    cfg.free_daily_minutes_limit = float(payload.freeDailyMinutesLimit)
+    cfg.free_daily_exports_limit = int(payload.freeDailyExportsLimit)
+    cfg.sub_daily_projects_limit = int(payload.subDailyProjectsLimit)
+    cfg.sub_daily_minutes_limit = float(payload.subDailyMinutesLimit)
+    cfg.sub_daily_exports_limit = int(payload.subDailyExportsLimit)
+    cfg.enforce_daily_limits = bool(payload.enforceDailyLimits)
+    cfg.updated_by = admin.email or admin.id
+    cfg.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    return {
+        "ok": True,
+        "freeDailyProjectsLimit": cfg.free_daily_projects_limit,
+        "freeDailyMinutesLimit": cfg.free_daily_minutes_limit,
+        "freeDailyExportsLimit": cfg.free_daily_exports_limit,
+        "subDailyProjectsLimit": cfg.sub_daily_projects_limit,
+        "subDailyMinutesLimit": cfg.sub_daily_minutes_limit,
+        "subDailyExportsLimit": cfg.sub_daily_exports_limit,
+        "enforceDailyLimits": cfg.enforce_daily_limits,
+        "updatedAt": cfg.updated_at.isoformat() if cfg.updated_at else None,
+        "updatedBy": cfg.updated_by,
+    }
+
+
+@app.put("/api/admin/rate-limits/{rule_key}")
+async def admin_update_rate_limit(
+    rule_key: str,
+    payload: AdminRateLimitRuleUpdate,
+    admin: AuthUser = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    await ensure_default_rate_limit_rules(db)
+    rule = await db.get(RateLimitRuleRecord, rule_key)
+    if not rule:
+        raise HTTPException(status_code=404, detail=f"Unknown rate limit rule '{rule_key}'.")
+    rule.max_requests = int(payload.maxRequests)
+    rule.window_seconds = int(payload.windowSeconds)
+    rule.enabled = bool(payload.enabled)
+    rule.updated_by = admin.email or admin.id
+    rule.updated_at = datetime.now(timezone.utc)
+    await db.commit()
+    all_rules = await ensure_default_rate_limit_rules(db)
+    rate_limiter.update_cache(all_rules)
+    stats = rate_limiter.get_rule_stats(rule.rule_key)
+    return {
+        "ok": True,
+        "ruleKey": rule.rule_key,
+        "label": rule.label,
+        "description": rule.description,
+        "maxRequests": int(rule.max_requests),
+        "windowSeconds": int(rule.window_seconds),
+        "enabled": bool(rule.enabled),
+        "blockedCount": stats["blockedCount"],
+        "activeClients": stats["activeClients"],
+        "updatedAt": rule.updated_at.isoformat() if rule.updated_at else None,
+        "updatedBy": rule.updated_by,
+    }
+
+
+@app.post("/api/admin/rate-limits/reset-stats")
+async def admin_reset_rate_limit_stats(_admin: AuthUser = Depends(require_admin)):
+    rate_limiter.reset_stats()
+    return {"ok": True}
+
+
+@app.post("/api/admin/purge-expired")
+async def admin_purge_expired(
+    _admin: AuthUser = Depends(require_admin),
+    db: AsyncSession = Depends(get_db),
+):
+    purged = await _purge_expired_projects(db)
+    return {"ok": True, "purgedCount": purged}
 
 
 @app.get("/api/health")
@@ -375,6 +523,7 @@ async def redeem_billing_promo(
     user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await rate_limiter.check("promo_redeem", user.id, db)
     try:
         result = await redeem_promo_code(db, user.id, payload.code)
     except ValueError as exc:
@@ -391,6 +540,7 @@ async def create_billing_checkout(
     user: AuthUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    await rate_limiter.check("billing_checkout", user.id, db)
     if payload.planId not in PLAN_CATALOG:
         raise HTTPException(status_code=400, detail="Unknown plan.")
 
@@ -756,6 +906,8 @@ async def create_project(
         )
 
     usage = await ensure_usage_record(db, user.id)
+    await rate_limiter.check("project_create", user.id, db)
+    await check_daily_usage_limit(db, user.id, "project")
     minutes_limit = float(usage.minutes_limit or settings.free_tier_minutes)
     minutes_used = float(usage.minutes_used or 0.0)
     remaining_min = max(0.0, minutes_limit - minutes_used)
@@ -790,6 +942,15 @@ async def create_project(
         logger.warning("Could not pre-probe upload duration for %s", project_id)
 
     clip_min = probed_duration / 60.0
+    if probed_duration > 0.0:
+        try:
+            await check_daily_usage_limit(db, user.id, "project", additional_minutes=clip_min)
+        except HTTPException:
+            try:
+                dest_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise
     if probed_duration > 0.0 and clip_min > remaining_min + 0.08:
         try:
             dest_path.unlink(missing_ok=True)
@@ -831,6 +992,7 @@ async def create_project(
     )
     db.add(record)
     await db.commit()
+    await record_daily_usage(db, user.id, projects=1, minutes=clip_min)
 
     background_tasks.add_task(process_project_pipeline, project_id)
     return JobStatusResponse(
@@ -1113,6 +1275,9 @@ async def export_video(
                 "error_message": "Uploaded media file was cleared after container restart. Re-upload to continue export.",
             },
         )
+    await rate_limiter.check("project_export", user.id, db)
+    await check_daily_usage_limit(db, user.id, "export")
+    await record_daily_usage(db, user.id, exports=1)
     export_filename = f"eternaldraft-{project_id[:8]}-{uuid.uuid4().hex[:6]}.mp4"
     output_path = EXPORTS_DIR / export_filename
 
@@ -1276,6 +1441,9 @@ async def export_with_media(
 
     if projectId:
         await _claimable_project(db, projectId, user)
+    await rate_limiter.check("project_export", user.id, db)
+    await check_daily_usage_limit(db, user.id, "export")
+    await record_daily_usage(db, user.id, exports=1)
     pid = projectId or str(uuid.uuid4())
     ext = Path(file.filename or ".mp4").suffix.lower()
     if ext not in ALLOWED_VIDEO_EXTS and ext not in ALLOWED_AUDIO_EXTS:
@@ -1390,6 +1558,9 @@ async def start_export_video(
                 "error_message": "Uploaded media file was cleared after container restart. Re-upload to continue export.",
             },
         )
+    await rate_limiter.check("project_export", user.id, db)
+    await check_daily_usage_limit(db, user.id, "export")
+    await record_daily_usage(db, user.id, exports=1)
     export_filename = f"eternaldraft-{project_id[:8]}-{uuid.uuid4().hex[:6]}.mp4"
     output_path = EXPORTS_DIR / export_filename
     download_name = _sanitize_download_name(data.title)

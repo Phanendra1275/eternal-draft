@@ -50,5 +50,5 @@ export async function middleware(request: NextRequest) {
 
 // Pages only: /api, /uploads and /exports are proxied to FastAPI, which verifies tokens itself.
 export const config = {
-  matcher: ["/projects/:path*", "/editor/:path*", "/reset-password", "/login", "/signup"],
+  matcher: ["/projects/:path*", "/editor/:path*", "/admin/:path*", "/reset-password", "/login", "/signup"],
 };

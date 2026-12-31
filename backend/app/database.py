@@ -112,6 +112,59 @@ class PromoRedemptionRecord(Base):
     )
 
 
+class SystemSettingsRecord(Base):
+    __tablename__ = "system_settings"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default="default")
+    free_daily_projects_limit: Mapped[int] = mapped_column(Integer, default=5)
+    free_daily_minutes_limit: Mapped[float] = mapped_column(Float, default=2.0)
+    free_daily_exports_limit: Mapped[int] = mapped_column(Integer, default=5)
+    sub_daily_projects_limit: Mapped[int] = mapped_column(Integer, default=50)
+    sub_daily_minutes_limit: Mapped[float] = mapped_column(Float, default=120.0)
+    sub_daily_exports_limit: Mapped[int] = mapped_column(Integer, default=50)
+    enforce_daily_limits: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
+class DailyUsageMetricRecord(Base):
+    __tablename__ = "daily_usage_metrics"
+
+    id: Mapped[str] = mapped_column(String(96), primary_key=True)  # f"{day}:{user_id}"
+    day: Mapped[str] = mapped_column(String(16), index=True)  # YYYY-MM-DD (UTC)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    plan_tier: Mapped[str] = mapped_column(String(24), default="free", index=True)  # free | subscription
+    projects_count: Mapped[int] = mapped_column(Integer, default=0)
+    minutes_used: Mapped[float] = mapped_column(Float, default=0.0)
+    exports_count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
+class RateLimitRuleRecord(Base):
+    __tablename__ = "rate_limit_rules"
+
+    rule_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    label: Mapped[str] = mapped_column(String(128))
+    description: Mapped[str] = mapped_column(String(255), default="")
+    max_requests: Mapped[int] = mapped_column(Integer, default=60)
+    window_seconds: Mapped[int] = mapped_column(Integer, default=60)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True)
+    updated_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        onupdate=lambda: datetime.now(timezone.utc),
+    )
+
+
 engine = create_async_engine(settings.database_url, echo=False)
 AsyncSessionLocal = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 

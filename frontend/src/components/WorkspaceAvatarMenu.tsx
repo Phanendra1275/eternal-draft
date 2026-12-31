@@ -2,8 +2,9 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CreditCard, FileText, FolderKanban, History, LogOut, Moon, ShieldCheck, Sun } from "lucide-react";
+import { CreditCard, FileText, FolderKanban, History, LogOut, Moon, Shield, ShieldCheck, Sun } from "lucide-react";
 import { useTheme } from "@/components/ThemeProvider";
+import { fetchAdminAccess } from "@/lib/api";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useUser } from "@/lib/supabase/useUser";
 
@@ -13,9 +14,20 @@ interface WorkspaceAvatarMenuProps {
 
 export const WorkspaceAvatarMenu: React.FC<WorkspaceAvatarMenuProps> = () => {
   const [open, setOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const adminCheckedForRef = useRef<string | null>(null);
   const { theme, setTheme } = useTheme();
   const user = useUser();
   const wrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open || !user?.id) return;
+    if (adminCheckedForRef.current === user.id) return;
+    adminCheckedForRef.current = user.id;
+    fetchAdminAccess()
+      .then((res) => setIsAdmin(Boolean(res.isAdmin)))
+      .catch(() => setIsAdmin(false));
+  }, [open, user?.id]);
 
   useEffect(() => {
     if (!open) return;
@@ -103,6 +115,16 @@ export const WorkspaceAvatarMenu: React.FC<WorkspaceAvatarMenuProps> = () => {
             <FolderKanban className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" />
             Projects Dashboard
           </Link>
+          {isAdmin && (
+            <Link
+              href="/admin"
+              onClick={() => setOpen(false)}
+              className="px-3.5 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:bg-slate-100 dark:hover:bg-white/[0.06] flex items-center gap-2.5 transition"
+            >
+              <Shield className="w-3.5 h-3.5 shrink-0" />
+              Admin Panel
+            </Link>
+          )}
           <Link
             href="/changelog"
             onClick={() => setOpen(false)}

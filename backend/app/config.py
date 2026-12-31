@@ -35,6 +35,7 @@ class Settings(BaseSettings):
     cors_origins: str = ""
     supabase_url: str = ""
     supabase_publishable_key: str = ""
+    admin_emails: str = ""  # Comma-separated emails allowed to access /api/admin/* (fail-closed if empty)
     free_tier_minutes: float = 2.0
     free_tier_autotrim_minutes: float = 2.0
     project_retention_days: int = 10

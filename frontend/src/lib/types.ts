@@ -232,3 +232,173 @@ export interface BillingCheckoutResponse {
   description: string;
   prefillEmail: string;
 }
+
+export interface AdminAccessResponse {
+  isAdmin: boolean;
+  configured: boolean;
+}
+
+export interface AdminDailyPoint {
+  date: string;
+  freeUsers: number;
+  subscriptionUsers: number;
+  freeProjects: number;
+  subscriptionProjects: number;
+  freeMinutes: number;
+  subscriptionMinutes: number;
+  freeExports: number;
+  subscriptionExports: number;
+  totalProjects: number;
+  totalMinutes: number;
+}
+
+export interface AdminDailyLimits {
+  freeDailyProjectsLimit: number;
+  freeDailyMinutesLimit: number;
+  freeDailyExportsLimit: number;
+  subDailyProjectsLimit: number;
+  subDailyMinutesLimit: number;
+  subDailyExportsLimit: number;
+  enforceDailyLimits: boolean;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+  todayUsage: {
+    freeProjects: number;
+    freeMinutes: number;
+    freeExports: number;
+    freeUsersAtCap: number;
+    subscriptionProjects: number;
+    subscriptionMinutes: number;
+    subscriptionExports: number;
+    subscriptionUsersAtCap: number;
+  };
+}
+
+export interface AdminDailyLimitsPayload {
+  freeDailyProjectsLimit: number;
+  freeDailyMinutesLimit: number;
+  freeDailyExportsLimit: number;
+  subDailyProjectsLimit: number;
+  subDailyMinutesLimit: number;
+  subDailyExportsLimit: number;
+  enforceDailyLimits: boolean;
+}
+
+export interface AdminRateLimitRule {
+  ruleKey: string;
+  label: string;
+  description: string;
+  maxRequests: number;
+  windowSeconds: number;
+  enabled: boolean;
+  blockedCount: number;
+  activeClients: number;
+  updatedAt?: string | null;
+  updatedBy?: string | null;
+}
+
+export interface AdminRevenuePoint {
+  date?: string;
+  weekStart?: string;
+  month?: string;
+  label: string;
+  totalInr: number;
+  subscriptionInr: number;
+  oneTimeInr: number;
+  orders: number;
+}
+
+export interface AdminRevenueData {
+  currency: string;
+  summary: {
+    todayInr: number;
+    weekInr: number;
+    monthInr: number;
+    allTimeInr: number;
+    paidOrders: number;
+    pendingOrders: number;
+    failedOrders: number;
+    avgOrderValueInr: number;
+    estimatedMrrInr: number;
+    activeSubscriptions: number;
+  };
+  daily: AdminRevenuePoint[];
+  weekly: AdminRevenuePoint[];
+  monthly: AdminRevenuePoint[];
+  byPlan: Array<{
+    planId: string;
+    planName: string;
+    orders: number;
+    revenueInr: number;
+  }>;
+  recentOrders: Array<{
+    id: string;
+    planId: string;
+    planName: string;
+    purchaseMode: string;
+    billingCycle: string;
+    amountInr: number;
+    status: string;
+    createdAt?: string | null;
+  }>;
+}
+
+export interface AdminSystemHealth {
+  status: "healthy" | "degraded" | "down";
+  uptimeSeconds: number;
+  startedAt: string;
+  pythonVersion: string;
+  platform: string;
+  cpuCores: number;
+  memory: { usedMb: number; totalMb: number; percent: number };
+  disk: { usedGb: number; totalGb: number; freeGb: number; percent: number };
+  storage: {
+    uploads: { files: number; sizeMb: number };
+    exports: { files: number; sizeMb: number };
+    temp: { files: number; sizeMb: number };
+  };
+  ffmpegAvailable: boolean;
+  remotionState: string;
+  projectRetentionDays: number;
+  services: {
+    supabaseAuth: boolean;
+    razorpay: boolean;
+    razorpayWebhook: boolean;
+    gemini: boolean;
+    groq: boolean;
+    openai: boolean;
+    adminConfigured: boolean;
+  };
+}
+
+export interface AdminDatabaseHealth {
+  status: "healthy" | "degraded" | "down";
+  connected: boolean;
+  dialect: string;
+  pingMs: number;
+  sizeMb: number | null;
+  ephemeralWarning: boolean;
+  expiredProjectsPendingPurge: number;
+  tables: Record<string, number>;
+  error?: string | null;
+}
+
+export interface AdminOverviewResponse {
+  generatedAt: string;
+  rangeDays: number;
+  users: {
+    total: number;
+    free: number;
+    subscription: number;
+    oneTimePaid: number;
+    activeToday: number;
+    activeLast7d: number;
+    planBreakdown: Record<string, number>;
+  };
+  dailyAnalytics: AdminDailyPoint[];
+  dailyLimits: AdminDailyLimits;
+  rateLimitRules: AdminRateLimitRule[];
+  revenue: AdminRevenueData;
+  systemHealth: AdminSystemHealth;
+  databaseHealth: AdminDatabaseHealth;
+}

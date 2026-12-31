@@ -1,6 +1,10 @@
 import { apiUrl } from "./config";
 import { getAccessToken } from "./supabase/client";
 import {
+  AdminAccessResponse,
+  AdminDailyLimitsPayload,
+  AdminOverviewResponse,
+  AdminRateLimitRule,
   AspectRatio,
   BillingCatalogResponse,
   BillingCheckoutResponse,
@@ -401,4 +405,58 @@ export async function fetchExportStatus(jobId: string): Promise<ExportStatusResp
 
 export async function cancelExportVideo(jobId: string): Promise<void> {
   await authFetch(apiUrl(`/api/export/cancel/${jobId}`), { method: "POST" });
+}
+
+export async function fetchAdminAccess(): Promise<AdminAccessResponse> {
+  const res = await authFetch(apiUrl("/api/admin/access"), { cache: "no-store" });
+  if (!res.ok) throw await parseError(res, "Failed to verify admin access");
+  return res.json();
+}
+
+export async function fetchAdminOverview(days = 14): Promise<AdminOverviewResponse> {
+  const res = await authFetch(apiUrl(`/api/admin/overview?days=${days}`), {
+    cache: "no-store",
+  });
+  if (!res.ok) throw await parseError(res, "Failed to load admin analytics");
+  return res.json();
+}
+
+export async function updateAdminDailyLimits(
+  payload: AdminDailyLimitsPayload
+): Promise<AdminDailyLimitsPayload & { ok: boolean; updatedAt?: string | null; updatedBy?: string | null }> {
+  const res = await authFetch(apiUrl("/api/admin/limits"), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res, "Failed to update daily limits");
+  return res.json();
+}
+
+export async function updateAdminRateLimitRule(
+  ruleKey: string,
+  payload: { maxRequests: number; windowSeconds: number; enabled: boolean }
+): Promise<AdminRateLimitRule & { ok: boolean }> {
+  const res = await authFetch(apiUrl(`/api/admin/rate-limits/${encodeURIComponent(ruleKey)}`), {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await parseError(res, "Failed to update rate limit rule");
+  return res.json();
+}
+
+export async function resetAdminRateLimitStats(): Promise<void> {
+  const res = await authFetch(apiUrl("/api/admin/rate-limits/reset-stats"), {
+    method: "POST",
+  });
+  if (!res.ok) throw await parseError(res, "Failed to reset rate limit counters");
+}
+
+export async function purgeExpiredProjectsAdmin(): Promise<{ ok: boolean; purgedCount: number }> {
+  const res = await authFetch(apiUrl("/api/admin/purge-expired"), {
+    method: "POST",
+  });
+  if (!res.ok) throw await parseError(res, "Failed to purge expired projects");
+  return res.json();
 }
