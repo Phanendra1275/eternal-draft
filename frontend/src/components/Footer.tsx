@@ -42,6 +42,15 @@ export const Footer: React.FC = () => {
             <Link href="/hindi-hinglish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Hinglish Captions
             </Link>
+            <Link href="/tanglish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Tanglish Captions
+            </Link>
+            <Link href="/kannadish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Kannadish Captions
+            </Link>
+            <Link href="/manglish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Manglish Captions
+            </Link>
             <Link href="/reels-auto-trim" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Auto-Trim Reels
             </Link>

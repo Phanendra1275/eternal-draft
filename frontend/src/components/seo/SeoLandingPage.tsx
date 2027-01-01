@@ -4,7 +4,46 @@ import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { MarketingNavbar } from "@/components/MarketingNavbar";
 import { Footer } from "@/components/Footer";
 import { SeoPhonePreview } from "@/components/seo/SeoPhonePreview";
-import { buildSeoJsonLd, type SeoPageConfig } from "@/components/seo/types";
+import { buildSeoJsonLd, type SeoCrossLink, type SeoPageConfig } from "@/components/seo/types";
+
+const SIBLING_SEO_LINKS: SeoCrossLink[] = [
+  {
+    href: "/telugu-captions",
+    eyebrow: "TELUGU",
+    title: "Telugu & Telugish Captions",
+    description: "24 preloaded Telugu Google Fonts plus native తెలుగు and Telugish switching.",
+  },
+  {
+    href: "/hindi-hinglish-captions",
+    eyebrow: "HINDI",
+    title: "Hindi & Hinglish Captions",
+    description: "Devanagari and contextual Romanized Hinglish built for code-switched Reels.",
+  },
+  {
+    href: "/tanglish-captions",
+    eyebrow: "TAMIL",
+    title: "Tanglish & Tamil Captions",
+    description: "Conversational Tanglish and clean Unicode தமிழ் captions with loanwords intact.",
+  },
+  {
+    href: "/kannadish-captions",
+    eyebrow: "KANNADA",
+    title: "Kannadish & Kannada Captions",
+    description: "Natural spoken Kannadish and Unicode ಕನ್ನಡ with ottakshara clearance.",
+  },
+  {
+    href: "/manglish-captions",
+    eyebrow: "MALAYALAM",
+    title: "Manglish & Malayalam Captions",
+    description: "Creator-style Manglish and Unicode മലയാളം with chillu/vowel-sign clearance.",
+  },
+  {
+    href: "/reels-auto-trim",
+    eyebrow: "WORKFLOW",
+    title: "AI Auto-Trim for Reels",
+    description: "Cut dead air, filler words, and repeated takes with one-click restore.",
+  },
+];
 
 interface SeoLandingPageProps {
   config: SeoPageConfig;
@@ -13,6 +52,7 @@ interface SeoLandingPageProps {
 
 export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ config, showcase }) => {
   const { softwareApp, faqPage, breadcrumbList } = buildSeoJsonLd(config);
+  const siblingLinks = SIBLING_SEO_LINKS.filter((link) => link.href !== config.path);
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100">
@@ -203,8 +243,8 @@ export const SeoLandingPage: React.FC<SeoLandingPageProps> = ({ config, showcase
           <div className="font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-zinc-500">
             EXPLORE MORE WORKFLOWS
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {config.relatedLinks.map((link) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {siblingLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
