@@ -1,3 +1,8 @@
+import {
+  CRIMSON_HERO_META,
+  deriveCrimsonHeroGradient,
+  splitCrimsonHeroSlots,
+} from "@/templates/CrimsonHeroTemplate";
 import { hasTeluguScript, isTeluguFont } from "./fonts";
 import { StyleConfig, WordItem } from "./types";
 
@@ -545,6 +550,319 @@ export function drawTemplateCaptionOverlay(
 
   ctx.save();
   ctx.globalAlpha = exitAlpha;
+
+  // =========================================================================
+  // CRIMSON HERO LOCKUP (Exact 3-Line Lowercase Gradient Hero + Controlled Bloom)
+  // =========================================================================
+  if (tpl === CRIMSON_HERO_META.id) {
+    const enterFrames = Math.max(4, Math.round(0.18 * fps));
+    const exitFrames = Math.max(3, Math.round(0.14 * fps));
+    const exitProg =
+      currentTime > windowEnd - exitFrames / fps
+        ? clamp(
+            easeAEOut((currentTime - (windowEnd - exitFrames / fps)) / Math.max(0.01, exitFrames / fps)),
+            0,
+            1
+          )
+        : 0;
+    ctx.globalAlpha = 1 - exitProg;
+    const exitShiftY = -6 * scaleFactor * exitProg;
+
+    const customTeluguStack = isTeluguFont(userFont)
+      ? `"${userFont}", "Noto Sans Telugu", sans-serif`
+      : null;
+    const heroFont = isTelugu
+      ? customTeluguStack || `"Ramabhadra", "Noto Sans Telugu", sans-serif`
+      : `"Poppins", "Plus Jakarta Sans", sans-serif`;
+    const subFont = isTelugu
+      ? customTeluguStack || `"Anek Telugu", "Noto Sans Telugu", sans-serif`
+      : `"Plus Jakarta Sans", "Poppins", sans-serif`;
+
+    const fmtWord = (raw: string) => {
+      if (isTelugu) return raw;
+      if (style.textTransform === "uppercase") return raw.toUpperCase();
+      return raw.toLowerCase();
+    };
+
+    const { leadWords, heroWords, tailWords } = splitCrimsonHeroSlots(line);
+    const leadTxt = leadWords.map((w) => fmtWord(w.text)).join(" ");
+    const heroTxt = heroWords.map((w) => fmtWord(w.text)).join(" ");
+    const tailTxt = tailWords.map((w) => fmtWord(w.text)).join(" ");
+
+    const sizeRatio = Math.max(24, style.fontSize || CRIMSON_HERO_META.defaultFontSize) / CRIMSON_HERO_META.defaultFontSize;
+    const targetHeroPx = Math.round(124 * sizeRatio * scaleFactor);
+    const targetSubPx = Math.round(42 * sizeRatio * scaleFactor);
+    const minHeroPx = Math.round(32 * scaleFactor);
+    const minSubPx = Math.round(20 * scaleFactor);
+
+    const setTrack = (em: number, px: number) => {
+      if ("letterSpacing" in ctx) {
+        (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+          isTelugu ? "0px" : `${(em * px).toFixed(2)}px`;
+      }
+    };
+
+    const heroWeight = isTelugu ? "400" : "900";
+    let heroFs = targetHeroPx;
+    ctx.font = `${heroWeight} ${heroFs}px ${heroFont}`;
+    setTrack(-0.045, heroFs);
+    const rawHeroW = ctx.measureText(heroTxt).width;
+    if (rawHeroW > maxW * 0.98 && rawHeroW > 0) {
+      heroFs = Math.max(minHeroPx, Math.floor(heroFs * ((maxW * 0.98) / rawHeroW)));
+    }
+
+    const fitSub = (txt: string) => {
+      if (!txt) return targetSubPx;
+      let fs = targetSubPx;
+      ctx.font = `600 ${fs}px ${subFont}`;
+      setTrack(-0.025, fs);
+      const w = ctx.measureText(txt).width;
+      if (w > maxW * 0.96 && w > 0) {
+        fs = Math.max(minSubPx, Math.floor(fs * ((maxW * 0.96) / w)));
+      }
+      return fs;
+    };
+    const leadFs = fitSub(leadTxt);
+    const tailFs = fitSub(tailTxt);
+
+    ctx.font = `${heroWeight} ${heroFs}px ${heroFont}`;
+    setTrack(-0.045, heroFs);
+    const heroW = ctx.measureText(heroTxt).width;
+    ctx.font = `600 ${leadFs}px ${subFont}`;
+    setTrack(-0.025, leadFs);
+    const leadW = leadTxt ? ctx.measureText(leadTxt).width : 0;
+    ctx.font = `600 ${tailFs}px ${subFont}`;
+    setTrack(-0.025, tailFs);
+    const tailW = tailTxt ? ctx.measureText(tailTxt).width : 0;
+
+    const lockupW = Math.max(heroW, leadW, tailW);
+    const leadGap = isTelugu ? 4 * scaleFactor : 8 * scaleFactor;
+    const tailGap = isTelugu ? 4 * scaleFactor : 6 * scaleFactor;
+    const heroBoxH = heroFs * (isTelugu ? 1.18 : 0.96);
+    const leadBoxH = leadWords.length ? leadFs * (isTelugu ? 1.24 : 1.12) : 0;
+    const tailBoxH = tailWords.length ? tailFs * (isTelugu ? 1.24 : 1.12) : 0;
+
+    const totalH =
+      (leadWords.length ? leadBoxH + leadGap : 0) +
+      heroBoxH +
+      (tailWords.length ? tailGap + tailBoxH : 0);
+    const topY = cy + exitShiftY - totalH / 2;
+    const leadY = topY + leadBoxH / 2;
+    const heroY = topY + (leadWords.length ? leadBoxH + leadGap : 0) + heroBoxH / 2;
+    const tailY = heroY + heroBoxH / 2 + tailGap + tailBoxH / 2;
+
+    const subColor = style.textColor || CRIMSON_HERO_META.textColor;
+    const gradPalette = deriveCrimsonHeroGradient(style.highlightColor);
+    const glowScale = clamp(
+      (style.glowIntensity ?? CRIMSON_HERO_META.defaultGlow) / CRIMSON_HERO_META.defaultGlow,
+      0,
+      2.5
+    );
+    const [g1r, g1g, g1b] = gradPalette.glowRgb1;
+    const [g2r, g2g, g2b] = gradPalette.glowRgb2;
+
+    const drawSubRow = (
+      wordsList: WordItem[],
+      fs: number,
+      rowY: number,
+      align: "left" | "right"
+    ) => {
+      if (!wordsList.length) return;
+      ctx.save();
+      ctx.font = `600 ${fs}px ${subFont}`;
+      setTrack(-0.025, fs);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+      const spW = fs * 0.25;
+      const items = wordsList.map((w) => {
+        const t = fmtWord(w.text);
+        return { w, t, mw: ctx.measureText(t).width };
+      });
+      const rowW =
+        items.reduce((sum, it) => sum + it.mw, 0) + spW * Math.max(0, items.length - 1);
+      let curX =
+        align === "left"
+          ? cx - lockupW / 2 + (!isTelugu ? 4 * scaleFactor : 0)
+          : cx + lockupW / 2 - rowW;
+
+      for (const it of items) {
+        const wStartF = Math.max(0, (it.w.start - lineStart) * fps);
+        const p = easeAEOut((lineFrame - wStartF) / enterFrames);
+        if (p > 0.01) {
+          const midX = curX + it.mw / 2;
+          const ty = (1 - p) * 14 * scaleFactor;
+          const sc = 0.94 + 0.06 * p;
+          ctx.save();
+          ctx.globalAlpha *= p;
+          ctx.translate(midX, rowY + ty);
+          ctx.scale(sc, sc);
+          ctx.shadowColor = "rgba(0,0,0,0.75)";
+          ctx.shadowBlur = 12 * scaleFactor;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = 3 * scaleFactor;
+          ctx.fillStyle = subColor;
+          ctx.fillText(it.t, 0, 0);
+          ctx.restore();
+        }
+        curX += it.mw + spW;
+      }
+      ctx.restore();
+    };
+
+    // Lead line (flush left)
+    drawSubRow(leadWords, leadFs, leadY, "left");
+
+    // Hero line (vertical gradient + controlled dual bloom + subtle glossy sheen)
+    if (heroWords.length) {
+      ctx.save();
+      ctx.font = `${heroWeight} ${heroFs}px ${heroFont}`;
+      setTrack(-0.045, heroFs);
+      ctx.textBaseline = "middle";
+      ctx.textAlign = "center";
+
+      const totalPhraseFrames = Math.max(24, (windowEnd - lineStart) * fps);
+      const sheenFrac = easeAEOut(clamp(lineFrame / Math.min(totalPhraseFrames, 54), 0, 1));
+      const wordGap = heroFs * 0.24;
+      const wordMetrics = heroWords.map((w) => {
+        const t = fmtWord(w.text);
+        return { w, t, mw: ctx.measureText(t).width };
+      });
+      const totalHeroRowW =
+        wordMetrics.reduce((s, m) => s + m.mw, 0) +
+        wordGap * Math.max(0, wordMetrics.length - 1);
+
+      const drawHeroGlyph = (text: string, xPos: number, yPos: number, sc: number, p: number) => {
+        ctx.save();
+        ctx.globalAlpha *= p;
+        ctx.translate(xPos, yPos);
+        ctx.scale(sc, sc);
+
+        // 1. Grounding dark drop shadow
+        ctx.shadowColor = "rgba(0,0,0,0.68)";
+        ctx.shadowBlur = 26 * scaleFactor;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 10 * scaleFactor;
+        ctx.fillStyle = gradPalette.bottom;
+        ctx.fillText(text, 0, 0);
+
+        // 2. Wide + tight controlled outer bloom (zero overglow)
+        if (glowScale > 0.02) {
+          ctx.shadowOffsetY = 0;
+          ctx.shadowColor = `rgba(${g2r},${g2g},${g2b},0.24)`;
+          ctx.shadowBlur = 28 * glowScale * scaleFactor;
+          ctx.fillStyle = gradPalette.mid;
+          ctx.fillText(text, 0, 0);
+
+          ctx.shadowColor = `rgba(${g1r},${g1g},${g1b},0.48)`;
+          ctx.shadowBlur = 12 * glowScale * scaleFactor;
+          ctx.fillStyle = gradPalette.mid;
+          ctx.fillText(text, 0, 0);
+        }
+
+        // 3. Sharp vertical 3-stop gradient core
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+        const vGrad = ctx.createLinearGradient(0, -heroFs * 0.48, 0, heroFs * 0.48);
+        vGrad.addColorStop(0, gradPalette.top);
+        vGrad.addColorStop(0.55, gradPalette.mid);
+        vGrad.addColorStop(1, gradPalette.bottom);
+        ctx.fillStyle = vGrad;
+        ctx.fillText(text, 0, 0);
+
+        // 4. Subtle diagonal glossy glint clipped to glyph
+        const glintX = (-0.8 + sheenFrac * 1.6) * Math.max(heroFs * 2.5, totalHeroRowW);
+        const relGlint = glintX - (xPos - cx);
+        const bandHalf = Math.max(heroFs * 0.7, totalHeroRowW * 0.18);
+        if (Math.abs(relGlint) < bandHalf * 2.2) {
+          const sGrad = ctx.createLinearGradient(
+            relGlint - bandHalf,
+            -heroFs * 0.5,
+            relGlint + bandHalf,
+            heroFs * 0.5
+          );
+          sGrad.addColorStop(0, "rgba(255,255,255,0)");
+          sGrad.addColorStop(0.45, gradPalette.sheenRgb);
+          sGrad.addColorStop(0.52, "rgba(255,255,255,0.22)");
+          sGrad.addColorStop(0.62, "rgba(255,255,255,0)");
+          sGrad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.fillStyle = sGrad;
+          ctx.fillText(text, 0, 0);
+        }
+        ctx.restore();
+      };
+
+      let curX = cx - totalHeroRowW / 2;
+      for (const wm of wordMetrics) {
+        const wStartF = Math.max(0, (wm.w.start - lineStart) * fps);
+        const wDurF = Math.max(enterFrames, (wm.w.end - wm.w.start) * fps);
+
+        if (isTelugu) {
+          // Unbroken Telugu conjunct shaping with smooth left-to-right clip reveal
+          const p = easeAEOut((lineFrame - wStartF) / enterFrames);
+          const revealF = easeAEOut((lineFrame - wStartF) / Math.max(enterFrames, wDurF * 0.78));
+          if (p > 0.01 && revealF > 0.005) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(
+              curX - 24 * scaleFactor,
+              heroY - heroFs * 0.95,
+              (wm.mw + 48 * scaleFactor) * revealF,
+              heroFs * 1.9
+            );
+            ctx.clip();
+            drawHeroGlyph(
+              wm.t,
+              curX + wm.mw / 2,
+              heroY + (1 - p) * 14 * scaleFactor,
+              0.94 + 0.06 * p,
+              p
+            );
+            ctx.restore();
+          }
+        } else {
+          // Latin: progressive left-to-right character reveal across active duration
+          const chars = splitGraphemes(wm.t);
+          const charCount = Math.max(1, chars.length);
+          const staggerSpan =
+            charCount > 1
+              ? Math.min(Math.max(enterFrames * 0.85, wDurF * 0.72), Math.round(0.48 * fps))
+              : 0;
+          const charDur = Math.max(4, Math.min(enterFrames, Math.round(0.16 * fps)));
+          const widths = chars.map((ch) => ctx.measureText(ch).width);
+          const sumChW = widths.reduce((a, b) => a + b, 0);
+          // Scale char advances slightly if kerning shifted total word width
+          const advScale = sumChW > 0 ? wm.mw / sumChW : 1;
+          let chX = curX;
+          chars.forEach((ch, cIdx) => {
+            const cStart =
+              wStartF + (charCount > 1 ? (cIdx / (charCount - 1)) * staggerSpan : 0);
+            const p = easeAEOut((lineFrame - cStart) / charDur);
+            const adv = widths[cIdx] * advScale;
+            if (p > 0.01 && ch !== " ") {
+              drawHeroGlyph(
+                ch,
+                chX + adv / 2,
+                heroY + (1 - p) * 14 * scaleFactor,
+                0.94 + 0.06 * p,
+                p
+              );
+            }
+            chX += adv;
+          });
+        }
+
+        curX += wm.mw + wordGap;
+      }
+      ctx.restore();
+    }
+
+    // Tail line (flush right)
+    drawSubRow(tailWords, tailFs, tailY, "right");
+
+    ctx.restore();
+    return;
+  }
 
   // =========================================================================
   // MOTION ORBIT (Exact 3-Beat Alternating Vector Graphics + Typography)

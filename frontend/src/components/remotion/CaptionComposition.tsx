@@ -5,6 +5,10 @@ import { AbsoluteFill, Audio, OffthreadVideo, useCurrentFrame, useVideoConfig } 
 import { hasTeluguScript } from "@/lib/fonts";
 import { StyleConfig, WordItem } from "@/lib/types";
 import {
+  CrimsonHeroTemplate,
+  isCrimsonHeroTemplate,
+} from "@/templates/CrimsonHeroTemplate";
+import {
   MotionOrbitTemplate,
   isMotionOrbitTemplate,
 } from "@/templates/MotionOrbitTemplate";
@@ -143,7 +147,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
         overflow: "hidden",
       }}
     >
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,700;0,800;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
       {!exportOverlayOnly && !videoHidden && mediaType === "video" && mediaUrl ? (
         <div
           style={{
@@ -208,7 +212,15 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             paddingBottom: hasTeluguScript(currentLine.map((w) => w.text).join(" ")) ? Math.round(10 * scaleFactor) : 0,
           }}
         >
-        {isMotionOrbitTemplate(styleConfig.templateId) ? (
+        {isCrimsonHeroTemplate(styleConfig.templateId) ? (
+          <CrimsonHeroTemplate
+            line={currentLine}
+            styleConfig={styleConfig}
+            scaledFontSize={scaledFontSize}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
+          />
+        ) : isMotionOrbitTemplate(styleConfig.templateId) ? (
           <MotionOrbitTemplate
             line={currentLine}
             groupIndex={currentGroupIndex}

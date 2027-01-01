@@ -14,7 +14,9 @@ import {
   Noto_Serif_Telugu,
   NTR,
   Peddana,
+  Plus_Jakarta_Sans,
   Ponnala,
+  Poppins,
   Ramabhadra,
   Ramaraja,
   Ravi_Prakash,
@@ -173,8 +175,22 @@ const akayaTelivigala = Akaya_Telivigala({
   variable: "--font-telugu-akaya",
   display: "swap",
 });
+const poppins = Poppins({
+  subsets: ["latin"],
+  weight: ["600", "700", "800", "900"],
+  variable: "--font-poppins",
+  display: "swap",
+});
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-plus-jakarta-sans",
+  display: "swap",
+});
 
 const teluguFontVars = [
+  poppins.variable,
+  plusJakartaSans.variable,
   notoSansTelugu.variable,
   anekTelugu.variable,
   mandali.variable,

@@ -33,6 +33,7 @@ async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
     Array.from(families).map((f) =>
       Promise.race([
         document.fonts.load(`900 64px "${f}"`),
+        document.fonts.load(`600 64px "${f}"`),
         document.fonts.load(`italic 900 64px "${f}"`),
         document.fonts.load(`400 64px "${f}"`),
         new Promise<void>((resolve) => setTimeout(resolve, 1800)),
@@ -413,14 +414,21 @@ function drawCaptionOverlay(
 
   const centerX = ((50 + (style.xPosition ?? 0)) / 100) * width;
   const centerY = (style.yPosition / 100) * height;
+  const isCrimsonHero = style.templateId === "crimson-hero";
   const isMotionOrbit = style.templateId === "motion-orbit";
-  const isTxtfx = style.templateId.startsWith("txt") || isMotionOrbit;
+  const isTxtfx = style.templateId.startsWith("txt") || isMotionOrbit || isCrimsonHero;
   const glowRadius = Math.max(8, (style.glowIntensity ?? 16) * scaleFactor);
 
   ctx.save();
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineJoin = "round";
+
+  if (isCrimsonHero) {
+    drawTemplateCaptionOverlay(ctx, width, height, trimmedTime, words, style);
+    ctx.restore();
+    return;
+  }
 
   if (isMotionOrbit) {
     const beat = activeGroupIndex % 3;

@@ -16,6 +16,10 @@ import { MediaTransform, StyleConfig } from "@/lib/types";
 import { FluxoPreviewGlyph } from "@/components/templates/FluxoPreviewCard";
 import { PromoPreviewGlyph } from "@/templates/promo/PromoPreviewGlyph";
 import {
+  CRIMSON_HERO_META,
+  CrimsonHeroPreviewGlyph,
+} from "@/templates/CrimsonHeroTemplate";
+import {
   MOTION_ORBIT_META,
   MotionOrbitPreviewGlyph,
 } from "@/templates/MotionOrbitTemplate";
@@ -102,6 +106,18 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
     });
   };
 
+  const showCrimsonHero = useMemo(() => {
+    if (presetCategory !== "all" && presetCategory !== "motion") return false;
+    if (favoritesOnly && !favoriteIds.includes(CRIMSON_HERO_META.id)) return false;
+    const q = searchQuery.trim().toLowerCase();
+    return (
+      !q ||
+      CRIMSON_HERO_META.name.toLowerCase().includes(q) ||
+      CRIMSON_HERO_META.category.toLowerCase().includes(q) ||
+      "crimson hero lockup red gradient".includes(q)
+    );
+  }, [searchQuery, presetCategory, favoritesOnly, favoriteIds]);
+
   const showMotionOrbit = useMemo(() => {
     if (presetCategory !== "all" && presetCategory !== "motion") return false;
     if (favoritesOnly && !favoriteIds.includes(MOTION_ORBIT_META.id)) return false;
@@ -142,6 +158,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
   }, [searchQuery, presetCategory, favoritesOnly, favoriteIds]);
 
   const totalMatchingTemplates =
+    (showCrimsonHero ? 1 : 0) +
     (showMotionOrbit ? 1 : 0) +
     filteredPromo.length +
     filteredFluxo.length +
@@ -428,14 +445,84 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                 </button>
               </div>
             )}
-            {showMotionOrbit && (
+            {(showCrimsonHero || showMotionOrbit) && (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-[10px] font-mono-label tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
-                  <span>{MOTION_ORBIT_META.category}</span>
+                  <span>{CRIMSON_HERO_META.category}</span>
                   <span className="text-[#0369A1] dark:text-[#49B0EA]">NEW</span>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="group relative text-left space-y-1.5">
+                  {showCrimsonHero && (
+                    <div className="group relative text-left space-y-1.5 min-w-0">
+                      <button
+                        type="button"
+                        onClick={(e) => toggleFavorite(e, CRIMSON_HERO_META.id)}
+                        aria-label="Toggle favorite"
+                        className={`absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-black/70 border border-white/15 flex items-center justify-center transition ${
+                          favoriteIds.includes(CRIMSON_HERO_META.id)
+                            ? "opacity-100 text-[#49B0EA]"
+                            : "opacity-0 group-hover:opacity-100 text-zinc-300 hover:text-white"
+                        }`}
+                      >
+                        <Heart
+                          className={`w-3 h-3 ${
+                            favoriteIds.includes(CRIMSON_HERO_META.id) ? "fill-current" : ""
+                          }`}
+                        />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadGoogleFont("Poppins");
+                          loadGoogleFont("Plus Jakarta Sans");
+                          onApplyTemplate({
+                            templateId: CRIMSON_HERO_META.id,
+                            fontFamily: CRIMSON_HERO_META.fontFamily,
+                            fontSize: CRIMSON_HERO_META.defaultFontSize,
+                            textColor: CRIMSON_HERO_META.textColor,
+                            highlightColor: CRIMSON_HERO_META.highlightColor,
+                            textTransform: CRIMSON_HERO_META.textTransform,
+                            wordsPerLine: CRIMSON_HERO_META.wordsPerLine,
+                            xPosition: CRIMSON_HERO_META.defaultXPosition,
+                            yPosition: CRIMSON_HERO_META.defaultYPosition,
+                            bgColor: "transparent",
+                            bgOpacity: 0,
+                            animationSpeed: CRIMSON_HERO_META.defaultSpeed,
+                            intensity: CRIMSON_HERO_META.defaultIntensity,
+                            glowIntensity: CRIMSON_HERO_META.defaultGlow,
+                          });
+                        }}
+                        className="w-full text-left space-y-1.5"
+                      >
+                        <div
+                          className={`aspect-[16/10] rounded-xl border bg-gradient-to-br from-[#140709] via-[#09090B] to-[#1A0507] overflow-hidden flex items-center justify-center transition ${
+                            styleConfig.templateId === CRIMSON_HERO_META.id
+                              ? "border-[#0284C7] ring-1 ring-[#0284C7]/50 dark:border-[#49B0EA] dark:ring-[#49B0EA]/50"
+                              : "border-slate-900/15 hover:border-slate-400 dark:border-white/10 dark:hover:border-white/25"
+                          }`}
+                        >
+                          <CrimsonHeroPreviewGlyph compact />
+                        </div>
+                        <div className="flex items-center justify-between gap-1 text-[10px]">
+                          <span className="flex items-center gap-1.5 text-slate-800 dark:text-zinc-200 truncate">
+                            <span
+                              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                styleConfig.templateId === CRIMSON_HERO_META.id
+                                  ? "bg-[#0284C7] dark:bg-[#49B0EA]"
+                                  : "bg-[#E50914]"
+                              }`}
+                            />
+                            <span className="truncate font-medium">{CRIMSON_HERO_META.name}</span>
+                          </span>
+                          <span className="font-mono-label text-[8px] text-[#E50914] shrink-0 font-bold">
+                            HERO
+                          </span>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+                  {showMotionOrbit && (
+                  <div className="group relative text-left space-y-1.5 min-w-0">
                     <button
                       type="button"
                       onClick={(e) => toggleFavorite(e, MOTION_ORBIT_META.id)}
@@ -500,6 +587,7 @@ const StudioInspectorInner: React.FC<StudioInspectorProps> = ({
                       </div>
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             )}
