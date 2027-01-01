@@ -7,6 +7,8 @@ interface PhoneMockupPlayerProps {
   activeWord: string;
   wordKey: string;
   languageBadge: string;
+  captionFontFamily?: string;
+  captionClassName?: string;
 }
 
 export const PhoneMockupPlayer: React.FC<PhoneMockupPlayerProps> = ({
@@ -14,6 +16,8 @@ export const PhoneMockupPlayer: React.FC<PhoneMockupPlayerProps> = ({
   activeWord,
   wordKey,
   languageBadge,
+  captionFontFamily = `"Pinyon Script", "Alex Brush", cursive`,
+  captionClassName = "text-[48px] font-normal leading-none text-center lowercase tracking-tight",
 }) => {
   return (
     <div className="relative w-full max-w-[320px] sm:max-w-[340px] mx-auto select-none">
@@ -114,11 +118,11 @@ export const PhoneMockupPlayer: React.FC<PhoneMockupPlayerProps> = ({
             <span
               key={wordKey}
               style={{
-                fontFamily: `"Pinyon Script", "Alex Brush", cursive`,
+                fontFamily: captionFontFamily,
                 color: "#FFFFFF",
                 textShadow: "0 4px 20px rgba(0,0,0,0.82)",
               }}
-              className="text-[48px] font-normal leading-none text-center lowercase tracking-tight"
+              className={captionClassName}
             >
               {activeWord}
             </span>

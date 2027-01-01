@@ -32,9 +32,18 @@ export const Footer: React.FC = () => {
             </p>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-7 text-xs font-medium text-slate-600 dark:text-zinc-400">
+          <nav className="flex flex-wrap items-center gap-x-6 gap-y-3 text-xs font-medium text-slate-600 dark:text-zinc-400">
             <Link href="/#languages" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Languages
+            </Link>
+            <Link href="/telugu-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Telugu Captions
+            </Link>
+            <Link href="/hindi-hinglish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Hinglish Captions
+            </Link>
+            <Link href="/reels-auto-trim" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Auto-Trim Reels
             </Link>
             <Link href="/pricing" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Pricing

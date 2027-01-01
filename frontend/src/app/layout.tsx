@@ -238,6 +238,9 @@ export const metadata: Metadata = {
     title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
     description: SITE_DESCRIPTION,
   },
+  verification: {
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+  },
 };
 
 const themeInitScript = `

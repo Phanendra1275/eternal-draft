@@ -195,6 +195,15 @@ export const HomePageClient: React.FC = () => {
             <a href="#templates" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Templates
             </a>
+            <Link href="/telugu-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Telugu Captions
+            </Link>
+            <Link href="/hindi-hinglish-captions" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Hinglish Captions
+            </Link>
+            <Link href="/reels-auto-trim" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+              Auto-Trim Reels
+            </Link>
             <button
               type="button"
               onClick={() => notifyLocked("Creator Program")}
