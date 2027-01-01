@@ -264,7 +264,9 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
   },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
+    google:
+      process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+      "sMZw4pBXgSj0RPdMTLsmWP5SyqRQ-DRBWjomu31pgtk",
   },
 };
 
