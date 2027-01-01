@@ -90,17 +90,6 @@ export interface MultiLineTemplateDef {
   };
 }
 
-// Default "Samson Shadow" depth so every word stays crisp over dark shirts & busy video
-const SAMSON_SHADOW: Pick<
-  LayerStyleOverride,
-  "shadowColor" | "shadowOpacity" | "shadowLength" | "shadowSoftness"
-> = {
-  shadowColor: "#000000",
-  shadowOpacity: 0.9,
-  shadowLength: 6,
-  shadowSoftness: 16,
-};
-
 function slot(overrides: MultiLineSlotStyle): MultiLineSlotStyle {
   return {
     fontFamily: "Plus Jakarta Sans",
@@ -110,7 +99,6 @@ function slot(overrides: MultiLineSlotStyle): MultiLineSlotStyle {
     highlightColor: "#EF4444",
     align: "center",
     lineHeight: 1.0,
-    ...SAMSON_SHADOW,
     ...overrides,
   };
 }
@@ -1723,9 +1711,9 @@ export function getMergedSamsaamSlot(
     glowOpacity: user.glowOpacity ?? base.glowOpacity ?? 0.42,
     glowSpread: user.glowSpread ?? base.glowSpread ?? 0,
     shadowColor: user.shadowColor ?? base.shadowColor ?? "#000000",
-    shadowLength: user.shadowLength ?? base.shadowLength ?? 6,
-    shadowSoftness: user.shadowSoftness ?? base.shadowSoftness ?? 16,
-    shadowOpacity: user.shadowOpacity ?? base.shadowOpacity ?? 0.9,
+    shadowLength: user.shadowLength ?? base.shadowLength,
+    shadowSoftness: user.shadowSoftness ?? base.shadowSoftness,
+    shadowOpacity: user.shadowOpacity ?? base.shadowOpacity,
     shineEnabled: user.shineEnabled ?? base.shineEnabled ?? false,
     shineIntensity: user.shineIntensity ?? base.shineIntensity ?? 0.72,
     gradient: base.gradient,
@@ -1736,17 +1724,29 @@ export function getMergedSamsaamSlot(
   };
 }
 
+export function getHeroSlotKey(tpl: MultiLineTemplateDef): LineLayerKey {
+  return tpl.heroSlot === 0 ? "line1" : tpl.heroSlot === 2 ? "line3" : "line2";
+}
+
+export function getSecondarySlotKey(tpl: MultiLineTemplateDef): LineLayerKey {
+  return tpl.heroSlot === 0 ? "line2" : "line1";
+}
+
 /**
  * Automatic Phrase-to-Line Mapping:
  * Respects user manual `lineIndex` rows first; otherwise routes emphasized/hero
- * words cleanly into the template's focal hero slot (`line1`, `line2`, or `line3`).
+ * words cleanly into the template's focal hero slot (`line1`, `line2`, or `line3`)
+ * so toggling Emphasis in the Captions tab immediately promotes any word to hero tier!
  */
 export function assignPhraseToTemplateSlots(
   words: WordItem[],
   tpl: MultiLineTemplateDef,
   maxChars = 18
-): WordItem[][] {
+): Array<{ words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean }> {
   if (!words.length) return [];
+
+  const heroKey = getHeroSlotKey(tpl);
+  const secKey = getSecondarySlotKey(tpl);
 
   const hasManual = words.some((w) => typeof w.lineIndex === "number");
   if (hasManual) {
@@ -1759,15 +1759,40 @@ export function assignPhraseToTemplateSlots(
       arr.push(w);
       map.set(idx, arr);
     }
-    const out: WordItem[][] = [];
+    const out: Array<{ words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean }> = [];
     for (let i = 0; i <= maxIdx; i++) {
-      if ((map.get(i) ?? []).length) out.push(map.get(i)!);
+      const rw = map.get(i) ?? [];
+      if (!rw.length) continue;
+      const lk: LineLayerKey = i === 0 ? "line1" : i === 1 ? "line2" : "line3";
+      out.push({ words: rw, layerKey: lk, isHeroRow: i === tpl.heroSlot || rw.some((w) => w.emphasized) });
     }
     return out;
   }
 
+  // Inline / badge-card templates stay single-line (word-level auto-emphasis promotion!)
   if (tpl.layoutMode === "inline" || (tpl.layoutMode === "card" && tpl.boxStyle !== "frame-tags")) {
-    return [words];
+    return [{ words, layerKey: heroKey, isHeroRow: true }];
+  }
+
+  if (words.length === 1) {
+    return [{ words, layerKey: words[0].emphasized ? heroKey : secKey, isHeroRow: Boolean(words[0].emphasized) }];
+  }
+
+  // If user emphasized specific words inside this phrase, dynamically promote them to the focal hero row!
+  const firstEmphIdx = words.findIndex((w) => w.emphasized);
+  if (firstEmphIdx !== -1) {
+    let lastEmphIdx = firstEmphIdx;
+    while (lastEmphIdx + 1 < words.length && words[lastEmphIdx + 1].emphasized) {
+      lastEmphIdx++;
+    }
+    const before = words.slice(0, firstEmphIdx);
+    const heroRun = words.slice(firstEmphIdx, lastEmphIdx + 1);
+    const after = words.slice(lastEmphIdx + 1);
+    const result: Array<{ words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean }> = [];
+    if (before.length) result.push({ words: before, layerKey: secKey === heroKey ? "line1" : secKey, isHeroRow: false });
+    result.push({ words: heroRun, layerKey: heroKey, isHeroRow: true });
+    if (after.length) result.push({ words: after, layerKey: heroKey === "line3" ? "line2" : "line3", isHeroRow: false });
+    return result;
   }
 
   const wants3 =
@@ -1777,36 +1802,32 @@ export function assignPhraseToTemplateSlots(
     tpl.layoutMode === "stair" ||
     (tpl.layoutMode === "overlap" && words.length >= 3);
 
-  if (words.length === 1) return [words];
-
   if (wants3 && words.length >= 3) {
-    const emphIdx = words.findIndex((w, i) => i > 0 && i < words.length - 1 && w.emphasized);
-    if (emphIdx !== -1) {
-      return [words.slice(0, emphIdx), [words[emphIdx]], words.slice(emphIdx + 1)];
-    }
     const leadCount = words.length >= 5 ? 2 : 1;
     const heroCount = words.length >= 6 ? 2 : 1;
-    return [
-      words.slice(0, leadCount),
-      words.slice(leadCount, leadCount + heroCount),
-      words.slice(leadCount + heroCount),
-    ].filter((r) => r.length > 0);
+    const r0 = words.slice(0, leadCount);
+    const r1 = words.slice(leadCount, leadCount + heroCount);
+    const r2 = words.slice(leadCount + heroCount);
+    const rows: Array<{ words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean }> = [];
+    if (r0.length) rows.push({ words: r0, layerKey: "line1", isHeroRow: tpl.heroSlot === 0 });
+    if (r1.length) rows.push({ words: r1, layerKey: "line2", isHeroRow: tpl.heroSlot === 1 });
+    if (r2.length) rows.push({ words: r2, layerKey: "line3", isHeroRow: tpl.heroSlot === 2 });
+    return rows;
   }
 
-  if (tpl.heroSlot === 0 && words.length >= 2) {
-    const firstEmph = words.findIndex((w) => w.emphasized);
-    if (firstEmph === 0) return [[words[0]], words.slice(1)];
+  if (tpl.heroSlot === 0) {
     const cut = Math.max(1, Math.min(words.length - 1, Math.ceil(words.length * 0.45)));
-    return [words.slice(0, cut), words.slice(cut)];
-  }
-  const lastEmph = words.findIndex((w, i) => i > 0 && w.emphasized);
-  if (lastEmph > 0 && lastEmph < words.length) {
-    const r0 = words.slice(0, lastEmph);
-    const r1 = words.slice(lastEmph);
-    if (r0.map((w) => w.text).join(" ").length <= maxChars + 10) {
-      return [r0, r1];
-    }
+    return [
+      { words: words.slice(0, cut), layerKey: "line1", isHeroRow: true },
+      { words: words.slice(cut), layerKey: "line2", isHeroRow: false },
+    ];
   }
   const split = Math.ceil(words.length * 0.55);
-  return [words.slice(0, split), words.slice(split)].filter((r) => r.length > 0);
+  const r0 = words.slice(0, split);
+  const maxCheck = r0.map((w) => w.text).join(" ").length > maxChars + 10 ? Math.max(1, Math.floor(words.length / 2)) : split;
+  const out: Array<{ words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean }> = [
+    { words: words.slice(0, maxCheck), layerKey: "line1", isHeroRow: false },
+    { words: words.slice(maxCheck), layerKey: "line2", isHeroRow: true },
+  ];
+  return out.filter((r) => r.words.length > 0);
 }

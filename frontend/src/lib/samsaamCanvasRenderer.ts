@@ -1,28 +1,20 @@
+import {
+  computeHeroPopMotion,
+  computeSecondarySlideMotion,
+} from "./captionAnimationMath";
 import { isRegisteredCustomFont } from "./customFonts";
 import { hasTeluguScript, isTeluguFont } from "./fonts";
 import {
   assignPhraseToTemplateSlots,
+  getHeroSlotKey,
   getMergedSamsaamSlot,
   MultiLineTemplateDef,
   TemplateGradient,
 } from "./samsaamTemplates";
-import { LineLayerKey, StyleConfig, WordItem } from "./types";
+import { StyleConfig, WordItem } from "./types";
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
-}
-
-function easePopOvershoot(p: number): number {
-  const t = clamp(p, 0, 1);
-  if (t >= 1) return 1;
-  const c1 = 2.4;
-  const c3 = c1 + 1;
-  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
-}
-
-function easeGlideOut(p: number): number {
-  const t = clamp(p, 0, 1);
-  return 1 - Math.pow(1 - t, 3.8);
 }
 
 function hexToRgba(hex: string | undefined, alpha: number): string {
@@ -133,7 +125,8 @@ export function renderSamsaamTemplateOnCanvas(
 
   const cx = (width * (50 + (style.xPosition ?? tpl.defaultXPosition))) / 100;
   const cy = (height * (style.yPosition ?? tpl.defaultYPosition)) / 100;
-  const maxW = width * 0.88;
+  const maxW = width * 0.82;
+  const heroLayerStyle = getMergedSamsaamSlot(tpl, style, getHeroSlotKey(tpl));
 
   const rows = assignPhraseToTemplateSlots(
     line,
@@ -143,10 +136,11 @@ export function renderSamsaamTemplateOnCanvas(
   if (!rows.length) return;
 
   let flatCursor = 0;
-  const rowMetas = rows.map((rowWords, rIdx) => {
-    const layerKey: LineLayerKey = rIdx === 0 ? "line1" : rIdx === 1 ? "line2" : "line3";
+  const rowMetas = rows.map((rowSlot, rIdx) => {
+    const rowWords = rowSlot.words;
+    const layerKey = rowSlot.layerKey;
     const ls = getMergedSamsaamSlot(tpl, style, layerKey);
-    const isHeroRow = rIdx === tpl.heroSlot;
+    const isHeroRow = rowSlot.isHeroRow;
     const rawStr = rowWords
       .map((w) =>
         ls.uppercase
@@ -158,7 +152,7 @@ export function renderSamsaamTemplateOnCanvas(
       .join(" ");
     const isTelugu = hasTeluguScript(rawStr);
     const fam = resolveCanvasFont(ls.fontFamily, isTelugu);
-    const lenScale = rawStr.length > 14 ? Math.max(0.56, 15 / rawStr.length) : 1;
+    const lenScale = rawStr.length > 12 ? Math.max(0.52, 13.5 / rawStr.length) : 1;
     let fs = Math.max(
       20 * scaleFactor,
       Math.round(ls.fontSize * scaleFactor * (isTelugu ? 0.84 : 1) * lenScale)
@@ -190,14 +184,18 @@ export function renderSamsaamTemplateOnCanvas(
     return { rIdx, isHeroRow, rowWords, ls, fam, fs, lh, spW, wordItems, rowW, isTelugu, prefix };
   });
 
-  const totalH = rowMetas.reduce((s, m) => s + m.lh, 0);
+  // Apply -11 * scaleFactor tight Latin vertical overlap margin around hero layer
+  const overlapPull =
+    rows.length > 1 && !rowMetas.some((m) => m.isTelugu) ? -11 * scaleFactor : 0;
+  const totalH = rowMetas.reduce((s, m) => s + m.lh, 0) + overlapPull * Math.max(0, rowMetas.length - 1);
   const widestW = Math.max(...rowMetas.map((m) => m.rowW), 80 * scaleFactor);
 
   // Precompute Y center of each row in original vertical order
   let yAccum = -totalH / 2;
-  const rowY = rowMetas.map((m) => {
-    const y = yAccum + m.lh / 2 + (m.ls.overlapOffsetY ?? 0) * scaleFactor;
-    yAccum += m.lh;
+  const rowY = rowMetas.map((m, idx) => {
+    const extraPull = idx > 0 ? overlapPull : 0;
+    const y = yAccum + extraPull + m.lh / 2 + (!m.isTelugu ? (m.ls.overlapOffsetY ?? 0) * scaleFactor : 0);
+    yAccum += extraPull + m.lh;
     return y;
   });
 
@@ -361,39 +359,50 @@ export function renderSamsaamTemplateOnCanvas(
       const isSpoken = wIdx <= activeIdx;
       const isEmph = Boolean(it.w.emphasized);
       const isHeroWord = m.isHeroRow || isEmph;
+      const wStyle = isEmph && !m.isHeroRow ? heroLayerStyle : m.ls;
       const midX = x + it.mw / 2;
 
-      // Word-by-word reveal & slide / hero pop overshoot bounce
+      // Exact shared motion math matching MultiLineRemotionRenderer 1:1
       const wStart = it.w.start ?? segStart + wIdx * 0.08;
       const wElapsed = Math.max(0, currentTime - wStart);
-      const wRawP = currentTime < wStart ? 0 : clamp(wElapsed / wordEnterDur, 0, 1);
-      if (tpl.wordMode !== "ink-fill" && tpl.wordMode !== "dim-unspoken" && wRawP <= 0.01) {
-        x += it.mw + spreadGap;
-        return;
-      }
 
       let wx = midX;
       let wy = y;
       let ws = 1;
-      let wAlpha = tpl.wordMode === "dim-unspoken" ? (isSpoken ? 1 : 0.35) : tpl.wordMode === "ink-fill" ? 1 : clamp(wRawP * 2.4, 0, 1);
+      let wAlpha = 1;
 
-      if (wRawP < 1 && tpl.wordMode !== "ink-fill") {
-        if (isHeroWord && animStyle === "impact") {
-          const popE = easePopOvershoot(wRawP);
-          ws = 0.68 + 0.32 * popE;
-        } else {
-          const slE = easeGlideOut(wRawP);
-          wx += (1 - slE) * -10 * scaleFactor;
-          wy += (1 - slE) * 16 * scaleFactor;
+      if (tpl.wordMode === "dim-unspoken") {
+        wAlpha = isSpoken ? 1 : 0.35;
+      } else if (tpl.wordMode === "ink-fill") {
+        wAlpha = 1;
+      } else if (isHeroWord) {
+        const hp = computeHeroPopMotion(wElapsed, speedVal, animStyle);
+        if (currentTime < wStart || hp.opacity <= 0.01) {
+          x += it.mw + spreadGap;
+          return;
         }
-      } else if (isAct && isHeroWord && animStyle === "impact" && tpl.wordMode !== "active-pill") {
-        ws = 1.03;
+        wAlpha = hp.opacity;
+        ws = hp.scale;
+      } else {
+        const ss = computeSecondarySlideMotion(wElapsed, speedVal);
+        if (currentTime < wStart || ss.opacity <= 0.01) {
+          x += it.mw + spreadGap;
+          return;
+        }
+        wAlpha = ss.opacity;
+        wx += ss.translateX * scaleFactor;
+        wy += ss.translateY * scaleFactor;
       }
 
       ctx.save();
       ctx.globalAlpha *= wAlpha;
       ctx.translate(wx, wy);
       if (ws !== 1) ctx.scale(ws, ws);
+      if (isEmph && !m.isHeroRow) {
+        const hFam = resolveCanvasFont(wStyle.fontFamily, m.isTelugu);
+        const hFs = Math.max(m.fs, Math.round(wStyle.fontSize * scaleFactor * (m.isTelugu ? 0.84 : 1)));
+        ctx.font = `${wStyle.italic ? "italic " : ""}${wStyle.fontWeight} ${hFs}px ${hFam}`;
+      }
 
       if (tpl.wordMode === "hollow-emphasis" && (isAct || isEmph)) {
         ctx.lineWidth = Math.max(1.5, 3.2 * scaleFactor);
@@ -435,7 +444,7 @@ export function renderSamsaamTemplateOnCanvas(
       }
 
       const highlightNow = tpl.wordMode === "highlight-active" ? isAct || isEmph : isEmph;
-      const baseFill = highlightNow ? m.ls.highlightColor : m.ls.textColor;
+      const baseFill = highlightNow ? wStyle.highlightColor : wStyle.textColor;
 
       if (tpl.specialFx === "chromatic-focus") {
         ctx.fillStyle = "rgba(56,189,248,0.82)";
@@ -455,23 +464,29 @@ export function renderSamsaamTemplateOnCanvas(
         for (let s = steps; s >= 1; s--) {
           ctx.fillText(it.txt, s * 1.4 * scaleFactor, s * 1.5 * scaleFactor);
         }
-      } else if ((m.ls.shadowOpacity ?? 0.9) > 0.02) {
-        ctx.shadowColor = hexToRgba(m.ls.shadowColor || "#000000", m.ls.shadowOpacity ?? 0.9);
-        ctx.shadowBlur = (m.ls.shadowSoftness ?? 16) * scaleFactor;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = (m.ls.shadowLength ?? 6) * scaleFactor;
-        ctx.fillStyle = baseFill;
-        ctx.fillText(it.txt, 0, 0);
+      } else {
+        // Exact soft black drop shadow hierarchy:
+        // - Hero words: 0 10px 28px rgba(0,0,0,0.78)
+        // - Secondary words: 0 4px 14px rgba(0,0,0,0.85)
+        const shOp = wStyle.shadowOpacity ?? (isHeroWord ? 0.78 : 0.85);
+        if (shOp > 0.02) {
+          ctx.shadowColor = hexToRgba(wStyle.shadowColor || "#000000", shOp);
+          ctx.shadowBlur = (wStyle.shadowSoftness ?? (isHeroWord ? 28 : 14)) * scaleFactor;
+          ctx.shadowOffsetX = 0;
+          ctx.shadowOffsetY = (wStyle.shadowLength ?? (isHeroWord ? 10 : 4)) * scaleFactor;
+          ctx.fillStyle = baseFill;
+          ctx.fillText(it.txt, 0, 0);
+        }
       }
 
-      if (isPremium && (m.ls.glowSpread ?? 0) > 1 && m.ls.glowColor) {
+      if (isPremium && (wStyle.glowSpread ?? 0) > 1 && wStyle.glowColor) {
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
         ctx.shadowColor = hexToRgba(
-          highlightNow && tpl.wordMode === "highlight-active" ? m.ls.highlightColor : m.ls.glowColor,
-          m.ls.glowOpacity ?? 0.48
+          highlightNow && tpl.wordMode === "highlight-active" ? wStyle.highlightColor : wStyle.glowColor,
+          wStyle.glowOpacity ?? 0.48
         );
-        ctx.shadowBlur = (m.ls.glowSpread ?? 20) * scaleFactor;
+        ctx.shadowBlur = (wStyle.glowSpread ?? 20) * scaleFactor;
         ctx.fillStyle = baseFill;
         ctx.fillText(it.txt, 0, 0);
       }
@@ -480,15 +495,15 @@ export function renderSamsaamTemplateOnCanvas(
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
 
-      if (m.ls.strokeWidth) {
-        ctx.lineWidth = Math.max(1, m.ls.strokeWidth * scaleFactor);
-        ctx.strokeStyle = m.ls.strokeColor || "#000000";
+      if (wStyle.strokeWidth) {
+        ctx.lineWidth = Math.max(1, wStyle.strokeWidth * scaleFactor);
+        ctx.strokeStyle = wStyle.strokeColor || "#000000";
         ctx.strokeText(it.txt, 0, 0);
       }
 
-      if (isPremium && m.ls.gradient) {
-        ctx.fillStyle = makeCanvasGradient(ctx, m.ls.gradient, 0, 0, it.mw, m.fs);
-      } else if (isPremium && m.ls.shineEnabled && !m.isTelugu) {
+      if (isPremium && wStyle.gradient) {
+        ctx.fillStyle = makeCanvasGradient(ctx, wStyle.gradient, 0, 0, it.mw, m.fs);
+      } else if (isPremium && wStyle.shineEnabled && !m.isTelugu) {
         const sp = (elapsed * 0.85) % 1;
         const bc = (sp - 0.5) * it.mw * 1.6;
         const grad = ctx.createLinearGradient(bc - m.fs * 0.5, -m.fs * 0.5, bc + m.fs * 0.5, m.fs * 0.5);

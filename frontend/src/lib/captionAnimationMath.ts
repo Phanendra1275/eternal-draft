@@ -377,3 +377,105 @@ export function computeCaptionMotion({
       return { ...base, opacity: easeOutCubic(globalP), translateY: (1 - ease(globalP)) * 12 };
   }
 }
+
+/**
+ * Exact easing for cubic-bezier(0.16, 1, 0.3, 1) (ultra-smooth editorial glide).
+ */
+export function easeCubicBezier16(t: number): number {
+  const x = clamp01(t);
+  if (x === 0 || x === 1) return x;
+  // Fast analytical approximation of cubic-bezier(0.16, 1, 0.3, 1) matching CSS keyframes
+  // Newton-Raphson solve for parameter u where Bx(u) = x
+  const cx = 3 * 0.16;
+  const bx = 3 * (0.3 - 0.16) - cx;
+  const ax = 1 - cx - bx;
+  const cy = 3 * 1.0;
+  const by = 3 * (1.0 - 1.0) - cy;
+  const ay = 1 - cy - by;
+  let u = x;
+  for (let i = 0; i < 6; i++) {
+    const xErr = ((ax * u + bx) * u + cx) * u - x;
+    const dx = (3 * ax * u + 2 * bx) * u + cx;
+    if (Math.abs(xErr) < 1e-4 || Math.abs(dx) < 1e-5) break;
+    u = clamp01(u - xErr / dx);
+  }
+  return clamp01(((ay * u + by) * u + cy) * u);
+}
+
+export interface HeroPopState {
+  scale: number;
+  opacity: number;
+  progress: number;
+}
+
+/**
+ * Shared Pop & Scale-In with slight overshoot bounce for ALL Hero / Emphasized words:
+ * - Impact (default):
+ *   - 0% -> 65% (~140ms @ 1x): scale(0.72 -> 1.07), opacity(0 -> 1)
+ *   - 65% -> 100% (~90ms @ 1x): settles smoothly scale(1.07 -> 1.00)
+ * - Smooth: gentler glide scale(0.90 -> 1.00), opacity(0 -> 1)
+ */
+export function computeHeroPopMotion(
+  elapsedSec: number,
+  speedMultiplier = 1,
+  mode: "smooth" | "impact" = "impact"
+): HeroPopState {
+  const spd = Math.max(0.25, Math.min(3, speedMultiplier || 1));
+  const totalDur = (mode === "impact" ? 0.23 : 0.28) / spd; // 140ms + 90ms = 230ms base
+  if (elapsedSec < 0) return { scale: mode === "impact" ? 0.72 : 0.9, opacity: 0, progress: 0 };
+  const p = clamp01(elapsedSec / totalDur);
+  if (mode === "smooth") {
+    const e = easeCubicBezier16(p);
+    return {
+      scale: 0.9 + 0.1 * e,
+      opacity: clamp01(p * 2.2),
+      progress: p,
+    };
+  }
+  // Exact 0..65% overshoot pop, 65..100% smooth settle
+  if (p <= 0.65) {
+    const u = p / 0.65;
+    const e = easeOutCubic(u);
+    return {
+      scale: 0.72 + (1.07 - 0.72) * e,
+      opacity: clamp01(u * 1.45),
+      progress: p,
+    };
+  }
+  const u = (p - 0.65) / 0.35;
+  const e = easeOutCubic(u);
+  return {
+    scale: 1.07 + (1.0 - 1.07) * e,
+    opacity: 1,
+    progress: p,
+  };
+}
+
+export interface SecondarySlideState {
+  translateX: number; // px @ 1080 base (-6px -> 0)
+  translateY: number; // px @ 1080 base (+10px -> 0)
+  opacity: number;
+  progress: number;
+}
+
+/**
+ * Shared Word-by-Word Reveal & Slide for ALL regular/secondary words:
+ * - 140ms @ 1x, cubic-bezier(0.16, 1, 0.3, 1)
+ * - opacity(0 -> 1) + translate3d(-6px, 10px, 0) -> translate3d(0, 0, 0)
+ */
+export function computeSecondarySlideMotion(
+  elapsedSec: number,
+  speedMultiplier = 1
+): SecondarySlideState {
+  const spd = Math.max(0.25, Math.min(3, speedMultiplier || 1));
+  const totalDur = 0.14 / spd;
+  if (elapsedSec < 0) return { translateX: -6, translateY: 10, opacity: 0, progress: 0 };
+  const p = clamp01(elapsedSec / totalDur);
+  const e = easeCubicBezier16(p);
+  return {
+    translateX: -6 * (1 - e),
+    translateY: 10 * (1 - e),
+    opacity: e,
+    progress: p,
+  };
+}

@@ -2,6 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  computeHeroPopMotion,
+  computeSecondarySlideMotion,
+} from "@/lib/captionAnimationMath";
 import { isRegisteredCustomFont } from "@/lib/customFonts";
 import { getFontCssStack, hasTeluguScript, isTeluguFont, loadGoogleFont } from "@/lib/fonts";
 import {
@@ -73,6 +77,7 @@ function buildSamsonTextShadow(
   ls: MultiLineSlotStyle,
   scale: number,
   isPremium: boolean,
+  isHero: boolean,
   specialFx?: MultiLineTemplateDef["specialFx"]
 ): string | undefined {
   const parts: string[] = [];
@@ -92,11 +97,13 @@ function buildSamsonTextShadow(
     }
     return parts.join(", ");
   }
-  // Always apply soft black Samson Shadow for high legibility over dark shirts/video
-  const shadowOp = ls.shadowOpacity ?? 0.9;
+  // Exact soft black drop shadow hierarchy:
+  // - Hero words: deep soft black shadow 0 10px 28px rgba(0,0,0,0.78)
+  // - Secondary words: crisp soft black shadow 0 4px 14px rgba(0,0,0,0.85)
+  const shadowOp = ls.shadowOpacity ?? (isHero ? 0.78 : 0.85);
   if (shadowOp > 0.02) {
-    const y = Math.round((ls.shadowLength ?? 6) * scale);
-    const b = Math.round((ls.shadowSoftness ?? 16) * scale);
+    const y = Math.round((ls.shadowLength ?? (isHero ? 10 : 4)) * scale);
+    const b = Math.round((ls.shadowSoftness ?? (isHero ? 28 : 14)) * scale);
     parts.push(`0 ${y}px ${b}px ${hexToRgba(ls.shadowColor || "#000000", shadowOp)}`);
   }
   if (isPremium && (ls.glowSpread ?? 0) > 1 && ls.glowColor) {
@@ -231,8 +238,11 @@ export const MultiLinePreviewCard: React.FC<{
   }, [selected, hovered, speedPct]);
 
   const eased = animationStyle === "impact" ? easePopOvershoot(phase) : easeGlideOut(phase);
-  const heroScale = animationStyle === "impact" ? 0.72 + 0.28 * eased : 0.96 + 0.04 * eased;
-  const subTy = (1 - easeGlideOut(phase)) * 10;
+  const heroPop = computeHeroPopMotion(phase * 0.23, 1, animationStyle);
+  const secSlide = computeSecondarySlideMotion(phase * 0.14, 1);
+  const heroScale = animationStyle === "impact" ? heroPop.scale : 0.96 + 0.04 * eased;
+  const subTy = secSlide.translateY;
+  const subTx = secSlide.translateX;
   const opacity = Math.min(1, phase * 2.2);
   const s = 0.25;
 
@@ -428,11 +438,15 @@ export const MultiLinePreviewCard: React.FC<{
       letterSpacing: `${((ls.letterSpacing ?? 0) * s).toFixed(1)}px`,
       lineHeight: Math.max(0.78, ls.lineHeight ?? 0.94),
       position: "relative",
-      zIndex: isHero ? 1 : 2,
+      zIndex: isHero ? 1 : 10,
+      marginTop: slotIdx > 0 && isHero ? -3 : undefined,
+      marginBottom: isHero && slotIdx < 2 ? -3 : undefined,
       transform: [
         ls.overlapOffsetY ? `translateY(${Math.round(ls.overlapOffsetY * s)}px)` : "",
         ls.rotateDeg ? `rotate(${ls.rotateDeg}deg)` : "",
-        isHero ? `scale(${heroScale.toFixed(3)})` : `translateY(${subTy.toFixed(1)}px)`,
+        isHero
+          ? `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)`
+          : `translate3d(${subTx.toFixed(1)}px, ${subTy.toFixed(1)}px, 0)`,
       ]
         .filter(Boolean)
         .join(" ") || undefined,
@@ -538,7 +552,7 @@ export const MultiLinePreviewCard: React.FC<{
                   textShadow:
                     isTarget && isPremium && ls.glowColor
                       ? `0 0 14px ${hexToRgba(ls.glowColor, ls.glowOpacity ?? 0.72)}`
-                      : buildSamsonTextShadow(ls, s, tpl.id === "sm-real-shamani" && isPremium),
+                      : buildSamsonTextShadow(ls, s, tpl.id === "sm-real-shamani" && isPremium, isTarget),
                 }}
               >
                 {w}
@@ -564,7 +578,7 @@ export const MultiLinePreviewCard: React.FC<{
               : undefined,
           textShadow: hasGrad
             ? undefined
-            : buildSamsonTextShadow(ls, s, isPremium, tpl.specialFx),
+            : buildSamsonTextShadow(ls, s, isPremium, isHero, tpl.specialFx),
         }}
       >
         {display}
@@ -687,25 +701,40 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
   const posY = styleConfig.yPosition ?? tpl.defaultYPosition;
 
   const rowOffsets = rows.map((_, rIdx) =>
-    rows.slice(0, rIdx).reduce((acc, r) => acc + r.length, 0)
+    rows.slice(0, rIdx).reduce((acc, r) => acc + r.words.length, 0)
+  );
+  const heroLayerStyle = getMergedSamsaamSlot(
+    tpl,
+    styleConfig,
+    tpl.heroSlot === 0 ? "line1" : tpl.heroSlot === 2 ? "line3" : "line2"
   );
 
-  const renderRow = (rowWords: WordItem[], rIdx: number) => {
-    const layerKey: LineLayerKey = rIdx === 0 ? "line1" : rIdx === 1 ? "line2" : "line3";
+  const renderRow = (
+    rowSlot: { words: WordItem[]; layerKey: LineLayerKey; isHeroRow: boolean },
+    rIdx: number
+  ) => {
+    const rowWords = rowSlot.words;
+    const layerKey = rowSlot.layerKey;
     const ls = getMergedSamsaamSlot(tpl, styleConfig, layerKey);
-    const isHeroRow = rIdx === tpl.heroSlot;
+    const isHeroRow = rowSlot.isHeroRow;
     const rawStr = rowWords.map((w) => w.text).join(" ");
     const isTelugu = hasTeluguScript(rawStr);
     const fam = resolveFontStack(ls.fontFamily, isTelugu);
-    const lenScale = rawStr.length > 14 ? Math.max(0.56, 15 / rawStr.length) : 1;
+    // Dynamic auto-scaling against maxWidth: "82%" so long words never clip
+    const lenScale = rawStr.length > 12 ? Math.max(0.52, 13.5 / rawStr.length) : 1;
     const fontSizePx = Math.max(
       20 * scaleFactor,
       Math.round(ls.fontSize * scaleFactor * (isTelugu ? 0.84 : 1) * lenScale)
     );
+    // Telugu Unicode safety: guarantee lineHeight >= 1.24 (>= 1.15) and zero negative overlap margin!
     const lineHeight = isTelugu ? Math.max(1.24, ls.lineHeight ?? 1.24) : Math.max(0.8, ls.lineHeight ?? 0.94);
     const hasGrad = isPremium && Boolean(ls.gradient);
     const justify =
       ls.align === "left" ? "flex-start" : ls.align === "right" ? "flex-end" : "center";
+
+    // Z-Index Overlap Hierarchy: Hero line zIndex: 1 with negative vertical margins for Latin;
+    // smaller lead-in/follow-up secondary lines zIndex: 10 cleanly in front!
+    const heroOverlapNeg = !isTelugu && rows.length > 1 ? Math.round(-11 * scaleFactor) : 0;
 
     const rowP = isStaticPreview ? 1 : Math.max(0, Math.min(1, elapsed / wordEnterDur));
     const markerWipePct =
@@ -718,8 +747,10 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
         key={`${layerKey}-${rIdx}`}
         style={{
           position: "relative",
-          // Hero red/emphasis row layers slightly behind crisp white filler lines!
-          zIndex: isHeroRow ? 1 : 2,
+          zIndex: isHeroRow ? 1 : 10,
+          marginTop: isHeroRow && rIdx > 0 ? heroOverlapNeg : undefined,
+          marginBottom: isHeroRow && rIdx < rows.length - 1 ? heroOverlapNeg : undefined,
+          maxWidth: isHeroRow ? "82%" : "94%",
           display: "flex",
           flexWrap: "wrap",
           justifyContent: tpl.specialFx === "spread-bottom" && rIdx === 1
@@ -732,7 +763,7 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
           rowGap: `${Math.round(4 * scaleFactor)}px`,
           lineHeight,
           transform: [
-            ls.overlapOffsetY ? `translateY(${Math.round(ls.overlapOffsetY * scaleFactor)}px)` : "",
+            !isTelugu && ls.overlapOffsetY ? `translateY(${Math.round(ls.overlapOffsetY * scaleFactor)}px)` : "",
             ls.rotateDeg ? `rotate(${ls.rotateDeg}deg)` : "",
           ]
             .filter(Boolean)
@@ -740,7 +771,7 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
           width:
             (tpl.specialFx === "spread-bottom" && rIdx === 1) ||
             (tpl.specialFx === "spread-top" && rIdx === 0)
-              ? "86%"
+              ? "82%"
               : "100%",
         }}
       >
@@ -751,63 +782,65 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
           const isEmph = Boolean(word.emphasized);
           const isHeroWord = isHeroRow || isEmph;
 
-          // Word-by-word reveal cadence: hero words POP with overshoot bounce; filler words fade & slide!
+          // Universal two-tier font contrast: toggling Emphasis on ANY word promotes/demotes it live!
+          const wStyle = isEmph && !isHeroRow ? heroLayerStyle : ls;
+          const wFam = resolveFontStack(wStyle.fontFamily, isTelugu);
+          const wFontSize =
+            isEmph && !isHeroRow
+              ? Math.max(fontSizePx, Math.round(wStyle.fontSize * scaleFactor * (isTelugu ? 0.84 : 1) * lenScale))
+              : fontSizePx;
+          const wHasGrad = isPremium && Boolean(wStyle.gradient);
+
+          // Exact GPU-only shared motion from captionAnimationMath.ts:
+          // - Hero / Emphasized words: 0->65% scale(0.72->1.07), 65->100% scale(1.07->1.00)
+          // - Secondary filler words: 140ms cubic-bezier(0.16,1,0.3,1) translate3d(-6px,10px,0)->(0,0,0)
           const wStart = word.start ?? segStart + flatIdx * 0.08;
           const wElapsed = Math.max(0, currentTime - wStart);
-          const wRawP = isStaticPreview
-            ? 1
-            : currentTime < wStart
-              ? 0
-              : Math.min(1, wElapsed / wordEnterDur);
 
           let wTransform = "";
-          let wOpacity = isStaticPreview ? 1 : currentTime < wStart ? 0 : Math.min(1, wRawP * 2.4);
+          let wOpacity = 1;
           let wBlur = 0;
 
-          if (!isStaticPreview && wRawP < 1) {
-            if (isHeroWord && animStyle === "impact") {
-              // Fast Pop & Scale-In with overshoot bounce (0.68 -> 1.09 -> 1.0)
-              const popE = easePopOvershoot(wRawP);
-              const sc = 0.68 + 0.32 * popE;
-              wTransform = `scale(${sc.toFixed(3)})`;
+          if (!isStaticPreview) {
+            if (isHeroWord) {
+              const hp = computeHeroPopMotion(wElapsed, speedVal, animStyle);
+              wOpacity = currentTime < wStart ? 0 : hp.opacity;
+              wTransform = `scale3d(${hp.scale.toFixed(3)}, ${hp.scale.toFixed(3)}, 1)`;
             } else {
-              // Subtle upward + horizontal slide & quick fade matching speaker cadence
-              const slE = easeGlideOut(wRawP);
-              const tx = (1 - slE) * -10 * scaleFactor;
-              const ty = (1 - slE) * 16 * scaleFactor;
-              wTransform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px)`;
-              if (isPremium && animStyle === "smooth") {
-                wBlur = (1 - slE) * 5 * scaleFactor;
+              const ss = computeSecondarySlideMotion(wElapsed, speedVal);
+              wOpacity = currentTime < wStart ? 0 : ss.opacity;
+              wTransform = `translate3d(${(ss.translateX * scaleFactor).toFixed(1)}px, ${(ss.translateY * scaleFactor).toFixed(1)}px, 0)`;
+              if (isPremium && animStyle === "smooth" && ss.progress < 0.75) {
+                wBlur = (1 - ss.progress / 0.75) * 4 * scaleFactor;
               }
             }
-          } else if (isAct && isHeroWord && animStyle === "impact" && tpl.wordMode !== "active-pill") {
-            wTransform = "scale(1.03)";
           }
 
           if (tpl.wordMode === "dim-unspoken") {
             wOpacity = isSpoken ? 1 : 0.35;
           }
 
-          const display = ls.uppercase
+          const display = wStyle.uppercase
             ? word.text.toUpperCase()
             : styleConfig.textTransform === "lowercase"
               ? word.text.toLowerCase()
               : word.text;
 
           const baseTextStyle: React.CSSProperties = {
-            fontFamily: fam,
-            fontWeight: ls.fontWeight,
-            fontSize: `${fontSizePx}px`,
-            fontStyle: ls.italic ? "italic" : "normal",
-            textDecoration: ls.underline ? "underline" : "none",
-            letterSpacing: isTelugu ? "0px" : `${((ls.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`,
-            WebkitTextStroke: ls.strokeWidth
-              ? `${Math.max(0.8, ls.strokeWidth * scaleFactor).toFixed(1)}px ${ls.strokeColor || "#000000"}`
+            fontFamily: wFam,
+            fontWeight: wStyle.fontWeight,
+            fontSize: `${wFontSize}px`,
+            fontStyle: wStyle.italic ? "italic" : "normal",
+            textDecoration: wStyle.underline ? "underline" : "none",
+            letterSpacing: isTelugu ? "0px" : `${((wStyle.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`,
+            WebkitTextStroke: wStyle.strokeWidth
+              ? `${Math.max(0.8, wStyle.strokeWidth * scaleFactor).toFixed(1)}px ${wStyle.strokeColor || "#000000"}`
               : undefined,
             paintOrder: "stroke fill",
             display: "inline-block",
             opacity: wOpacity,
             transform: wTransform || undefined,
+            willChange: "transform, opacity",
             filter: wBlur > 0.3 ? `blur(${wBlur.toFixed(1)}px)` : undefined,
           };
 
@@ -818,9 +851,9 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
                 style={{
                   ...baseTextStyle,
                   color: "transparent",
-                  WebkitTextStroke: `${Math.max(1.5, 3.2 * scaleFactor).toFixed(1)}px ${ls.highlightColor || "#FACC15"}`,
+                  WebkitTextStroke: `${Math.max(1.5, 3.2 * scaleFactor).toFixed(1)}px ${wStyle.highlightColor || "#FACC15"}`,
                   textShadow: isPremium
-                    ? `0 0 ${Math.round(18 * scaleFactor)}px ${hexToRgba(ls.highlightColor || "#FACC15", 0.45)}`
+                    ? `0 0 ${Math.round(18 * scaleFactor)}px ${hexToRgba(wStyle.highlightColor || "#FACC15", 0.45)}`
                     : undefined,
                 }}
               >
@@ -835,14 +868,13 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
                 key={word.id}
                 style={{
                   ...baseTextStyle,
-                  backgroundColor: ls.highlightColor || "#EF0000",
+                  backgroundColor: wStyle.highlightColor || "#EF0000",
                   color: "#FFFFFF",
                   padding: `${Math.round(4 * scaleFactor)}px ${Math.round(14 * scaleFactor)}px`,
                   borderRadius: `${Math.round(8 * scaleFactor)}px`,
                   boxShadow: isPremium
-                    ? `0 0 ${Math.round(22 * scaleFactor)}px ${hexToRgba(ls.highlightColor || "#EF0000", 0.6)}`
+                    ? `0 0 ${Math.round(22 * scaleFactor)}px ${hexToRgba(wStyle.highlightColor || "#EF0000", 0.6)}`
                     : undefined,
-                  transform: `scale(${animStyle === "impact" ? 1.08 : 1.03})`,
                 }}
               >
                 {display}
@@ -872,14 +904,15 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
                 key={word.id}
                 style={{
                   ...baseTextStyle,
-                  color: highlightNow ? ls.highlightColor : ls.textColor,
+                  color: highlightNow ? wStyle.highlightColor : wStyle.textColor,
                   textShadow: highlightNow
                     ? buildSamsonTextShadow(
-                        { ...ls, glowColor: ls.highlightColor, glowSpread: ls.glowSpread ?? 24 },
+                        { ...wStyle, glowColor: wStyle.highlightColor, glowSpread: wStyle.glowSpread ?? 24 },
                         scaleFactor,
-                        isPremium
+                        isPremium,
+                        true
                       )
-                    : buildSamsonTextShadow(ls, scaleFactor, false),
+                    : buildSamsonTextShadow(wStyle, scaleFactor, false, false),
                 }}
               >
                 {display}
@@ -892,23 +925,23 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
               key={word.id}
               style={{
                 ...baseTextStyle,
-                color: hasGrad || showShine ? "transparent" : isEmph ? ls.highlightColor : ls.textColor,
+                color: wHasGrad || showShine ? "transparent" : isEmph ? wStyle.highlightColor : wStyle.textColor,
                 backgroundImage:
-                  hasGrad && ls.gradient
-                    ? gradientToCss(ls.gradient)
+                  wHasGrad && wStyle.gradient
+                    ? gradientToCss(wStyle.gradient)
                     : showShine
-                      ? `linear-gradient(110deg, ${isEmph ? ls.highlightColor : ls.textColor} ${shineOffset - 18}%, #FFFFFF ${shineOffset}%, ${isEmph ? ls.highlightColor : ls.textColor} ${shineOffset + 18}%)`
+                      ? `linear-gradient(110deg, ${isEmph ? wStyle.highlightColor : wStyle.textColor} ${shineOffset - 18}%, #FFFFFF ${shineOffset}%, ${isEmph ? wStyle.highlightColor : wStyle.textColor} ${shineOffset + 18}%)`
                       : undefined,
-                WebkitBackgroundClip: hasGrad || showShine ? "text" : undefined,
-                backgroundClip: hasGrad || showShine ? "text" : undefined,
+                WebkitBackgroundClip: wHasGrad || showShine ? "text" : undefined,
+                backgroundClip: wHasGrad || showShine ? "text" : undefined,
                 filter:
-                  hasGrad && isPremium && ls.glowColor
-                    ? `drop-shadow(0 0 ${Math.round((ls.glowSpread ?? 20) * scaleFactor)}px ${hexToRgba(ls.glowColor, ls.glowOpacity ?? 0.5)})`
+                  wHasGrad && isPremium && wStyle.glowColor
+                    ? `drop-shadow(0 0 ${Math.round((wStyle.glowSpread ?? 20) * scaleFactor)}px ${hexToRgba(wStyle.glowColor, wStyle.glowOpacity ?? 0.5)}) drop-shadow(0 ${Math.round(10 * scaleFactor)}px ${Math.round(28 * scaleFactor)}px rgba(0,0,0,0.78))`
                     : baseTextStyle.filter,
                 textShadow:
-                  hasGrad || showShine
+                  wHasGrad || showShine
                     ? undefined
-                    : buildSamsonTextShadow(ls, scaleFactor, isPremium, tpl.specialFx),
+                    : buildSamsonTextShadow(wStyle, scaleFactor, isPremium, isHeroWord, tpl.specialFx),
               }}
             >
               {display}
@@ -924,6 +957,7 @@ export const MultiLineRemotionRenderer: React.FC<MultiLineRemotionRendererProps>
           key={`marker-${rIdx}`}
           style={{
             position: "relative",
+            zIndex: isHeroRow ? 1 : 10,
             display: "inline-block",
             padding: `${Math.round(5 * scaleFactor)}px ${Math.round(20 * scaleFactor)}px`,
             marginBottom: `${Math.round(8 * scaleFactor)}px`,
