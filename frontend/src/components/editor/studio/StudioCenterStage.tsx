@@ -14,13 +14,22 @@ import {
   VolumeX,
 } from "lucide-react";
 import { formatMmSs } from "@/lib/captionUtils";
-import { AspectRatio, ExportResolution, StyleConfig, WordItem } from "@/lib/types";
+import { interpolateFaceXNorm } from "@/lib/faceTracking";
+import {
+  AspectRatio,
+  ExportResolution,
+  FaceTrackKeyframe,
+  StyleConfig,
+  WordItem,
+} from "@/lib/types";
 import { CaptionComposition } from "@/components/remotion/CaptionComposition";
 import {
   SAFE_ZONE_SPECS,
   SafeZoneOverlay,
   SafeZonePlatform,
 } from "@/components/editor/SafeZoneOverlay";
+
+export type StudioPlaybackRate = 0.75 | 1 | 1.25 | 1.5 | 2;
 
 interface StudioCenterStageProps {
   playerRef: React.RefObject<PlayerRef | null>;
@@ -39,7 +48,7 @@ interface StudioCenterStageProps {
   aspectRatio: AspectRatio;
   currentTime: number;
   isPlaying: boolean;
-  playbackRate: 1 | 1.5 | 2;
+  playbackRate: StudioPlaybackRate;
   captionsOn: boolean;
   audioMuted: boolean;
   safeZone: boolean;
@@ -50,6 +59,7 @@ interface StudioCenterStageProps {
   yPosition: number;
   fontSize: number;
   faceLock?: boolean;
+  faceTrackKeyframes?: FaceTrackKeyframe[];
   onTogglePlay: () => void;
   onSeek: (sec: number) => void;
   onCyclePlaybackRate: () => void;
@@ -57,7 +67,7 @@ interface StudioCenterStageProps {
   onToggleFullscreen: () => void;
   onToggleSafeZone: () => void;
   onSelectPlatform: (p: SafeZonePlatform) => void;
-  onReplaceVideo: () => void;
+  onReplaceVideoFile: (file: File) => void;
   onUpdatePosition: (xPct: number, yPct: number) => void;
 }
 
@@ -82,6 +92,7 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
   yPosition,
   fontSize,
   faceLock = false,
+  faceTrackKeyframes,
   onTogglePlay,
   onSeek,
   onCyclePlaybackRate,
@@ -89,10 +100,11 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
   onToggleFullscreen,
   onToggleSafeZone,
   onSelectPlatform,
-  onReplaceVideo,
+  onReplaceVideoFile,
   onUpdatePosition,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const replaceInputRef = useRef<HTMLInputElement | null>(null);
   const dragOriginRef = useRef<{ pointerId: number; rect: DOMRect } | null>(null);
   const [platformOpen, setPlatformOpen] = useState(false);
   const [isDraggingCaption, setIsDraggingCaption] = useState(false);
@@ -102,17 +114,33 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
   const safeDur = Math.max(0.1, duration || 1);
   const progressPct = Math.min(100, Math.max(0, (currentTime / safeDur) * 100));
 
+  const faceXNorm = faceLock ? interpolateFaceXNorm(faceTrackKeyframes, currentTime) : 0.5;
+  const facePanPct = faceLock ? Math.max(-8, Math.min(8, (0.5 - faceXNorm) * 28)) : 0;
+
   return (
     <main className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden relative">
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="video/*,audio/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = "";
+          if (f) onReplaceVideoFile(f);
+        }}
+        className="hidden"
+      />
+
       {/* Top Stage Bar (h-10 docked header) */}
       <div className="h-10 px-3 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-between gap-2 text-xs shrink-0 z-20">
         <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
-            onClick={onReplaceVideo}
+            onClick={() => replaceInputRef.current?.click()}
             className="h-7 px-2.5 rounded-md bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
+            title="Swap footage while preserving captions"
           >
-            <ArrowLeftRight className="w-3 h-3 text-zinc-400" />
+            <ArrowLeftRight className="w-[13px] h-[13px] text-zinc-400" strokeWidth={1.75} />
             <span>Replace video</span>
           </button>
 
@@ -121,11 +149,11 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
             onClick={onToggleSafeZone}
             className={`h-7 px-2.5 rounded-md border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
               safeZone
-                ? "border-[#3B82F6] bg-[#1E3A8A]/45 text-[#93C5FD]"
+                ? "border-[#3B82F6] bg-[#2563EB]/20 text-[#93C5FD]"
                 : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
             }`}
           >
-            <LayoutGrid className="w-3 h-3" />
+            <LayoutGrid className="w-[13px] h-[13px]" strokeWidth={1.75} />
             <span>Safe zone</span>
           </button>
 
@@ -138,7 +166,7 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
               <span>
                 {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
               </span>
-              <ChevronDown className="w-3 h-3 text-zinc-400" />
+              <ChevronDown className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
             </button>
             {platformOpen && (
               <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
@@ -166,15 +194,13 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
         </div>
 
         <div className="inline-flex items-center gap-1.5 bg-[#171A24] text-emerald-400 text-[11px] font-mono px-2 py-0.5 rounded-full border border-white/[0.06] shrink-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
           <span>{exportResolution}</span>
         </div>
       </div>
 
       {/* Center Canvas Viewport */}
       <div className="flex-1 min-h-0 flex items-center justify-center p-2.5 bg-[#0B0D13] relative overflow-hidden">
-
-        {/* 9:16 / Active Ratio Player Frame */}
         <div
           ref={stageRef}
           className="relative flex-1 min-h-0 max-h-full rounded-2xl overflow-hidden border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.85)] bg-black flex items-center justify-center"
@@ -197,7 +223,11 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
             className="w-full h-full"
             style={
               faceLock
-                ? { transform: "scale(1.06)", transformOrigin: "center 32%", transition: "transform 220ms ease" }
+                ? {
+                    transform: `translateX(${facePanPct.toFixed(2)}%) scale(1.12)`,
+                    transformOrigin: "center 32%",
+                    transition: "transform 160ms linear",
+                  }
                 : undefined
             }
           >
@@ -230,7 +260,6 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
             <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-px border-t border-dashed border-[#38BDF8] pointer-events-none z-30" />
           )}
 
-          {/* Direct Drag-to-Position Caption Handle */}
           {captionsOn && (
             <div
               role="button"
@@ -300,16 +329,20 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
           type="button"
           onClick={onTogglePlay}
           aria-label={isPlaying ? "Pause" : "Play"}
-          className="w-8 h-8 rounded-full bg-white/[0.1] hover:bg-[#2563EB] text-white flex items-center justify-center shrink-0 transition"
+          className="w-7 h-7 rounded-full bg-white/[0.12] hover:bg-[#2563EB] text-white flex items-center justify-center shrink-0 transition"
         >
-          {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5 ml-0.5 fill-current" />}
+          {isPlaying ? (
+            <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={1.75} />
+          ) : (
+            <Play className="w-3.5 h-3.5 ml-0.5 fill-current" strokeWidth={1.75} />
+          )}
         </button>
 
         <span className="text-[11px] font-mono text-zinc-300 tabular-nums shrink-0">
           {formatMmSs(currentTime)} <span className="text-zinc-600">/</span> {formatMmSs(safeDur)}
         </span>
 
-        {/* Thin Scrubber Bar */}
+        {/* Custom 3px Slim Progress Track with Hover White Scrubber Dot */}
         <div
           onClick={(e) => {
             const rect = e.currentTarget.getBoundingClientRect();
@@ -318,18 +351,20 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
           }}
           className="flex-1 h-5 flex items-center cursor-pointer group"
         >
-          <div className="w-full h-1 rounded-full bg-white/[0.14] relative overflow-hidden">
+          <div className="w-full h-[3px] rounded-full bg-white/[0.16] relative">
             <div
               style={{ width: `${progressPct}%` }}
-              className="absolute inset-y-0 left-0 bg-[#2563EB] group-hover:bg-[#38BDF8] rounded-full transition-colors"
-            />
+              className="h-full bg-[#2563EB] group-hover:bg-[#3B82F6] rounded-full relative transition-colors"
+            >
+              <span className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white opacity-0 group-hover:opacity-100 shadow transition-opacity" />
+            </div>
           </div>
         </div>
 
         <button
           type="button"
           onClick={onCyclePlaybackRate}
-          title="Cycle playback speed"
+          title="Cycle playback speed (0.75x / 1x / 1.25x / 1.5x / 2x)"
           className="h-6 px-2 rounded-md hover:bg-white/[0.08] text-[11px] font-mono font-semibold text-zinc-300 hover:text-white shrink-0 transition"
         >
           {playbackRate}x
@@ -341,7 +376,11 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
           title={audioMuted ? "Unmute" : "Mute"}
           className="w-7 h-7 rounded-md hover:bg-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition"
         >
-          {audioMuted ? <VolumeX className="w-3.5 h-3.5 text-red-400" /> : <Volume2 className="w-3.5 h-3.5" />}
+          {audioMuted ? (
+            <VolumeX className="w-3.5 h-3.5 text-red-400" strokeWidth={1.75} />
+          ) : (
+            <Volume2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+          )}
         </button>
 
         <button
@@ -350,7 +389,11 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
           title={isFullscreen ? "Exit fullscreen" : "Fullscreen preview"}
           className="w-7 h-7 rounded-md hover:bg-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition"
         >
-          {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          {isFullscreen ? (
+            <Minimize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+          ) : (
+            <Maximize2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+          )}
         </button>
       </div>
     </main>

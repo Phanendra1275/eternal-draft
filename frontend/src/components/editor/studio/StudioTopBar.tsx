@@ -7,6 +7,7 @@ import {
   Home,
   Loader2,
   Redo2,
+  Sparkles,
   Undo2,
 } from "lucide-react";
 import { WorkspaceAvatarMenu } from "@/components/WorkspaceAvatarMenu";
@@ -45,36 +46,38 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
 }) => {
   return (
     <header className="h-[44px] border-b border-white/[0.07] bg-[#0D0F14] px-3 flex items-center justify-between gap-3 shrink-0 z-30">
-      {/* Left: Home + editable project title */}
+      {/* Left: 28x28 Home icon button + 1px divider + inline editable project title */}
       <div className="flex items-center gap-2 min-w-0">
         <Link
           href="/projects"
           title="Back to Projects"
-          className="w-7 h-7 rounded-md hover:bg-white/[0.07] text-zinc-400 hover:text-white flex items-center justify-center transition shrink-0"
+          className="w-7 h-7 rounded-md hover:bg-white/[0.07] text-[#9CA3AF] hover:text-white flex items-center justify-center transition shrink-0"
         >
-          <Home className="w-4 h-4" />
+          <Home className="w-4 h-4" strokeWidth={1.75} />
         </Link>
+
+        <span className="w-px h-4 bg-white/[0.1] shrink-0" aria-hidden="true" />
 
         <input
           value={title}
           onChange={(e) => onTitleChange(e.target.value)}
           onBlur={onTitleBlur}
           aria-label="Project filename"
-          className="bg-transparent text-[13px] font-medium text-white focus:outline-none focus:bg-white/[0.06] rounded px-1.5 py-0.5 truncate max-w-[180px] sm:max-w-[280px] md:max-w-[360px]"
+          className="bg-transparent text-[13px] font-medium text-zinc-100 hover:bg-white/[0.04] focus:outline-none focus:bg-white/[0.06] rounded px-2 py-1 truncate max-w-[180px] sm:max-w-[280px] md:max-w-[360px]"
         />
 
         {(isSaving || saveStatus === "saving" || savedNotice) && (
           <span className="hidden sm:inline-flex items-center text-[10px] text-zinc-500 shrink-0">
             {isSaving || saveStatus === "saving" ? (
-              <Loader2 className="w-3 h-3 animate-spin text-[#3B82F6]" />
+              <Loader2 className="w-3 h-3 animate-spin text-[#3B82F6]" strokeWidth={1.75} />
             ) : (
-              <Check className="w-3 h-3 text-emerald-400" />
+              <Check className="w-3 h-3 text-emerald-400" strokeWidth={2} />
             )}
           </span>
         )}
       </div>
 
-      {/* Right: Undo/Redo + Public Beta Free pill + Avatar dropdown */}
+      {/* Right: Undo2 / Redo2 + Sparkles Public Beta Free pill + Avatar Menu */}
       <div className="flex items-center gap-2 shrink-0">
         <div className="flex items-center gap-0.5">
           <button
@@ -82,18 +85,18 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
             onClick={onUndo}
             disabled={!canUndo}
             title="Undo (Ctrl+Z)"
-            className="w-7 h-7 rounded-md hover:bg-white/[0.07] disabled:opacity-30 text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-7 h-7 rounded-md hover:bg-white/[0.07] disabled:opacity-30 text-zinc-300 hover:text-white flex items-center justify-center transition"
           >
-            <Undo2 className="w-3.5 h-3.5" />
+            <Undo2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
           <button
             type="button"
             onClick={onRedo}
             disabled={!canRedo}
             title="Redo (Ctrl+Y)"
-            className="w-7 h-7 rounded-md hover:bg-white/[0.07] disabled:opacity-30 text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-7 h-7 rounded-md hover:bg-white/[0.07] disabled:opacity-30 text-zinc-300 hover:text-white flex items-center justify-center transition"
           >
-            <Redo2 className="w-3.5 h-3.5" />
+            <Redo2 className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -101,7 +104,7 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
           value={aspectRatio}
           onChange={(e) => onAspectChange(e.target.value as AspectRatio)}
           aria-label="Aspect ratio"
-          className="hidden md:block h-7 px-2 rounded-full bg-[#151923] border border-white/10 text-[11px] font-mono text-zinc-300 focus:outline-none focus:border-[#2563EB]"
+          className="hidden md:block h-7 px-2 rounded-full bg-[#161923] border border-white/10 text-[11px] font-mono text-zinc-300 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="9:16">9:16</option>
           <option value="original">Orig</option>
@@ -110,15 +113,12 @@ export const StudioTopBar: React.FC<StudioTopBarProps> = ({
           <option value="16:9">16:9</option>
         </select>
 
-        <div className="inline-flex items-center gap-1.5 bg-[#151923] border border-white/10 text-xs px-3 py-1 rounded-full text-zinc-200 whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#3B82F6]" />
-          <span className="hidden sm:inline">Public Beta · All Pro Free</span>
-          <span className="sm:hidden">Beta · Free</span>
+        <div className="inline-flex items-center gap-1.5 bg-[#161923] border border-white/10 text-[11.5px] text-zinc-200 px-3 py-1 rounded-full whitespace-nowrap">
+          <Sparkles className="w-3 h-3 text-[#60A5FA] shrink-0" strokeWidth={1.75} />
+          <span>Public Beta · Free</span>
         </div>
 
-        <div className="flex items-center gap-1.5 pl-0.5">
-          <WorkspaceAvatarMenu onLockedClick={onLockedClick} />
-        </div>
+        <WorkspaceAvatarMenu onLockedClick={onLockedClick} />
       </div>
     </header>
   );

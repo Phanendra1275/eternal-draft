@@ -1,6 +1,9 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { attachAudioDspChain } from "./audioDsp";
 import { hydrateCustomFonts } from "./customFonts";
+import { interpolateFaceXNorm } from "./faceTracking";
 import { isNativeApp, nativeSaveAndShareText } from "./native";
+import { findSfxById, hydrateCustomSfx, renderSfxAudioBuffer } from "./sfxEngine";
 import { drawTemplateCaptionOverlay } from "./templateCanvasRenderer";
 import { AspectRatio, ExportResolution, SilenceItem, StyleConfig, WordItem } from "./types";
 
@@ -320,7 +323,8 @@ function drawVideoFrameWithTransform(
   canvasBg: string,
   style: StyleConfig,
   explicitSrcW?: number,
-  explicitSrcH?: number
+  explicitSrcH?: number,
+  currentSrcTimeSec?: number
 ) {
   ctx.fillStyle = canvasBg || "#0b0b0d";
   ctx.fillRect(0, 0, width, height);
@@ -347,10 +351,11 @@ function drawVideoFrameWithTransform(
   const sw = Math.max(2, srcWidth * Math.max(0.05, 1 - cLeft - cRight));
   const sh = Math.max(2, srcHeight * Math.max(0.05, 1 - cTop - cBottom));
 
-  const scaleVal = (mt?.scale ?? 100) / 100;
+  const faceLockOn = Boolean(style.audioEffects?.faceLock);
+  const scaleVal = ((mt?.scale ?? 100) / 100) * (faceLockOn ? 1.06 : 1);
   const wMul = (mt?.width ?? 100) / 100;
   const hMul = (mt?.height ?? 100) / 100;
-  const fitCover = mt?.fitMode === "cover";
+  const fitCover = mt?.fitMode === "cover" || faceLockOn;
   const srcAR = sw / sh;
   const dstAR = width / height;
 
@@ -365,7 +370,13 @@ function drawVideoFrameWithTransform(
   }
   drawW *= scaleVal * wMul;
   drawH *= scaleVal * hMul;
-  const dx = ((mt?.x ?? 0) / 1080) * width;
+  let facePanPx = 0;
+  if (faceLockOn && style.faceTrackKeyframes?.length && typeof currentSrcTimeSec === "number") {
+    const xNorm = interpolateFaceXNorm(style.faceTrackKeyframes, currentSrcTimeSec);
+    const maxPan = Math.max(0, (drawW - width) / 2);
+    facePanPx = Math.max(-maxPan, Math.min(maxPan, (0.5 - xNorm) * drawW));
+  }
+  const dx = ((mt?.x ?? 0) / 1080) * width + facePanPx;
   const dy = ((mt?.y ?? 0) / 1080) * width;
 
   ctx.save();
@@ -632,6 +643,7 @@ export interface BrowserExportOptions {
   canvasBg: string;
   resolution: ExportResolution;
   applyAutoTrim: boolean;
+  sfxMutedTracks?: { track1?: boolean; track2?: boolean };
   signal?: AbortSignal;
   onProgress: (p: {
     currentFrame: number;
@@ -739,6 +751,79 @@ async function decodeAudioForWebCodecs(
     }
   } catch {
     return null;
+  }
+}
+
+/**
+ * Render the master stereo audio track with:
+ * - Auto-Trim keep-segment splicing
+ * - All 7 toggleable WebAudio DSP stages (Audio Clean, Denoise, De-reverb, Enhance Speech, De-esser, De-hum, Loudness)
+ * - Unmuted SFX 1 & SFX 2 clips mixed at exact trimmed timeline offsets!
+ */
+async function renderProcessedMasterAudio(
+  sourceBuffer: AudioBuffer | null,
+  keeps: Array<[number, number]>,
+  trimmedDuration: number,
+  opts: BrowserExportOptions
+): Promise<AudioBuffer | null> {
+  const fx = opts.style.audioEffects ?? {};
+  const hasDsp = Boolean(
+    fx.audioClean || fx.denoise || fx.dereverb || fx.enhanceSpeech || fx.deesser || fx.dehum || fx.loudness
+  );
+  const sfxClips = (opts.style.sfxClips ?? []).filter((c) =>
+    c.track === 1 ? !opts.sfxMutedTracks?.track1 : !opts.sfxMutedTracks?.track2
+  );
+  if (!hasDsp && sfxClips.length === 0) {
+    return sourceBuffer;
+  }
+  const sampleRate = sourceBuffer?.sampleRate || 48000;
+  const totalSamples = Math.max(1, Math.ceil(trimmedDuration * sampleRate));
+  const channels = sourceBuffer ? Math.min(2, sourceBuffer.numberOfChannels) : 2;
+  try {
+    const offline = new OfflineAudioContext(channels, totalSamples, sampleRate);
+
+    // 1. Source audio routed through 7-stage DSP chain
+    if (sourceBuffer) {
+      let cursorOut = 0;
+      const dspBus = offline.createGain();
+      dspBus.gain.value = 1;
+      attachAudioDspChain(offline, dspBus, offline.destination, fx);
+      for (const [ks, ke] of keeps) {
+        const dur = Math.max(0, ke - ks);
+        if (dur < 0.02) continue;
+        const src = offline.createBufferSource();
+        src.buffer = sourceBuffer;
+        src.connect(dspBus);
+        src.start(cursorOut, ks, dur);
+        cursorOut += dur;
+      }
+    }
+
+    // 2. Mix all unmuted SFX 1 & SFX 2 clips cleanly at trimmed offsets
+    if (sfxClips.length > 0) {
+      await hydrateCustomSfx().catch(() => {});
+      for (const clip of sfxClips) {
+        const meta = findSfxById(clip.soundId);
+        if (!meta) continue;
+        const sfxBuf = await renderSfxAudioBuffer(meta, sampleRate);
+        if (!sfxBuf) continue;
+        const trimmedStart = opts.applyAutoTrim
+          ? mapSourceToTrimmed(clip.start, keeps)
+          : clip.start;
+        if (trimmedStart >= trimmedDuration) continue;
+        const sfxSrc = offline.createBufferSource();
+        sfxSrc.buffer = sfxBuf;
+        const g = offline.createGain();
+        g.gain.value = Math.max(0, Math.min(1.5, clip.volume ?? 0.85));
+        sfxSrc.connect(g);
+        g.connect(offline.destination);
+        sfxSrc.start(Math.max(0, trimmedStart), 0, Math.min(sfxBuf.duration, clip.duration || sfxBuf.duration));
+      }
+    }
+
+    return await offline.startRendering();
+  } catch {
+    return sourceBuffer;
   }
 }
 
@@ -862,8 +947,18 @@ async function exportWithWebCodecs(
     const totalFrames = Math.max(1, Math.round(trimmedDuration * fps));
     const frameDurUs = Math.round(1_000_000 / fps);
 
-    // Optional decoded audio track
-    const audioBuffer = await decodeAudioForWebCodecs(sourceBlob);
+    // Decode source audio, apply 7-stage WebAudio DSP chain, and mix unmuted SFX 1 / SFX 2 clips
+    const rawAudioBuffer = await decodeAudioForWebCodecs(sourceBlob);
+    const fx = opts.style.audioEffects ?? {};
+    const hasDsp = Boolean(
+      fx.audioClean || fx.denoise || fx.dereverb || fx.enhanceSpeech || fx.deesser || fx.dehum || fx.loudness
+    );
+    const hasActiveSfx = (opts.style.sfxClips ?? []).some((c) =>
+      c.track === 1 ? !opts.sfxMutedTracks?.track1 : !opts.sfxMutedTracks?.track2
+    );
+    const processedFullAudio = hasDsp || hasActiveSfx;
+    const audioBuffer = await renderProcessedMasterAudio(rawAudioBuffer, keeps, trimmedDuration, opts);
+    const audioKeeps: Array<[number, number]> = processedFullAudio ? [[0, trimmedDuration]] : keeps;
     const audioSel =
       audioBuffer && audioBuffer.length > 0
         ? await selectAudioEncoderConfig(audioBuffer.sampleRate, Math.min(2, audioBuffer.numberOfChannels))
@@ -941,18 +1036,18 @@ async function exportWithWebCodecs(
       const sr = audioBuffer.sampleRate;
       const chunkFrames = 1024;
       let aSegIdx = 0;
-      let aSegPos = keeps.length ? Math.max(0, Math.floor(keeps[0][0] * sr)) : 0;
+      let aSegPos = audioKeeps.length ? Math.max(0, Math.floor(audioKeeps[0][0] * sr)) : 0;
       let aOutSamples = 0;
       pumpAudioUpTo = (targetSec: number) => {
         if (!audioEncoder) return;
         try {
-          while (aSegIdx < keeps.length && aOutSamples / sr < targetSec) {
+          while (aSegIdx < audioKeeps.length && aOutSamples / sr < targetSec) {
             if (opts.signal?.aborted) break;
-            const s1 = Math.min(audioBuffer.length, Math.floor(keeps[aSegIdx][1] * sr));
+            const s1 = Math.min(audioBuffer.length, Math.floor(audioKeeps[aSegIdx][1] * sr));
             if (aSegPos >= s1) {
               aSegIdx++;
-              if (aSegIdx < keeps.length) {
-                aSegPos = Math.max(0, Math.floor(keeps[aSegIdx][0] * sr));
+              if (aSegIdx < audioKeeps.length) {
+                aSegPos = Math.max(0, Math.floor(audioKeeps[aSegIdx][0] * sr));
               }
               continue;
             }
@@ -1130,7 +1225,7 @@ async function exportWithWebCodecs(
               return;
             }
             try {
-              drawVideoFrameWithTransform(ctx, width, height, imgSrc, opts.canvasBg, opts.style);
+              drawVideoFrameWithTransform(ctx, width, height, imgSrc, opts.canvasBg, opts.style, undefined, undefined, srcTime);
               bmpToClose?.close();
               bmpToClose = undefined;
               drawTemplateCaptionOverlay(ctx, width, height, outTime, remappedWords, opts.style);

@@ -54,6 +54,7 @@ import {
   downloadTextFile,
   exportVideoInBrowser,
 } from "@/lib/clientExporter";
+import { syncLiveElementDsp } from "@/lib/audioDsp";
 import {
   buildCaptionSegments,
   CaptionSegment,
@@ -61,10 +62,13 @@ import {
   saveStudioMeta,
 } from "@/lib/captionUtils";
 import { hydrateCustomFonts } from "@/lib/customFonts";
+import { analyzeFaceTrack } from "@/lib/faceTracking";
 import { loadGoogleFont } from "@/lib/fonts";
 import { resolveLanguagePreset } from "@/lib/languages";
-import { AnimationScope } from "@/lib/studioAnimations";
-import { SfxItemMeta } from "@/lib/studioSfx";
+import { idbSetMedia } from "@/lib/mediaStore";
+import { AnimationScope } from "@/lib/captionAnimationMath";
+import { findSfxById, playSfxPreview, SfxItemMeta } from "@/lib/sfxEngine";
+import { getTemplateDisplayName } from "@/templates/studio/types";
 import {
   AspectRatio,
   CaptionSettingsConfig,
@@ -89,7 +93,7 @@ import { SafeZonePlatform } from "@/components/editor/SafeZoneOverlay";
 import { StudioTopBar } from "@/components/editor/studio/StudioTopBar";
 import { CaptionControlCenter } from "@/components/editor/studio/CaptionControlCenter";
 import { StudioContextDrawer } from "@/components/editor/studio/StudioContextDrawer";
-import { StudioCenterStage } from "@/components/editor/studio/StudioCenterStage";
+import { StudioCenterStage, StudioPlaybackRate } from "@/components/editor/studio/StudioCenterStage";
 import { StudioRightInspector } from "@/components/editor/studio/StudioRightInspector";
 import { StudioSixTrackTimeline } from "@/components/editor/studio/StudioSixTrackTimeline";
 
@@ -123,9 +127,14 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
   const [contextDrawerOpen, setContextDrawerOpen] = useState(true);
   const [tabletPane, setTabletPane] = useState<"captions" | "drawer" | "inspector">("captions");
   const [selectedSegmentKey, setSelectedSegmentKey] = useState<string | null>(null);
-  const [playbackRate, setPlaybackRate] = useState<1 | 1.5 | 2>(1);
+  const [selectedTemplateRangeId, setSelectedTemplateRangeId] = useState<string | null>(null);
+  const [selectedSfxClipId, setSelectedSfxClipId] = useState<string | null>(null);
+  const [isAnalyzingFace, setIsAnalyzingFace] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState<StudioPlaybackRate>(1);
   const [sfxMuted1, setSfxMuted1] = useState(false);
   const [sfxMuted2, setSfxMuted2] = useState(false);
+  const lastTriggeredSfxRef = useRef<Map<string, number>>(new Map());
+  const prevPlayTimeRef = useRef<number>(0);
 
   const [languageDraft, setLanguageDraft] = useState<string>("auto");
   const [scriptDraft, setScriptDraft] = useState<ScriptMode>("original");
@@ -538,7 +547,109 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
     });
   }, [currentTime, pushUndoSnapshot]);
 
+  // Sync 7-stage WebAudio DSP chain onto live preview media element whenever checkboxes toggle
+  useEffect(() => {
+    if (!project || typeof document === "undefined") return;
+    const fx = project.styleConfig.audioEffects ?? {};
+    const timer = window.setTimeout(() => {
+      const mediaEl = document.querySelector<HTMLMediaElement>("main video, main audio");
+      syncLiveElementDsp(mediaEl, fx);
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [project?.styleConfig.audioEffects, project?.mediaUrl]);
+
+  // Trigger placed SFX 1 / SFX 2 clips live at exact start times during playback
+  useEffect(() => {
+    if (!project || !isPlaying) {
+      prevPlayTimeRef.current = currentTime;
+      return;
+    }
+    const prevT = prevPlayTimeRef.current;
+    prevPlayTimeRef.current = currentTime;
+    if (currentTime < prevT || currentTime - prevT > 0.6) return;
+    const clips = project.styleConfig.sfxClips ?? [];
+    for (const clip of clips) {
+      if (clip.track === 1 && sfxMuted1) continue;
+      if (clip.track === 2 && sfxMuted2) continue;
+      if (clip.start >= prevT && clip.start <= currentTime) {
+        const last = lastTriggeredSfxRef.current.get(clip.id) ?? 0;
+        if (performance.now() - last > 300) {
+          lastTriggeredSfxRef.current.set(clip.id, performance.now());
+          const meta = findSfxById(clip.soundId);
+          if (meta) void playSfxPreview(meta, clip.volume ?? 0.8);
+        }
+      }
+    }
+  }, [currentTime, isPlaying, project, sfxMuted1, sfxMuted2]);
+
+  // Run FaceDetector / skin-tone keyframe tracking whenever Face Lock turns ON
+  const runFaceAnalysis = useCallback(async () => {
+    if (!project?.mediaUrl || project.mediaType !== "video") return;
+    setIsAnalyzingFace(true);
+    try {
+      const kf = await analyzeFaceTrack(project.mediaUrl, project.duration, 10);
+      if (kf.length > 0) {
+        setProject((prev) =>
+          prev
+            ? {
+                ...prev,
+                styleConfig: { ...prev.styleConfig, faceTrackKeyframes: kf },
+              }
+            : prev
+        );
+      }
+    } finally {
+      setIsAnalyzingFace(false);
+    }
+  }, [project?.mediaUrl, project?.mediaType, project?.duration]);
+
+  useEffect(() => {
+    if (
+      project?.styleConfig.audioEffects?.faceLock &&
+      !project.styleConfig.faceTrackKeyframes?.length &&
+      !isAnalyzingFace
+    ) {
+      void runFaceAnalysis();
+    }
+  }, [project?.styleConfig.audioEffects?.faceLock, project?.styleConfig.faceTrackKeyframes?.length, isAnalyzingFace, runFaceAnalysis]);
+
+  const handleReplaceVideoFile = useCallback(
+    async (file: File) => {
+      const url = URL.createObjectURL(file);
+      if (fallbackBlobUrlRef.current) URL.revokeObjectURL(fallbackBlobUrlRef.current);
+      fallbackBlobUrlRef.current = url;
+      void idbSetMedia(projectId, file, file.name);
+      const isAudio = file.type.startsWith("audio/");
+      setProject((prev) =>
+        prev
+          ? {
+              ...prev,
+              mediaUrl: url,
+              mediaType: isAudio ? "audio" : "video",
+              styleConfig: { ...prev.styleConfig, faceTrackKeyframes: undefined },
+            }
+          : prev
+      );
+    },
+    [projectId]
+  );
+
   const handleDeleteSelected = useCallback(() => {
+    if (selectedSfxClipId) {
+      setProject((proj) =>
+        proj
+          ? {
+              ...proj,
+              styleConfig: {
+                ...proj.styleConfig,
+                sfxClips: (proj.styleConfig.sfxClips ?? []).filter((c) => c.id !== selectedSfxClipId),
+              },
+            }
+          : proj
+      );
+      setSelectedSfxClipId(null);
+      return;
+    }
     if (selectedWordIds.length === 0) return;
     setProject((proj) => {
       if (!proj) return proj;
@@ -547,7 +658,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
       setSelectedWordIds([]);
       return { ...proj, words: proj.words.filter((w) => !selSet.has(w.id)) };
     });
-  }, [selectedWordIds, pushUndoSnapshot]);
+  }, [selectedSfxClipId, selectedWordIds, pushUndoSnapshot]);
 
   const handleDuplicateSelected = useCallback(() => {
     if (selectedWordIds.length === 0) return;
@@ -705,37 +816,104 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
 
   const handleSelectAnimation = useCallback(
     (scope: AnimationScope, id: string) => {
-      updateStyle(scope === "line" ? { lineAnimationId: id } : { wordAnimationId: id });
+      updateStyle({
+        animationPreset: id,
+        animationScope: scope,
+        ...(scope === "line" ? { lineAnimationId: id } : { wordAnimationId: id }),
+      });
     },
     [updateStyle]
   );
 
+  // Auto-assign SFX 1, or SFX 2 if SFX 1 has an overlapping clip at current playhead!
   const handleAddSfxClip = useCallback(
-    (item: SfxItemMeta, track: 1 | 2, color: string) => {
+    (item: SfxItemMeta, color: string) => {
       setProject((prev) => {
         if (!prev) return prev;
+        const start = Number(Math.max(0, Math.min(prev.duration - 0.1, currentTime)).toFixed(2));
+        const end = start + item.duration;
+        const existing = prev.styleConfig.sfxClips ?? [];
+        const sfx1Busy = existing.some(
+          (c) => c.track === 1 && start < c.start + c.duration && end > c.start
+        );
+        const track: 1 | 2 = sfx1Busy ? 2 : 1;
         const clip: SfxClipItem = {
           id: `sfx-${Date.now().toString(36)}`,
           track,
           soundId: item.id,
           name: item.name,
           category: item.category,
-          start: Number(Math.max(0, Math.min(prev.duration - 0.1, currentTime)).toFixed(2)),
+          start,
           duration: item.duration,
           volume: 0.85,
           color,
+          isCustom: item.isCustom,
         };
+        setSelectedSfxClipId(clip.id);
         return {
           ...prev,
           styleConfig: {
             ...prev.styleConfig,
-            sfxClips: [...(prev.styleConfig.sfxClips ?? []), clip],
+            sfxClips: [...existing, clip],
           },
         };
       });
     },
     [currentTime]
   );
+
+  // Apply template globally OR only to selected timeline range pill
+  const handleApplyTemplateSmart = useCallback(
+    (patch: Partial<StyleConfig>) => {
+      if (selectedTemplateRangeId && patch.templateId) {
+        setProject((prev) => {
+          if (!prev) return prev;
+          const ranges = (prev.styleConfig.templateRanges ?? []).map((r) =>
+            r.id === selectedTemplateRangeId ? { ...r, templateId: patch.templateId! } : r
+          );
+          return { ...prev, styleConfig: { ...prev.styleConfig, templateRanges: ranges } };
+        });
+        return;
+      }
+      updateStyle(patch);
+    },
+    [selectedTemplateRangeId, updateStyle]
+  );
+
+  const handleCreateTemplateRange = useCallback(() => {
+    setProject((prev) => {
+      if (!prev) return prev;
+      const dur = Math.max(1, prev.duration || 1);
+      const t = Math.max(0.5, Math.min(dur - 0.5, currentTime || dur * 0.33));
+      const existing = prev.styleConfig.templateRanges ?? [];
+      if (existing.length === 0) {
+        const r1: TemplateRangeItem = { id: `tr-${Date.now()}-a`, templateId: prev.styleConfig.templateId, start: 0, end: Number(t.toFixed(2)) };
+        const r2: TemplateRangeItem = { id: `tr-${Date.now()}-b`, templateId: "crimson-hero", start: Number(t.toFixed(2)), end: Number(dur.toFixed(2)) };
+        setSelectedTemplateRangeId(r2.id);
+        return { ...prev, styleConfig: { ...prev.styleConfig, templateRanges: [r1, r2] } };
+      }
+      const next: TemplateRangeItem[] = [];
+      let createdId: string | null = null;
+      for (const r of existing) {
+        if (!createdId && t > r.start + 0.5 && t < r.end - 0.5) {
+          const splitA: TemplateRangeItem = { ...r, end: Number(t.toFixed(2)) };
+          const splitB: TemplateRangeItem = { id: `tr-${Date.now()}`, templateId: "st-blueberry", start: Number(t.toFixed(2)), end: r.end };
+          createdId = splitB.id;
+          next.push(splitA, splitB);
+        } else {
+          next.push(r);
+        }
+      }
+      if (!createdId) {
+        const s = Number(Math.max(0, Math.min(dur - 1.5, currentTime)).toFixed(2));
+        const extra: TemplateRangeItem = { id: `tr-${Date.now()}`, templateId: "st-blueberry", start: s, end: Number(Math.min(dur, s + 4).toFixed(2)) };
+        createdId = extra.id;
+        next.push(extra);
+      }
+      setSelectedTemplateRangeId(createdId);
+      return { ...prev, styleConfig: { ...prev.styleConfig, templateRanges: next } };
+    });
+  }, [currentTime]);
 
   const handleSave = async (override?: ProjectData) => {
     const target = override || project;
@@ -901,6 +1079,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
         canvasBg: project.styleConfig.canvasBg,
         resolution: exportResolution,
         applyAutoTrim,
+        sfxMutedTracks: { track1: sfxMuted1, track2: sfxMuted2 },
         signal: ctrl.signal,
         onProgress: (p) => {
           setExportStatus((prev) => (prev ? { ...prev, status: "rendering", ...p } : prev));
@@ -1355,8 +1534,15 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                 >
                   <StudioContextDrawer
                     mode={contextMode}
-                    lineAnimationId={project.styleConfig.lineAnimationId || "line-appear"}
-                    wordAnimationId={project.styleConfig.wordAnimationId || "appear"}
+                    animationPreset={
+                      project.styleConfig.animationPreset ||
+                      project.styleConfig.wordAnimationId ||
+                      project.styleConfig.lineAnimationId ||
+                      "appear"
+                    }
+                    animationScope={project.styleConfig.animationScope || "word"}
+                    animationStyle={project.styleConfig.animationStyle || "smooth"}
+                    animationSpeed={project.styleConfig.animationSpeed ?? 1}
                     onSelectAnimation={handleSelectAnimation}
                     onAddSfxClip={handleAddSfxClip}
                     onCloseSounds={() => setContextMode("animations")}
@@ -1387,11 +1573,12 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                   wordsPerLine={project.styleConfig.wordsPerLine}
                   activeTemplateId={project.styleConfig.templateId}
                   templateRanges={project.styleConfig.templateRanges ?? []}
+                  selectedTemplateRangeId={selectedTemplateRangeId}
                   sfxClips={project.styleConfig.sfxClips ?? []}
+                  selectedSfxClipId={selectedSfxClipId}
                   sfxMuted1={sfxMuted1}
                   sfxMuted2={sfxMuted2}
                   soundsOpen={contextMode === "sounds" && contextDrawerOpen}
-                  isFullscreen={isFullscreen}
                   selectedWordIds={selectedWordIds}
                   onSeek={handleSeek}
                   onAddLine={handleAddLine}
@@ -1401,26 +1588,33 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                   onSelectWords={setSelectedWordIds}
                   onBeginWordDrag={handleBeginWordDrag}
                   onUpdateWords={handleUpdateWords}
-                  onAddTemplateRange={(range: TemplateRangeItem) =>
+                  onCreateTemplateRange={handleCreateTemplateRange}
+                  onSelectTemplateRange={setSelectedTemplateRangeId}
+                  onUpdateTemplateRange={(range: TemplateRangeItem) =>
                     updateStyle({
-                      templateRanges: [...(project.styleConfig.templateRanges ?? []), range],
+                      templateRanges: (project.styleConfig.templateRanges ?? []).map((r) =>
+                        r.id === range.id ? range : r
+                      ),
                     })
                   }
-                  onRemoveTemplateRange={(id) =>
+                  onRemoveTemplateRange={(id) => {
+                    if (selectedTemplateRangeId === id) setSelectedTemplateRangeId(null);
                     updateStyle({
                       templateRanges: (project.styleConfig.templateRanges ?? []).filter((r) => r.id !== id),
-                    })
-                  }
+                    });
+                  }}
+                  onSelectSfxClip={setSelectedSfxClipId}
                   onUpdateSfxClip={(clip) =>
                     updateStyle({
                       sfxClips: (project.styleConfig.sfxClips ?? []).map((c) => (c.id === clip.id ? clip : c)),
                     })
                   }
-                  onRemoveSfxClip={(id) =>
+                  onRemoveSfxClip={(id) => {
+                    if (selectedSfxClipId === id) setSelectedSfxClipId(null);
                     updateStyle({
                       sfxClips: (project.styleConfig.sfxClips ?? []).filter((c) => c.id !== id),
-                    })
-                  }
+                    });
+                  }}
                   onToggleSfxMute={(track) =>
                     track === 1 ? setSfxMuted1((m) => !m) : setSfxMuted2((m) => !m)
                   }
@@ -1433,7 +1627,6 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                       setTabletPane("drawer");
                     }
                   }}
-                  onToggleFullscreen={() => setIsFullscreen((v) => !v)}
                 />
               </div>
             </div>
@@ -1461,16 +1654,19 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                 yPosition={project.styleConfig.yPosition ?? 80}
                 fontSize={project.styleConfig.fontSize}
                 faceLock={Boolean(project.styleConfig.audioEffects?.faceLock)}
+                faceTrackKeyframes={project.styleConfig.faceTrackKeyframes}
                 onTogglePlay={togglePlay}
                 onSeek={handleSeek}
                 onCyclePlaybackRate={() =>
-                  setPlaybackRate((r) => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))
+                  setPlaybackRate((r) =>
+                    r === 0.75 ? 1 : r === 1 ? 1.25 : r === 1.25 ? 1.5 : r === 1.5 ? 2 : 0.75
+                  )
                 }
                 onToggleMute={() => setAudioMuted((v) => !v)}
                 onToggleFullscreen={() => setIsFullscreen((v) => !v)}
                 onToggleSafeZone={() => setSafeZone((v) => !v)}
                 onSelectPlatform={setSafeZonePlatform}
-                onReplaceVideo={() => setUploadOpen(true)}
+                onReplaceVideoFile={handleReplaceVideoFile}
                 onUpdatePosition={(xPosition, yPosition) => updateStyle({ xPosition, yPosition })}
               />
             </div>
@@ -1485,8 +1681,17 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             >
               <StudioRightInspector
                 styleConfig={project.styleConfig}
+                selectedTemplateRangeLabel={(() => {
+                  const r = (project.styleConfig.templateRanges ?? []).find(
+                    (x) => x.id === selectedTemplateRangeId
+                  );
+                  return r ? `${getTemplateDisplayName(r.templateId)}` : null;
+                })()}
+                isAnalyzingFace={isAnalyzingFace}
+                onReanalyzeFace={runFaceAnalysis}
+                onClearSelectedRange={() => setSelectedTemplateRangeId(null)}
                 onUpdateStyle={updateStyle}
-                onApplyTemplate={updateStyle}
+                onApplyTemplate={handleApplyTemplateSmart}
                 onOpenExport={() => setExportOpen(true)}
               />
             </div>
@@ -1532,16 +1737,19 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               yPosition={project.styleConfig.yPosition ?? 80}
               fontSize={project.styleConfig.fontSize}
               faceLock={Boolean(project.styleConfig.audioEffects?.faceLock)}
+              faceTrackKeyframes={project.styleConfig.faceTrackKeyframes}
               onTogglePlay={togglePlay}
               onSeek={handleSeek}
               onCyclePlaybackRate={() =>
-                setPlaybackRate((r) => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))
+                setPlaybackRate((r) =>
+                  r === 0.75 ? 1 : r === 1 ? 1.25 : r === 1.25 ? 1.5 : r === 1.5 ? 2 : 0.75
+                )
               }
               onToggleMute={() => setAudioMuted((v) => !v)}
               onToggleFullscreen={() => setIsFullscreen(false)}
               onToggleSafeZone={() => setSafeZone((v) => !v)}
               onSelectPlatform={setSafeZonePlatform}
-              onReplaceVideo={() => setUploadOpen(true)}
+              onReplaceVideoFile={handleReplaceVideoFile}
               onUpdatePosition={(xPosition, yPosition) => updateStyle({ xPosition, yPosition })}
             />
           </div>

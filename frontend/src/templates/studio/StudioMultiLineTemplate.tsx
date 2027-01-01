@@ -1,12 +1,26 @@
 "use client";
 
 import React from "react";
-import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import {
+  computeCaptionMotion,
+  isPerLetterAnimation,
+} from "@/lib/captionAnimationMath";
 import { splitSegmentIntoLines } from "@/lib/captionUtils";
 import { isRegisteredCustomFont } from "@/lib/customFonts";
 import { getFontCssStack, hasTeluguScript, isTeluguFont } from "@/lib/fonts";
 import { LineLayerKey, StyleConfig, WordItem } from "@/lib/types";
 import { getStudioTemplate, mergeLayerStyle, StudioTemplateMeta } from "./types";
+
+const telSegmenter =
+  typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
+    ? new Intl.Segmenter("te", { granularity: "grapheme" })
+    : null;
+
+function splitGraphemes(text: string): string[] {
+  if (!telSegmenter) return Array.from(text);
+  return Array.from(telSegmenter.segment(text), (s) => s.segment);
+}
 
 function hexToRgba(hex: string | undefined, alpha: number): string {
   const clean = (hex || "#FFFFFF").replace("#", "").trim();
@@ -171,67 +185,41 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
   const segStart = line[0]?.start ?? 0;
   const elapsed = Math.max(0, currentTime - segStart);
   const speed = Math.max(0.25, styleConfig.animationSpeed ?? 1);
-  const isImpact = styleConfig.animationStyle === "impact";
-  const lineAnim = styleConfig.lineAnimationId || "line-appear";
-  const wordAnim = styleConfig.wordAnimationId || "appear";
-  const maxChars = styleConfig.captionSettings?.maxCharsPerLine ?? 18;
-  const maxLines = styleConfig.captionSettings?.maxLines ?? 2;
+  const mode = styleConfig.animationStyle === "impact" ? "impact" : "smooth";
 
-  const visualRows = splitSegmentIntoLines(line, {
-    maxCharsPerLine: maxChars,
-    maxLines: tpl.id === "st-real-estate" || tpl.id === "st-trendy-2" || tpl.id === "st-pure-art" ? Math.max(2, maxLines) : maxLines,
-  }).filter((r) => r.length > 0);
+  const activePreset =
+    styleConfig.animationPreset ||
+    styleConfig.wordAnimationId ||
+    styleConfig.lineAnimationId ||
+    "appear";
+  const animScope = styleConfig.animationScope || (isPerLetterAnimation(activePreset) ? "word" : "line");
+  const isLetterMode = isPerLetterAnimation(activePreset);
 
-  const ease = isImpact
-    ? Easing.bezier(0.34, 1.56, 0.64, 1)
-    : Easing.bezier(0.16, 1, 0.3, 1);
-
-  const enterDur = (isImpact ? 0.22 : 0.34) / speed;
-  const lineEnterP = isStaticPreview
-    ? 1
-    : interpolate(elapsed, [0, enterDur], [0, 1], {
-        extrapolateLeft: "clamp",
-        extrapolateRight: "clamp",
-        easing: ease,
+  const lineDur = Math.max(0.32, Math.min(0.68, (mode === "impact" ? 0.36 : 0.5) / speed));
+  const segProgress = isStaticPreview ? 1 : Math.min(1, Math.max(0, elapsed / lineDur));
+  const lineMotion = isStaticPreview || animScope === "word"
+    ? { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotateDeg: 0, skewX: 0, blurPx: 0, clipProgress: 1 }
+    : computeCaptionMotion({
+        presetId: activePreset,
+        progress: segProgress,
+        speed: 1,
+        mode,
       });
 
-  const exitP =
+  const exitAlpha =
     windowEnd && !isStaticPreview && currentTime > windowEnd - 0.14
-      ? interpolate(currentTime, [windowEnd - 0.14, windowEnd], [1, 0], {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        })
+      ? Math.max(0, Math.min(1, (windowEnd - currentTime) / 0.14))
       : 1;
 
-  // Whole-line motion transform
-  let lineTx = 0;
-  let lineTy = 0;
-  let lineScale = 1;
-  let lineRotate = 0;
-  let lineBlur = 0;
-
-  if (!isStaticPreview && lineAnim !== "line-none") {
-    if (lineAnim === "line-slide-up" || lineAnim === "line-elastic-rise") {
-      lineTy = (1 - lineEnterP) * 28 * scaleFactor;
-    } else if (lineAnim === "line-slide-down") {
-      lineTy = -(1 - lineEnterP) * 28 * scaleFactor;
-    } else if (lineAnim === "line-slide-left") {
-      lineTx = (1 - lineEnterP) * 44 * scaleFactor;
-    } else if (lineAnim === "line-slide-right") {
-      lineTx = -(1 - lineEnterP) * 44 * scaleFactor;
-    } else if (lineAnim === "line-zoom-pop" || lineAnim === "line-scale-bounce") {
-      lineScale = 0.72 + 0.28 * lineEnterP;
-    } else if (lineAnim === "line-kinetic-slam") {
-      lineScale = 1.32 - 0.32 * lineEnterP;
-    } else if (lineAnim === "line-blur-reveal") {
-      lineBlur = (1 - lineEnterP) * 10 * scaleFactor;
-    } else if (lineAnim === "line-tilt-in") {
-      lineRotate = (1 - lineEnterP) * -4;
-      lineTy = (1 - lineEnterP) * 18 * scaleFactor;
-    } else if (lineAnim === "line-appear" || lineAnim === "line-fade-in") {
-      lineTy = (1 - lineEnterP) * 12 * scaleFactor;
-    }
-  }
+  const maxChars = styleConfig.captionSettings?.maxCharsPerLine ?? 18;
+  const maxLines = styleConfig.captionSettings?.maxLines ?? 2;
+  const visualRows = splitSegmentIntoLines(line, {
+    maxCharsPerLine: maxChars,
+    maxLines:
+      tpl.id === "st-real-estate" || tpl.id === "st-trendy-2" || tpl.id === "st-pure-art"
+        ? Math.max(2, maxLines)
+        : maxLines,
+  }).filter((r) => r.length > 0);
 
   const posX = 50 + (styleConfig.xPosition ?? tpl.defaultXPosition);
   const posY = styleConfig.yPosition ?? tpl.defaultYPosition;
@@ -239,19 +227,25 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
   const globalFlatIdxOffset = (rowIdx: number) =>
     visualRows.slice(0, rowIdx).reduce((sum, r) => sum + r.length, 0);
 
+  const clipInset =
+    lineMotion.clipProgress < 0.995
+      ? `inset(0 ${((1 - lineMotion.clipProgress) * 100).toFixed(1)}% 0 0)`
+      : undefined;
+
   return (
     <div
       style={{
         position: "absolute",
         left: `${posX}%`,
         top: `${posY}%`,
-        transform: `translate(-50%, -50%) translate(${lineTx}px, ${lineTy}px) scale(${lineScale}) rotate(${lineRotate}deg)`,
+        transform: `translate(-50%, -50%) translate(${(lineMotion.translateX * scaleFactor).toFixed(1)}px, ${(lineMotion.translateY * scaleFactor).toFixed(1)}px) scale(${lineMotion.scale.toFixed(3)}) rotate(${lineMotion.rotateDeg.toFixed(2)}deg) skewX(${lineMotion.skewX.toFixed(2)}deg)`,
         width: "90%",
         display: "flex",
         flexDirection: "column",
         gap: `${Math.round((tpl.id === "st-pure-art" ? -6 : tpl.id === "st-real-estate" ? 0 : 2) * scaleFactor)}px`,
-        opacity: lineAnim === "line-none" ? exitP : Math.min(exitP, lineEnterP > 0 ? Math.max(0.05, lineEnterP) : 0),
-        filter: lineBlur > 0.2 ? `blur(${lineBlur.toFixed(1)}px)` : undefined,
+        opacity: exitAlpha * lineMotion.opacity,
+        filter: lineMotion.blurPx > 0.25 ? `blur(${(lineMotion.blurPx * scaleFactor).toFixed(1)}px)` : undefined,
+        clipPath: clipInset,
         pointerEvents: "none",
       }}
     >
@@ -265,6 +259,7 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
         const maxPerChar = Math.max(10, rowText.length);
         const fitFactor = maxPerChar > 14 ? Math.max(0.55, 16 / maxPerChar) : 1;
         const fontSizePx = Math.max(18 * scaleFactor, Math.round(rawPx * (isTelugu ? 0.86 : 1) * fitFactor));
+
         const shadowParts: string[] = [];
         if ((lStyle.shadowOpacity ?? 0.7) > 0.02) {
           shadowParts.push(
@@ -283,6 +278,7 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
               ? "flex-end"
               : "center";
         const rowOffset = globalFlatIdxOffset(rowIdx);
+        const totalWords = Math.max(1, line.length);
 
         return (
           <div
@@ -292,7 +288,7 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
               flexWrap: "wrap",
               justifyContent: justify,
               alignItems: "baseline",
-              columnGap: `${Math.max(4, Math.round((fontSizePx * 0.24) + (lStyle.wordSpacing ?? 0) * scaleFactor))}px`,
+              columnGap: `${Math.max(4, Math.round(fontSizePx * 0.24 + (lStyle.wordSpacing ?? 0) * scaleFactor))}px`,
               rowGap: `${Math.round(4 * scaleFactor)}px`,
               lineHeight: isTelugu ? Math.max(1.24, lStyle.lineHeight ?? 1.24) : lStyle.lineHeight ?? 1.04,
             }}
@@ -301,66 +297,99 @@ export const StudioMultiLineTemplate: React.FC<StudioMultiLineTemplateProps> = (
               const flatIdx = rowOffset + wIdx;
               const isActive = flatIdx === activeWordIndex;
               const isEmph = Boolean(word.emphasized);
-              const wElapsed = Math.max(0, currentTime - word.start);
-              const wDur = (isImpact ? 0.16 : 0.24) / speed;
-              const wP = isStaticPreview
-                ? 1
-                : interpolate(wElapsed, [0, wDur], [0, 1], {
-                    extrapolateLeft: "clamp",
-                    extrapolateRight: "clamp",
-                    easing: ease,
-                  });
+              const wElapsed = Math.max(0, currentTime - segStart);
+              const wProg = isStaticPreview ? 1 : Math.min(1, Math.max(0, wElapsed / lineDur));
 
-              let wTy = 0;
-              let wScale = 1;
-              let wAlpha = 1;
-              if (!isStaticPreview && wordAnim !== "none") {
-                if (wordAnim === "word-by-word" || wordAnim === "fade-cascade") {
-                  wAlpha = currentTime >= word.start ? wP : 0.18;
-                } else if (wordAnim === "pop" || wordAnim === "scale-punch" || wordAnim === "word-bounce") {
-                  wScale = isActive ? 1 + (0.08 + (styleConfig.wordMotion ?? 40) / 500) * Math.sin(Math.min(1, wP) * Math.PI) : 1;
-                } else if (wordAnim === "letters-rise-up" || wordAnim === "letters-rise-strong" || wordAnim === "letters-glide-in") {
-                  wTy = (1 - wP) * 16 * scaleFactor;
-                  wAlpha = currentTime >= word.start ? wP : 0.35;
-                } else if (wordAnim === "letters-drop-in" || wordAnim === "elastic-drop") {
-                  wTy = -(1 - wP) * 18 * scaleFactor;
-                  wAlpha = currentTime >= word.start ? wP : 0.35;
-                } else if (wordAnim === "spotlight") {
-                  wAlpha = isActive ? 1 : 0.48;
-                } else if (isActive && (styleConfig.wordMotion ?? 0) > 0) {
-                  wScale = 1 + Math.min(0.14, (styleConfig.wordMotion ?? 0) / 700);
-                }
+              const wordMotion =
+                isStaticPreview || animScope !== "word" || isLetterMode
+                  ? { opacity: 1, translateX: 0, translateY: 0, scale: isActive && (styleConfig.wordMotion ?? 0) > 0 ? 1 + Math.min(0.12, (styleConfig.wordMotion ?? 0) / 800) : 1, rotateDeg: 0, skewX: 0, blurPx: 0, clipProgress: 1 }
+                  : computeCaptionMotion({
+                      presetId: activePreset,
+                      progress: wProg,
+                      wordIndex: flatIdx,
+                      wordCount: totalWords,
+                      speed: 1,
+                      mode,
+                    });
+
+              const textColor = isEmph ? lStyle.highlightColor : lStyle.textColor;
+              const displayWord = lStyle.uppercase
+                ? word.text.toUpperCase()
+                : styleConfig.textTransform === "lowercase"
+                  ? word.text.toLowerCase()
+                  : word.text;
+              const hasBgPill = Boolean(
+                (lStyle.bgColor && lStyle.bgColor !== "transparent" && (lStyle.bgOpacity ?? 0) > 0.04) ||
+                  (activePreset === "word-highlight-box" && isActive)
+              );
+
+              const baseStyle: React.CSSProperties = {
+                display: "inline-block",
+                fontFamily: fontStack,
+                fontWeight: lStyle.fontWeight,
+                fontSize: `${fontSizePx}px`,
+                fontStyle: lStyle.italic ? "italic" : "normal",
+                textDecoration: lStyle.underline ? "underline" : "none",
+                letterSpacing: isTelugu ? "0px" : `${((lStyle.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`,
+                color: textColor,
+                textShadow: shadowParts.length ? shadowParts.join(", ") : undefined,
+                backgroundColor: hasBgPill
+                  ? activePreset === "word-highlight-box" && isActive
+                    ? hexToRgba("#2563EB", 0.85)
+                    : hexToRgba(lStyle.bgColor, lStyle.bgOpacity ?? 0.65)
+                  : undefined,
+                padding: hasBgPill ? `${Math.round(4 * scaleFactor)}px ${Math.round(12 * scaleFactor)}px` : undefined,
+                borderRadius: hasBgPill ? `${Math.round(10 * scaleFactor)}px` : undefined,
+                WebkitTextStroke:
+                  styleConfig.strokeWidth > 0 && tpl.id !== "st-transparent"
+                    ? `${Math.max(0.5, styleConfig.strokeWidth * 0.45 * scaleFactor).toFixed(1)}px ${styleConfig.strokeColor || "#000000"}`
+                    : undefined,
+                paintOrder: "stroke fill",
+              };
+
+              if (isLetterMode && !isStaticPreview) {
+                const chars = splitGraphemes(displayWord);
+                return (
+                  <span key={word.id} style={baseStyle}>
+                    {chars.map((ch, cIdx) => {
+                      const cm = computeCaptionMotion({
+                        presetId: activePreset,
+                        progress: segProgress,
+                        charIndex: flatIdx * 4 + cIdx,
+                        charCount: Math.max(chars.length, totalWords * 4),
+                        speed: 1,
+                        mode,
+                      });
+                      return (
+                        <span
+                          key={cIdx}
+                          style={{
+                            display: "inline-block",
+                            opacity: cm.opacity,
+                            transform: `translate(${(cm.translateX * scaleFactor).toFixed(1)}px, ${(cm.translateY * scaleFactor).toFixed(1)}px) scale(${cm.scale.toFixed(3)}) rotate(${cm.rotateDeg.toFixed(2)}deg) skewX(${cm.skewX.toFixed(2)}deg)`,
+                            filter: cm.blurPx > 0.25 ? `blur(${(cm.blurPx * scaleFactor).toFixed(1)}px)` : undefined,
+                          }}
+                        >
+                          {ch === " " ? "\u00A0" : ch}
+                        </span>
+                      );
+                    })}
+                  </span>
+                );
               }
-
-              const textColor = isEmph || isActive ? (isEmph ? lStyle.highlightColor : lStyle.textColor) : lStyle.textColor;
-              const displayWord = lStyle.uppercase ? word.text.toUpperCase() : styleConfig.textTransform === "lowercase" ? word.text.toLowerCase() : word.text;
-              const hasBgPill =
-                Boolean(lStyle.bgColor && lStyle.bgColor !== "transparent" && (lStyle.bgOpacity ?? 0) > 0.04);
 
               return (
                 <span
                   key={word.id}
                   style={{
-                    display: "inline-block",
-                    fontFamily: fontStack,
-                    fontWeight: lStyle.fontWeight,
-                    fontSize: `${fontSizePx}px`,
-                    fontStyle: lStyle.italic ? "italic" : "normal",
-                    textDecoration: lStyle.underline ? "underline" : "none",
-                    letterSpacing: isTelugu ? "0px" : `${((lStyle.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`,
-                    color: textColor,
-                    textShadow: shadowParts.length ? shadowParts.join(", ") : undefined,
-                    backgroundColor: hasBgPill ? hexToRgba(lStyle.bgColor, lStyle.bgOpacity ?? 0.65) : undefined,
-                    padding: hasBgPill ? `${Math.round(4 * scaleFactor)}px ${Math.round(12 * scaleFactor)}px` : undefined,
-                    borderRadius: hasBgPill ? `${Math.round(10 * scaleFactor)}px` : undefined,
-                    transform: `translateY(${wTy.toFixed(1)}px) scale(${wScale.toFixed(3)})`,
-                    opacity: wAlpha,
-                    transition: "color 90ms ease",
-                    WebkitTextStroke:
-                      styleConfig.strokeWidth > 0 && tpl.id !== "st-transparent"
-                        ? `${Math.max(0.5, styleConfig.strokeWidth * 0.45 * scaleFactor).toFixed(1)}px ${styleConfig.strokeColor || "#000000"}`
+                    ...baseStyle,
+                    opacity: wordMotion.opacity,
+                    transform: `translate(${(wordMotion.translateX * scaleFactor).toFixed(1)}px, ${(wordMotion.translateY * scaleFactor).toFixed(1)}px) scale(${wordMotion.scale.toFixed(3)}) rotate(${wordMotion.rotateDeg.toFixed(2)}deg) skewX(${wordMotion.skewX.toFixed(2)}deg)`,
+                    filter: wordMotion.blurPx > 0.25 ? `blur(${(wordMotion.blurPx * scaleFactor).toFixed(1)}px)` : undefined,
+                    clipPath:
+                      wordMotion.clipProgress < 0.995
+                        ? `inset(0 ${((1 - wordMotion.clipProgress) * 100).toFixed(1)}% 0 0)`
                         : undefined,
-                    paintOrder: "stroke fill",
                   }}
                 >
                   {displayWord}

@@ -87,6 +87,12 @@ export interface SfxClipItem {
   duration: number;
   volume: number;
   color: string;
+  isCustom?: boolean;
+}
+
+export interface FaceTrackKeyframe {
+  time: number;
+  xNorm: number; // 0..1 normalized horizontal speaker center
 }
 
 export interface AudioEffectsConfig {
@@ -161,8 +167,11 @@ export interface StyleConfig {
   // Phase 1 Pro Studio extensions (all optional for full backward compatibility)
   layers?: Partial<Record<LineLayerKey, LayerStyleOverride>>;
   animationStyle?: AnimationStyleMode;
+  animationPreset?: string;
+  animationScope?: "line" | "word";
   lineAnimationId?: string;
   wordAnimationId?: string;
+  faceTrackKeyframes?: FaceTrackKeyframe[];
   fontWeight?: number;
   bold?: boolean;
   italic?: boolean;

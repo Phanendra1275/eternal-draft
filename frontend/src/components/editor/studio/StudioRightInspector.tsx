@@ -5,6 +5,7 @@ import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  AudioWaveform,
   Bookmark,
   Check,
   ChevronDown,
@@ -17,7 +18,6 @@ import {
   ScanFace,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trash2,
   Type,
   Upload,
@@ -108,6 +108,10 @@ const AUDIO_FX_LIST: Array<{ key: keyof AudioEffectsConfig; label: string; desc:
 
 interface StudioRightInspectorProps {
   styleConfig: StyleConfig;
+  selectedTemplateRangeLabel?: string | null;
+  isAnalyzingFace?: boolean;
+  onReanalyzeFace?: () => void;
+  onClearSelectedRange?: () => void;
   onUpdateStyle: (patch: Partial<StyleConfig>) => void;
   onApplyTemplate: (patch: Partial<StyleConfig>) => void;
   onOpenExport: () => void;
@@ -115,6 +119,10 @@ interface StudioRightInspectorProps {
 
 export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   styleConfig,
+  selectedTemplateRangeLabel = null,
+  isAnalyzingFace = false,
+  onReanalyzeFace,
+  onClearSelectedRange,
   onUpdateStyle,
   onApplyTemplate,
   onOpenExport,
@@ -333,7 +341,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
 
   return (
     <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
-      {/* Top Inspector Mode Header: glowing circular blue badge above 5 horizontal text tabs */}
+      {/* Top Inspector Mode Header: signature 30x30 rounded-lg royal-blue icon badge */}
       <div className="pt-2.5 pb-1.5 px-2 border-b border-white/[0.07] bg-[#11131A] flex flex-col gap-1.5 shrink-0">
         <div className="flex justify-center">
           {(() => {
@@ -342,12 +350,12 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
               settings: SlidersHorizontal,
               face: ScanFace,
               fonts: Type,
-              effects: Sparkles,
+              effects: AudioWaveform,
             } as const;
             const ActiveIcon = icons[activeTab];
             return (
-              <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-[0_0_18px_rgba(59,130,246,0.65)] ring-2 ring-[#3B82F6]/40">
-                <ActiveIcon className="w-4 h-4" />
+              <span className="w-[30px] h-[30px] rounded-lg bg-[#2563EB]/15 border border-[#3B82F6]/40 text-[#60A5FA] flex items-center justify-center shadow-[0_0_16px_rgba(37,99,235,0.3)]">
+                <ActiveIcon className="w-4 h-4" strokeWidth={1.75} />
               </span>
             );
           })()}
@@ -386,6 +394,23 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
         {/* TAB 1: TEMPLATES */}
         {activeTab === "templates" && (
           <>
+            {selectedTemplateRangeLabel && (
+              <div className="rounded-lg border border-[#3B82F6]/45 bg-[#2563EB]/15 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px]">
+                <span className="text-[#93C5FD] truncate">
+                  Applying to <strong className="text-white">{selectedTemplateRangeLabel}</strong>
+                </span>
+                {onClearSelectedRange && (
+                  <button
+                    type="button"
+                    onClick={onClearSelectedRange}
+                    className="text-zinc-300 hover:text-white underline shrink-0"
+                  >
+                    Whole video
+                  </button>
+                )}
+              </div>
+            )}
+
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
@@ -1254,9 +1279,24 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                   />
                 </button>
               </div>
-              <p className="text-[10.5px] text-zinc-500 leading-relaxed">
-                Smooth subject re-framing is enabled for preview. Full AI face keyframe tracking DSP ships in Phase 2.
+              <p className="text-[10.5px] text-zinc-400 leading-relaxed">
+                {audioFx.faceLock
+                  ? isAnalyzingFace
+                    ? "Analyzing speaker horizontal framing across clip..."
+                    : `Locked · ${styleConfig.faceTrackKeyframes?.length || 0} framing keyframes active for preview & MP4 export.`
+                  : "Uses Chromium FaceDetector API (with smart skin-tone fallback) to keep off-center speakers locked inside vertical frames."}
               </p>
+              {audioFx.faceLock && onReanalyzeFace && (
+                <button
+                  type="button"
+                  disabled={isAnalyzingFace}
+                  onClick={onReanalyzeFace}
+                  className="w-full h-8 rounded-lg border border-white/[0.1] bg-[#171A24] hover:bg-[#1E2230] disabled:opacity-50 text-[11px] font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition"
+                >
+                  <RotateCcw className={`w-3 h-3 ${isAnalyzingFace ? "animate-spin" : ""}`} strokeWidth={1.75} />
+                  <span>{isAnalyzingFace ? "Analyzing..." : "Re-analyze speaker"}</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -1468,7 +1508,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                 })}
               </div>
               <p className="text-[9.5px] text-zinc-500 px-0.5 pt-1">
-                Selections are saved to your project and wired for Phase 2 DSP audio rendering.
+                Live WebAudio 7-stage DSP active on preview &amp; OfflineAudioContext export.
               </p>
             </div>
           </div>
@@ -1482,7 +1522,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
           onClick={onOpenExport}
           className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold h-10 rounded-lg w-full flex items-center justify-center gap-2 transition cursor-pointer"
         >
-          <Download className="w-4 h-4" />
+          <Download className="w-[15px] h-[15px]" strokeWidth={1.75} />
           <span>Export</span>
         </button>
       </div>

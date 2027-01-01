@@ -1,4 +1,8 @@
 import {
+  computeCaptionMotion,
+  isPerLetterAnimation,
+} from "./captionAnimationMath";
+import {
   buildCaptionSegments,
   resolveTemplateForTime,
   splitSegmentIntoLines,
@@ -575,10 +579,24 @@ export function drawTemplateCaptionOverlay(
       maxCharsPerLine: style.captionSettings?.maxCharsPerLine ?? 18,
       maxLines: style.captionSettings?.maxLines ?? 2,
     }).filter((r) => r.length > 0);
-    const enterDur = (style.animationStyle === "impact" ? 0.22 : 0.34) / Math.max(0.25, speed);
-    const enterP = easeAEOut(clamp((currentTime - lineStart) / enterDur, 0, 1));
-    const slideOffset = (1 - enterP) * 14 * scaleFactor;
-    ctx.globalAlpha = exitAlpha * Math.max(0.08, enterP);
+    const mode = style.animationStyle === "impact" ? "impact" : "smooth";
+    const activePreset =
+      style.animationPreset || style.wordAnimationId || style.lineAnimationId || "appear";
+    const animScope = style.animationScope || (isPerLetterAnimation(activePreset) ? "word" : "line");
+    const isLetterMode = isPerLetterAnimation(activePreset);
+    const enterDur = Math.max(0.32, Math.min(0.68, (mode === "impact" ? 0.36 : 0.5) / Math.max(0.25, speed)));
+    const segProg = clamp((currentTime - lineStart) / enterDur, 0, 1);
+
+    const lineMotion = animScope === "word"
+      ? { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotateDeg: 0, skewX: 0, blurPx: 0, clipProgress: 1 }
+      : computeCaptionMotion({ presetId: activePreset, progress: segProg, speed: 1, mode });
+
+    ctx.save();
+    ctx.globalAlpha = exitAlpha * lineMotion.opacity;
+    ctx.translate(cx + lineMotion.translateX * scaleFactor, cy + lineMotion.translateY * scaleFactor);
+    if (lineMotion.rotateDeg) ctx.rotate((lineMotion.rotateDeg * Math.PI) / 180);
+    if (lineMotion.scale !== 1) ctx.scale(lineMotion.scale, lineMotion.scale);
+    ctx.translate(-cx, -cy);
 
     const rowMetas = rows.map((rowWords, rIdx) => {
       const layerKey: LineLayerKey = rIdx === 0 ? "line1" : rIdx === 1 ? "line2" : "line3";
@@ -608,7 +626,9 @@ export function drawTemplateCaptionOverlay(
     });
 
     const totalBlockH = rowMetas.reduce((sum, m) => sum + m.lh, 0);
-    let cursorY = cy + slideOffset - totalBlockH / 2;
+    let cursorY = cy - totalBlockH / 2;
+    let flatWordCursor = 0;
+    const totalWordCount = Math.max(1, line.length);
 
     rowMetas.forEach((m) => {
       const y = cursorY + m.lh / 2;
@@ -636,6 +656,7 @@ export function drawTemplateCaptionOverlay(
             : cx - rowW / 2;
 
       items.forEach((it) => {
+        const wIdx = flatWordCursor++;
         const midX = x + it.mw / 2;
         const fill = it.w.emphasized ? m.ls.highlightColor : m.ls.textColor;
         const hasPill =
@@ -648,24 +669,75 @@ export function drawTemplateCaptionOverlay(
           ctx.fill();
           ctx.restore();
         }
-        drawStyledText(ctx, it.txt, midX, y, {
-          font: m.fam,
-          sizePx: m.fs,
-          weight: String(m.ls.fontWeight || 800),
-          italic: Boolean(m.ls.italic),
-          fill,
-          glowColor: m.ls.glowColor,
-          glowBlur: (m.ls.glowSpread ?? 0) * scaleFactor,
-          glowAlpha: m.ls.glowOpacity ?? 0.35,
-          shadowOffsetY: (m.ls.shadowLength ?? 4) * scaleFactor,
-          shadowBlur: (m.ls.shadowSoftness ?? 12) * scaleFactor,
-          shadowAlpha: m.ls.shadowOpacity ?? 0.78,
-          letterSpacingPx: (m.ls.letterSpacing ?? 0) * scaleFactor,
-          shinePhase: m.ls.shineEnabled ? shinePhase : undefined,
-          shineColor: m.ls.shineEnabled ? "#FFFFFF" : undefined,
-          strokeColor: style.strokeWidth > 0 ? style.strokeColor || "#000000" : undefined,
-          strokeWidth: style.strokeWidth > 0 ? style.strokeWidth * 0.9 * scaleFactor : 0,
-        });
+        if (isLetterMode) {
+          const chars = splitGraphemes(it.txt);
+          let chX = x;
+          chars.forEach((ch, cIdx) => {
+            const cw = ctx.measureText(ch).width;
+            const cm = computeCaptionMotion({
+              presetId: activePreset,
+              progress: segProg,
+              charIndex: wIdx * 4 + cIdx,
+              charCount: Math.max(chars.length, totalWordCount * 4),
+              speed: 1,
+              mode,
+            });
+            drawStyledText(ctx, ch, chX + cw / 2 + cm.translateX * scaleFactor, y + cm.translateY * scaleFactor, {
+              font: m.fam,
+              sizePx: m.fs,
+              weight: String(m.ls.fontWeight || 800),
+              italic: Boolean(m.ls.italic),
+              fill,
+              glowColor: m.ls.glowColor,
+              glowBlur: (m.ls.glowSpread ?? 0) * scaleFactor,
+              glowAlpha: m.ls.glowOpacity ?? 0.35,
+              shadowOffsetY: (m.ls.shadowLength ?? 4) * scaleFactor,
+              shadowBlur: (m.ls.shadowSoftness ?? 12) * scaleFactor,
+              shadowAlpha: m.ls.shadowOpacity ?? 0.78,
+              scaleX: cm.scale,
+              scaleY: cm.scale,
+              rotateRad: (cm.rotateDeg * Math.PI) / 180,
+              alpha: cm.opacity,
+              blurPx: cm.blurPx * scaleFactor,
+            });
+            chX += cw;
+          });
+        } else {
+          const wm = animScope === "word"
+            ? computeCaptionMotion({
+                presetId: activePreset,
+                progress: segProg,
+                wordIndex: wIdx,
+                wordCount: totalWordCount,
+                speed: 1,
+                mode,
+              })
+            : { opacity: 1, translateX: 0, translateY: 0, scale: 1, rotateDeg: 0, skewX: 0, blurPx: 0, clipProgress: 1 };
+          drawStyledText(ctx, it.txt, midX + wm.translateX * scaleFactor, y + wm.translateY * scaleFactor, {
+            font: m.fam,
+            sizePx: m.fs,
+            weight: String(m.ls.fontWeight || 800),
+            italic: Boolean(m.ls.italic),
+            fill,
+            glowColor: m.ls.glowColor,
+            glowBlur: (m.ls.glowSpread ?? 0) * scaleFactor,
+            glowAlpha: m.ls.glowOpacity ?? 0.35,
+            shadowOffsetY: (m.ls.shadowLength ?? 4) * scaleFactor,
+            shadowBlur: (m.ls.shadowSoftness ?? 12) * scaleFactor,
+            shadowAlpha: m.ls.shadowOpacity ?? 0.78,
+            letterSpacingPx: (m.ls.letterSpacing ?? 0) * scaleFactor,
+            shinePhase: m.ls.shineEnabled ? shinePhase : undefined,
+            shineColor: m.ls.shineEnabled ? "#FFFFFF" : undefined,
+            strokeColor: style.strokeWidth > 0 ? style.strokeColor || "#000000" : undefined,
+            strokeWidth: style.strokeWidth > 0 ? style.strokeWidth * 0.9 * scaleFactor : 0,
+            scaleX: wm.scale,
+            scaleY: wm.scale,
+            rotateRad: (wm.rotateDeg * Math.PI) / 180,
+            alpha: wm.opacity,
+            blurPx: wm.blurPx * scaleFactor,
+            clipRevealFrac: wm.clipProgress < 0.995 ? wm.clipProgress : undefined,
+          });
+        }
         if (m.ls.underline) {
           ctx.save();
           ctx.strokeStyle = fill;
@@ -681,6 +753,7 @@ export function drawTemplateCaptionOverlay(
       cursorY += m.lh;
     });
 
+    ctx.restore();
     ctx.restore();
     return;
   }

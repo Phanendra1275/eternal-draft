@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ChevronLeft,
+  ArrowLeft,
   Play,
   Plus,
   Search,
@@ -13,41 +13,157 @@ import {
 } from "lucide-react";
 import {
   AnimationScope,
+  computeCaptionMotion,
   getAnimationName,
   STUDIO_ANIMATIONS,
-} from "@/lib/studioAnimations";
+} from "@/lib/captionAnimationMath";
 import {
+  BUILTIN_SFX_LIBRARY,
+  getAllSfxItems,
+  getClipWaveformBars,
+  hydrateCustomSfx,
+  importCustomSfxFile,
   playSfxPreview,
-  registerCustomSfxFile,
   SFX_FOLDERS,
-  SFX_LIBRARY,
   SfxItemMeta,
-} from "@/lib/studioSfx";
+} from "@/lib/sfxEngine";
 
 interface StudioContextDrawerProps {
   mode: "animations" | "sounds";
-  lineAnimationId: string;
-  wordAnimationId: string;
+  animationPreset: string;
+  animationScope: AnimationScope;
+  animationStyle: "smooth" | "impact";
+  animationSpeed: number;
   onSelectAnimation: (scope: AnimationScope, id: string) => void;
-  onAddSfxClip: (item: SfxItemMeta, track: 1 | 2, color: string) => void;
+  onAddSfxClip: (item: SfxItemMeta, color: string) => void;
   onCloseSounds: () => void;
 }
 
+/**
+ * Live mini-preview card that executes the exact shared `computeCaptionMotion` math
+ * on hover (and loops gently on the currently active preset!).
+ */
+const AnimationPreviewCard: React.FC<{
+  id: string;
+  name: string;
+  perLetter?: boolean;
+  selected: boolean;
+  mode: "smooth" | "impact";
+  speed: number;
+  onSelect: () => void;
+}> = ({ id, name, perLetter, selected, mode, speed, onSelect }) => {
+  const [hovered, setHovered] = useState(false);
+  const [progress, setProgress] = useState(1);
+  const rafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const animate = hovered || selected;
+    if (!animate) {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      setProgress(1);
+      return;
+    }
+    const start = performance.now();
+    const cycleMs = 1550;
+    const tick = (now: number) => {
+      const elapsed = (now - start) % cycleMs;
+      const p = Math.min(1, elapsed / 680);
+      setProgress(p);
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    };
+  }, [hovered, selected]);
+
+  const word = "Animation";
+  const chars = word.split("");
+  const gMotion = perLetter
+    ? null
+    : computeCaptionMotion({ presetId: id, progress, speed, mode });
+
+  return (
+    <button
+      type="button"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={onSelect}
+      className={`rounded-lg border p-2 text-center cursor-pointer transition flex flex-col gap-1.5 ${
+        selected
+          ? "border-[#3B82F6] bg-[#1A2236] ring-1 ring-[#3B82F6]/40"
+          : "border-white/[0.06] bg-[#171A24] hover:border-white/20"
+      }`}
+    >
+      <div className="h-14 rounded-md bg-[#0D0F15] flex items-center justify-center px-1 overflow-hidden">
+        {perLetter ? (
+          <span className="text-xs font-bold text-white tracking-tight inline-flex">
+            {chars.map((ch, i) => {
+              const cm = computeCaptionMotion({
+                presetId: id,
+                progress,
+                charIndex: i,
+                charCount: chars.length,
+                speed,
+                mode,
+              });
+              return (
+                <span
+                  key={i}
+                  style={{
+                    display: "inline-block",
+                    opacity: cm.opacity,
+                    transform: `translate(${(cm.translateX * 0.25).toFixed(1)}px, ${(cm.translateY * 0.25).toFixed(1)}px) scale(${cm.scale.toFixed(2)}) rotate(${cm.rotateDeg.toFixed(1)}deg) skewX(${cm.skewX.toFixed(1)}deg)`,
+                    filter: cm.blurPx > 0.4 ? `blur(${(cm.blurPx * 0.3).toFixed(1)}px)` : undefined,
+                  }}
+                >
+                  {ch}
+                </span>
+              );
+            })}
+          </span>
+        ) : (
+          <span
+            className="text-xs font-bold text-white tracking-tight inline-block"
+            style={{
+              opacity: gMotion!.opacity,
+              transform: `translate(${(gMotion!.translateX * 0.25).toFixed(1)}px, ${(gMotion!.translateY * 0.25).toFixed(1)}px) scale(${gMotion!.scale.toFixed(2)}) rotate(${gMotion!.rotateDeg.toFixed(1)}deg) skewX(${gMotion!.skewX.toFixed(1)}deg)`,
+              filter: gMotion!.blurPx > 0.4 ? `blur(${(gMotion!.blurPx * 0.3).toFixed(1)}px)` : undefined,
+              clipPath:
+                gMotion!.clipProgress < 0.99
+                  ? `inset(0 ${((1 - gMotion!.clipProgress) * 100).toFixed(0)}% 0 0)`
+                  : undefined,
+            }}
+          >
+            {word}
+          </span>
+        )}
+      </div>
+      <span className="text-[10.5px] font-medium text-zinc-300 truncate">{name}</span>
+    </button>
+  );
+};
+
 export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
   mode,
-  lineAnimationId,
-  wordAnimationId,
+  animationPreset,
+  animationScope,
+  animationStyle,
+  animationSpeed,
   onSelectAnimation,
   onAddSfxClip,
   onCloseSounds,
 }) => {
   const sfxUploadRef = useRef<HTMLInputElement | null>(null);
-  const [animScope, setAnimScope] = useState<AnimationScope>("word");
+  const lastHoverPlayRef = useRef<number>(0);
+
+  const [scopeTab, setScopeTab] = useState<AnimationScope>(animationScope);
   const [animSearch, setAnimSearch] = useState("");
-  const [hoveredAnimId, setHoveredAnimId] = useState<string | null>(null);
 
   const [sfxSearch, setSfxSearch] = useState("");
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [previewSound, setPreviewSound] = useState<SfxItemMeta | null>(null);
+  const [sfxVersion, setSfxVersion] = useState(0);
   const [favSfxIds, setFavSfxIds] = useState<string[]>(() => {
     if (typeof window === "undefined") return [];
     try {
@@ -57,8 +173,10 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
       return [];
     }
   });
-  const [previewSound, setPreviewSound] = useState<SfxItemMeta | null>(null);
-  const [, bumpTick] = useState(0);
+
+  useEffect(() => {
+    hydrateCustomSfx().then(() => setSfxVersion((v) => v + 1));
+  }, []);
 
   const toggleFav = (id: string) => {
     setFavSfxIds((prev) => {
@@ -72,13 +190,18 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
     });
   };
 
+  const allSfx = useMemo(() => {
+    void sfxVersion;
+    return getAllSfxItems();
+  }, [sfxVersion]);
+
   const filteredAnims = useMemo(() => {
     const q = animSearch.trim().toLowerCase();
     return STUDIO_ANIMATIONS.filter((a) => {
       if (q) return a.name.toLowerCase().includes(q) || a.group.toLowerCase().includes(q);
-      return a.scope === animScope;
+      return a.scope === scopeTab;
     });
-  }, [animScope, animSearch]);
+  }, [scopeTab, animSearch]);
 
   const animGroups = useMemo(() => {
     const map = new Map<string, typeof filteredAnims>();
@@ -90,62 +213,67 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
     return Array.from(map.entries());
   }, [filteredAnims]);
 
-  const activeAnimId = animScope === "line" ? lineAnimationId : wordAnimationId;
-
   const filteredSfxItems = useMemo(() => {
     const q = sfxSearch.trim().toLowerCase();
     if (q) {
-      return SFX_LIBRARY.filter(
+      return allSfx.filter(
         (it) => it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q)
       );
     }
     if (!openFolderId) return [];
     if (openFolderId === "favourites") {
-      return SFX_LIBRARY.filter((it) => favSfxIds.includes(it.id) || it.category === "favourites");
+      return allSfx.filter((it) => favSfxIds.includes(it.id) || it.isCustom);
     }
-    return SFX_LIBRARY.filter((it) => it.category === openFolderId);
-  }, [sfxSearch, openFolderId, favSfxIds]);
+    return allSfx.filter((it) => it.category === openFolderId);
+  }, [sfxSearch, openFolderId, favSfxIds, allSfx]);
 
-  const handleImportSfx = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportSfx = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    const item = registerCustomSfxFile(file);
+    try {
+      const item = await importCustomSfxFile(file);
+      setSfxVersion((v) => v + 1);
+      setPreviewSound(item);
+      setOpenFolderId("favourites");
+      void playSfxPreview(item, 0.75);
+      onAddSfxClip(item, "#2563EB");
+    } catch {
+      // ignore corrupt file
+    }
+  };
+
+  const triggerHoverPreview = (item: SfxItemMeta) => {
     setPreviewSound(item);
-    playSfxPreview(item);
-    setOpenFolderId("favourites");
-    bumpTick((t) => t + 1);
+    const now = performance.now();
+    if (now - lastHoverPlayRef.current > 240) {
+      lastHoverPlayRef.current = now;
+      void playSfxPreview(item, 0.55);
+    }
   };
 
   if (mode === "sounds") {
     const currentFolder = SFX_FOLDERS.find((f) => f.id === openFolderId) ?? null;
     const showList = Boolean(openFolderId || sfxSearch.trim());
+    const previewBars = previewSound ? getClipWaveformBars(previewSound.seed, 28) : [];
 
     return (
       <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
         <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
-            {openFolderId && !sfxSearch.trim() && (
-              <button
-                type="button"
-                onClick={() => setOpenFolderId(null)}
-                className="w-6 h-6 rounded hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-            )}
-            <span className="text-[13px] font-semibold text-white">
-              {currentFolder && !sfxSearch.trim() ? currentFolder.name : "Sounds"}
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[13px] font-semibold text-white">Sounds</span>
+            <span className="text-[11px] font-mono text-zinc-500">
+              {allSfx.length || BUILTIN_SFX_LIBRARY.length}
             </span>
-            <span className="text-[11px] font-mono text-zinc-500">96</span>
           </div>
           <button
             type="button"
             onClick={onCloseSounds}
-            title="Switch back to Animations"
-            className="w-6 h-6 rounded hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+            title="Close Sounds and return to Animations"
+            aria-label="Close Sounds"
+            className="w-6 h-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-3.5 h-3.5" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -154,82 +282,92 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
           <div className="rounded-xl border border-white/[0.06] bg-[#171A24] p-2.5 flex items-center gap-2.5">
             <button
               type="button"
-              onClick={() => previewSound && playSfxPreview(previewSound)}
+              onClick={() => previewSound && void playSfxPreview(previewSound, 0.78)}
               className="w-8 h-8 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 transition"
-              title="Preview sound"
+              title="Play preview"
             >
-              <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
+              <Play className="w-3.5 h-3.5 fill-current ml-0.5" strokeWidth={1.75} />
             </button>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 space-y-1">
               <div className="text-[11px] font-semibold text-white truncate">
                 {previewSound ? previewSound.name : "Pick a sound"}
               </div>
-              <div className="text-[9px] text-zinc-400 truncate">
-                {previewSound
-                  ? `${previewSound.duration}s · Click + to place on timeline`
-                  : "Hover or tap a name to hear it"}
-              </div>
+              {previewSound ? (
+                <div className="flex items-center gap-[2px] h-3">
+                  {previewBars.map((h, i) => (
+                    <span
+                      key={i}
+                      style={{ height: `${h}%` }}
+                      className="flex-1 rounded-full bg-[#38BDF8]/80"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <div className="text-[9.5px] text-zinc-400 truncate">
+                  Hover or tap a name to hear it
+                </div>
+              )}
             </div>
           </div>
 
           <div className="flex items-center gap-1.5">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-3 h-3 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
               <input
                 value={sfxSearch}
                 onChange={(e) => setSfxSearch(e.target.value)}
                 placeholder="Search"
-                className="w-full h-8 rounded-lg border border-white/[0.09] bg-[#0B0D12] pl-7 pr-2 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#2563EB]"
+                className="w-full h-8 rounded-lg border border-white/[0.08] bg-[#171A24] pl-8 pr-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
             <button
               type="button"
               onClick={() => sfxUploadRef.current?.click()}
-              className="h-8 px-2.5 rounded-lg border border-white/[0.1] bg-[#151924] hover:bg-[#1E2536] text-[11px] font-medium text-zinc-200 flex items-center gap-1 shrink-0 transition"
+              className="h-8 px-2.5 rounded-lg border border-white/[0.08] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 shrink-0 transition"
             >
-              <Upload className="w-3 h-3" />
-              Import
+              <Upload className="w-3 h-3" strokeWidth={1.75} />
+              <span>Import</span>
             </button>
             <input
               ref={sfxUploadRef}
               type="file"
-              accept="audio/*"
+              accept=".mp3,.wav,.ogg,.m4a,.aac,audio/*"
               onChange={handleImportSfx}
               className="hidden"
             />
           </div>
         </div>
 
-        {/* Folder Grid or Item List */}
+        {/* Folder Grid (Authentic macOS Folder-Tab Silhouette) or Drill-Down List */}
         <div className="flex-1 min-h-0 overflow-y-auto p-2.5">
           {!showList ? (
             <div className="grid grid-cols-2 gap-2.5">
               {SFX_FOLDERS.map((folder) => {
                 const count =
                   folder.id === "favourites"
-                    ? favSfxIds.length
-                    : SFX_LIBRARY.filter((it) => it.category === folder.id).length;
+                    ? allSfx.filter((it) => favSfxIds.includes(it.id) || it.isCustom).length
+                    : allSfx.filter((it) => it.category === folder.id).length;
                 return (
                   <button
                     key={folder.id}
                     type="button"
                     onClick={() => setOpenFolderId(folder.id)}
-                    className="group relative text-left pt-2 transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
+                    className="group flex flex-col items-start text-left transition-all hover:brightness-110 active:scale-[0.98]"
                   >
-                    {/* Folder Tab */}
+                    {/* Raised Top-Left macOS Folder Tab Lip */}
                     <div
                       style={{ backgroundColor: folder.tabColor }}
-                      className="w-11 h-2.5 rounded-t-md ml-0.5 opacity-95"
+                      className="w-[42%] h-2.5 rounded-t-md"
                     />
-                    {/* Folder Body */}
+                    {/* Main Rounded Folder Body */}
                     <div
                       style={{ background: folder.gradient, color: folder.textColor }}
-                      className="h-[68px] rounded-b-xl rounded-tr-xl px-2.5 pb-2 flex flex-col justify-end shadow-lg"
+                      className="w-full h-[78px] rounded-xl rounded-tl-none p-3 flex flex-col justify-end shadow-md"
                     >
-                      <div className="text-[11px] font-bold leading-tight truncate">
+                      <div className="text-[12px] font-bold leading-tight truncate">
                         {folder.name}
                       </div>
-                      <div className="text-[9px] opacity-85 font-medium">
+                      <div className="text-[9.5px] opacity-85 font-medium mt-0.5">
                         {count} {count === 1 ? "sound" : "sounds"}
                       </div>
                     </div>
@@ -238,63 +376,78 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
               })}
             </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
+              {openFolderId && !sfxSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => setOpenFolderId(null)}
+                  className="w-full h-7 px-2 rounded-md bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-300 flex items-center gap-1.5 transition"
+                >
+                  <ArrowLeft className="w-3 h-3" strokeWidth={1.75} />
+                  <span>All Folders</span>
+                  <span className="text-zinc-500">·</span>
+                  <span className="text-white font-semibold truncate">
+                    {currentFolder?.name} ({filteredSfxItems.length})
+                  </span>
+                </button>
+              )}
+
               {filteredSfxItems.length === 0 ? (
                 <p className="text-[11px] text-zinc-500 py-8 text-center">No sounds found.</p>
               ) : (
-                filteredSfxItems.map((item) => {
-                  const folderMeta = SFX_FOLDERS.find((f) => f.id === item.category);
-                  const clipColor = folderMeta?.clipColor ?? "#2563EB";
-                  const isFav = favSfxIds.includes(item.id);
-                  return (
-                    <div
-                      key={item.id}
-                      onMouseEnter={() => {
-                        setPreviewSound(item);
-                      }}
-                      onClick={() => {
-                        setPreviewSound(item);
-                        playSfxPreview(item);
-                      }}
-                      className="group rounded-lg border border-white/[0.06] bg-[#12151E] hover:border-white/[0.16] px-2.5 py-2 flex items-center gap-2 cursor-pointer transition"
-                    >
-                      <Volume2 className="w-3.5 h-3.5 shrink-0" style={{ color: clipColor }} />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[11px] font-medium text-white truncate">
-                          {item.name}
+                <div className="space-y-1">
+                  {filteredSfxItems.map((item) => {
+                    const folderMeta = SFX_FOLDERS.find((f) => f.id === item.category);
+                    const clipColor = folderMeta?.clipColor ?? "#2563EB";
+                    const isFav = favSfxIds.includes(item.id);
+                    return (
+                      <div
+                        key={item.id}
+                        draggable
+                        onMouseEnter={() => triggerHoverPreview(item)}
+                        onClick={() => {
+                          setPreviewSound(item);
+                          void playSfxPreview(item, 0.78);
+                        }}
+                        className="group rounded-lg border border-white/[0.06] bg-[#171A24] hover:border-white/[0.16] px-2 py-2 flex items-center gap-2 cursor-pointer transition"
+                      >
+                        <Volume2 className="w-3.5 h-3.5 shrink-0" style={{ color: clipColor }} strokeWidth={1.75} />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[11px] font-medium text-white truncate">
+                            {item.name}
+                          </div>
+                          <div className="text-[9px] font-mono text-zinc-500">
+                            {item.duration}s{item.isCustom ? " · Imported" : ""}
+                          </div>
                         </div>
-                        <div className="text-[9px] font-mono text-zinc-500">
-                          {item.duration}s
-                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFav(item.id);
+                          }}
+                          aria-label="Toggle favourite"
+                          className={`p-1 rounded hover:bg-white/10 transition ${
+                            isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-200"
+                          }`}
+                        >
+                          <Star className={`w-3 h-3 ${isFav ? "fill-current" : ""}`} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onAddSfxClip(item, clipColor);
+                          }}
+                          title="Add to SFX timeline at playhead"
+                          className="w-6 h-6 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 transition"
+                        >
+                          <Plus className="w-3.5 h-3.5" strokeWidth={2} />
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFav(item.id);
-                        }}
-                        className={`p-1 rounded hover:bg-white/10 transition ${
-                          isFav ? "text-amber-400" : "text-zinc-500 hover:text-zinc-200"
-                        }`}
-                        title="Favourite"
-                      >
-                        <Star className={`w-3 h-3 ${isFav ? "fill-current" : ""}`} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onAddSfxClip(item, 1, clipColor);
-                        }}
-                        className="h-5 px-1.5 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-[9px] font-bold text-white flex items-center gap-0.5 shrink-0"
-                        title="Add to SFX 1 at playhead"
-                      >
-                        <Plus className="w-2.5 h-2.5" />
-                        S1
-                      </button>
-                    </div>
-                  );
-                })
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
@@ -307,8 +460,8 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
     <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
       <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
         <span className="text-[13px] font-semibold text-white">Animations</span>
-        <span className="text-[11px] font-medium text-zinc-400 truncate">
-          {getAnimationName(activeAnimId)}
+        <span className="text-[11px] font-medium text-[#60A5FA] truncate">
+          {getAnimationName(animationPreset)}
         </span>
       </div>
 
@@ -319,9 +472,9 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
             <button
               key={sc}
               type="button"
-              onClick={() => setAnimScope(sc)}
+              onClick={() => setScopeTab(sc)}
               className={`h-7 rounded-md text-xs font-medium capitalize transition ${
-                animScope === sc
+                scopeTab === sc
                   ? "bg-[#2563EB] text-white"
                   : "text-zinc-400 hover:text-white"
               }`}
@@ -332,12 +485,12 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
         </div>
 
         <div className="relative">
-          <Search className="w-3 h-3 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
           <input
             value={animSearch}
             onChange={(e) => setAnimSearch(e.target.value)}
             placeholder={`Search ${STUDIO_ANIMATIONS.length} animations`}
-            className="w-full h-8 rounded-lg border border-white/[0.07] bg-[#171A24] pl-7 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
+            className="w-full h-8 rounded-lg border border-white/[0.07] bg-[#171A24] pl-8 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
           />
         </div>
       </div>
@@ -346,55 +499,21 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
         {animGroups.map(([groupTitle, items]) => (
           <div key={groupTitle} className="space-y-2">
             <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500 px-0.5">
-              {groupTitle}
+              {groupTitle} ({items.length})
             </div>
             <div className="grid grid-cols-2 gap-2">
-              {items.map((anim) => {
-                const selected =
-                  anim.scope === "line"
-                    ? lineAnimationId === anim.id
-                    : wordAnimationId === anim.id;
-                const isHov = hoveredAnimId === anim.id;
-                return (
-                  <button
-                    key={anim.id}
-                    type="button"
-                    onMouseEnter={() => setHoveredAnimId(anim.id)}
-                    onMouseLeave={() => setHoveredAnimId(null)}
-                    onClick={() => onSelectAnimation(anim.scope, anim.id)}
-                    className={`rounded-lg border p-2 text-center cursor-pointer transition flex flex-col gap-1.5 ${
-                      selected
-                        ? "border-[#3B82F6] bg-[#1A2236]"
-                        : "border-white/[0.06] bg-[#171A24] hover:border-white/20"
-                    }`}
-                  >
-                    <div className="h-14 rounded-md bg-[#0B0D13] flex items-center justify-center px-1 overflow-hidden">
-                      <span
-                        className={`text-xs font-bold text-white tracking-tight transition-all duration-300 ${
-                          isHov
-                            ? anim.id.includes("drop")
-                              ? "translate-y-1.5 scale-105"
-                              : anim.id.includes("rise")
-                                ? "-translate-y-1.5"
-                                : anim.id.includes("flip") || anim.id.includes("tilt")
-                                  ? "-rotate-6 scale-105"
-                                  : anim.id.includes("pop") || anim.id.includes("punch") || anim.id.includes("bounce")
-                                    ? "scale-125 text-[#38BDF8]"
-                                    : anim.id.includes("glow") || anim.id.includes("flash")
-                                      ? "drop-shadow-[0_0_8px_rgba(56,189,248,0.9)]"
-                                      : "scale-110"
-                            : ""
-                        }`}
-                      >
-                        Animation
-                      </span>
-                    </div>
-                    <div className="text-[10.5px] font-medium text-zinc-300 truncate">
-                      {anim.name}
-                    </div>
-                  </button>
-                );
-              })}
+              {items.map((anim) => (
+                <AnimationPreviewCard
+                  key={anim.id}
+                  id={anim.id}
+                  name={anim.name}
+                  perLetter={anim.perLetter}
+                  selected={animationPreset === anim.id}
+                  mode={animationStyle}
+                  speed={animationSpeed}
+                  onSelect={() => onSelectAnimation(anim.scope, anim.id)}
+                />
+              ))}
             </div>
           </div>
         ))}

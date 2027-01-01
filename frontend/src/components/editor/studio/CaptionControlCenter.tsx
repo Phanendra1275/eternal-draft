@@ -4,15 +4,17 @@ import React, { useMemo, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
+  Ban,
+  Check,
   ChevronDown,
   ChevronUp,
   Eye,
   EyeOff,
-  FileUp,
+  FileText,
   GripVertical,
+  Info,
   Minus,
   Plus,
-  RefreshCw,
   RotateCcw,
   Scissors,
   Search,
@@ -428,7 +430,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                 onClick={() => fileInputRef.current?.click()}
                 className="w-full h-8 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-xs text-zinc-300 flex items-center justify-center gap-2 transition"
               >
-                <FileUp className="w-3.5 h-3.5 text-zinc-400" />
+                <FileText className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                 <span>Import Captions</span>
               </button>
             ) : (
@@ -437,7 +439,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                 onClick={() => onSetImportantKeys(generateImportantLineKeys(segments))}
                 className="w-full h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-medium text-white flex items-center justify-center gap-2 transition"
               >
-                <Sparkles className="w-3.5 h-3.5" />
+                <Sparkles className="w-3.5 h-3.5" strokeWidth={1.75} />
                 <span>Generate Important Captions</span>
               </button>
             )}
@@ -648,8 +650,9 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                   </div>
                 </div>
               ))}
-              <p className="text-[10px] text-zinc-500 leading-snug">
-                Rebuilds every caption from the word timings; manual text edits are preserved.
+              <p className="text-[10px] text-zinc-500 leading-snug flex items-start gap-1.5">
+                <Info className="w-3 h-3 shrink-0 mt-0.5 text-zinc-400" strokeWidth={1.75} />
+                <span>Rebuilds every caption from the word timings; manual text edits are replaced.</span>
               </p>
               <button
                 type="button"
@@ -666,44 +669,51 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
             </div>
 
             <div className="pt-3 border-t border-white/[0.07] space-y-2.5">
-              <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <div className="text-[12px] font-semibold text-white">Auto emphasize</div>
                   <div className="text-[10px] text-zinc-400">
                     Marks the important words; your own marks always win.
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={pendingSettings.autoEmphasize}
-                  onChange={(e) => {
-                    const next = { ...pendingSettings, autoEmphasize: e.target.checked };
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={pendingSettings.autoEmphasize}
+                  onClick={() => {
+                    const next = { ...pendingSettings, autoEmphasize: !pendingSettings.autoEmphasize };
                     setPendingSettings(next);
                     onUpdateCaptionSettings(next);
                   }}
-                  className="mt-0.5 w-4 h-4 accent-[#2563EB] rounded shrink-0"
-                />
-              </label>
+                  className={`mt-0.5 w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition ${
+                    pendingSettings.autoEmphasize
+                      ? "bg-[#2563EB] border-[#3B82F6] text-white"
+                      : "bg-[#171A24] border-white/20 text-transparent"
+                  }`}
+                >
+                  <Check className="w-3 h-3" strokeWidth={2.5} />
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => onUpdateWordsWithUndo(autoEmphasizeWords(words))}
-                className="w-full h-9 rounded-lg border border-white/[0.1] bg-[#0B0D12] hover:bg-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition"
+                className="w-full h-9 rounded-lg border border-white/[0.08] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center justify-center gap-1.5 transition"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
                 Regenerate from current captions
               </button>
             </div>
 
-            <div className="pt-3 border-t border-white/[0.07] space-y-1.5">
-              <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400 mb-1">
+            <div className="pt-3 border-t border-white/[0.07] space-y-1">
+              <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500 mb-1">
                 ACTIONS
               </div>
               <button
                 type="button"
                 onClick={() => onUpdateWordsWithUndo(removePunctuationFromWords(words))}
-                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11px] text-zinc-200 flex items-center gap-2 transition"
+                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11.5px] text-zinc-200 flex items-center gap-2 transition"
               >
-                <Scissors className="w-3.5 h-3.5 text-zinc-400" />
+                <Ban className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                 Remove punctuation
               </button>
               <button
@@ -711,47 +721,52 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                 onClick={() =>
                   onUpdateWordsWithUndo(words.map((w) => ({ ...w, emphasized: false })))
                 }
-                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11px] text-zinc-200 flex items-center gap-2 transition"
+                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11.5px] text-zinc-200 flex items-center gap-2 transition"
               >
-                <Sparkles className="w-3.5 h-3.5 text-zinc-400" />
+                <Ban className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                 Remove emphasis
               </button>
               <button
                 type="button"
                 onClick={onAddLine}
-                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11px] text-zinc-200 flex items-center gap-2 transition"
+                className="w-full h-8 px-2.5 rounded-lg hover:bg-white/[0.06] text-[11.5px] text-zinc-200 flex items-center gap-2 transition"
               >
-                <Plus className="w-3.5 h-3.5 text-zinc-400" />
+                <Plus className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.75} />
                 Add line
               </button>
             </div>
 
             <div className="pt-3 border-t border-white/[0.07] space-y-2">
-              <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">
+              <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">
                 TIMING
               </div>
-              <label className="flex items-center justify-between gap-2 cursor-pointer">
+              <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="text-[12px] font-medium text-zinc-200">Close gaps</div>
                   <div className="text-[10px] text-zinc-500">
                     Extends short gaps &lt; 0.5s between lines
                   </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={pendingSettings.closeGaps}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
+                <button
+                  type="button"
+                  role="checkbox"
+                  aria-checked={pendingSettings.closeGaps}
+                  onClick={() => {
+                    const checked = !pendingSettings.closeGaps;
                     const next = { ...pendingSettings, closeGaps: checked };
                     setPendingSettings(next);
                     onUpdateCaptionSettings(next);
-                    if (checked) {
-                      onUpdateWordsWithUndo(closeShortGaps(words, 0.5));
-                    }
+                    if (checked) onUpdateWordsWithUndo(closeShortGaps(words, 0.5));
                   }}
-                  className="w-4 h-4 accent-[#2563EB] rounded shrink-0"
-                />
-              </label>
+                  className={`w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 transition ${
+                    pendingSettings.closeGaps
+                      ? "bg-[#2563EB] border-[#3B82F6] text-white"
+                      : "bg-[#171A24] border-white/20 text-transparent"
+                  }`}
+                >
+                  <Check className="w-3 h-3" strokeWidth={2.5} />
+                </button>
+              </div>
             </div>
           </div>
         )}
@@ -915,7 +930,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               onClick={() => onTranslateCaptions(translateTarget)}
               className="w-full h-10 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-[12px] font-semibold text-white flex items-center justify-center gap-2 transition shadow-[0_0_16px_rgba(37,99,235,0.35)]"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isTranslating ? "animate-spin" : ""}`} />
+              <RotateCcw className={`w-3.5 h-3.5 ${isTranslating ? "animate-spin" : ""}`} strokeWidth={1.75} />
               <span>{isTranslating ? "Translating..." : "Translate captions"}</span>
             </button>
 
