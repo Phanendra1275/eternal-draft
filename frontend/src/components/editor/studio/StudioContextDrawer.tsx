@@ -122,8 +122,8 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
     const showList = Boolean(openFolderId || sfxSearch.trim());
 
     return (
-      <aside className="w-full xl:w-[260px] shrink-0 h-full border-r border-white/[0.07] bg-[#0F1219] flex flex-col overflow-hidden">
-        <div className="h-11 px-3 border-b border-white/[0.07] bg-[#0B0D12] flex items-center justify-between shrink-0">
+      <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
+        <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2">
             {openFolderId && !sfxSearch.trim() && (
               <button
@@ -134,10 +134,10 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
             )}
-            <span className="text-[13px] font-bold text-white">
+            <span className="text-[13px] font-semibold text-white">
               {currentFolder && !sfxSearch.trim() ? currentFolder.name : "Sounds"}
             </span>
-            <span className="text-[11px] font-mono text-zinc-500">{SFX_LIBRARY.length}</span>
+            <span className="text-[11px] font-mono text-zinc-500">96</span>
           </div>
           <button
             type="button"
@@ -151,11 +151,11 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
 
         <div className="p-2.5 space-y-2.5 shrink-0 border-b border-white/[0.06]">
           {/* Preview Bar */}
-          <div className="rounded-xl border border-white/[0.08] bg-[#12151E] p-2.5 flex items-center gap-2.5">
+          <div className="rounded-xl border border-white/[0.06] bg-[#171A24] p-2.5 flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => previewSound && playSfxPreview(previewSound)}
-              className="w-8 h-8 rounded-full bg-[#1E3A8A] hover:bg-[#2563EB] text-[#93C5FD] hover:text-white flex items-center justify-center shrink-0 transition"
+              className="w-8 h-8 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 transition"
               title="Preview sound"
             >
               <Play className="w-3.5 h-3.5 fill-current ml-0.5" />
@@ -304,25 +304,25 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
   }
 
   return (
-    <aside className="w-full xl:w-[260px] shrink-0 h-full border-r border-white/[0.07] bg-[#0F1219] flex flex-col overflow-hidden">
-      <div className="h-11 px-3 border-b border-white/[0.07] bg-[#0B0D12] flex items-center justify-between shrink-0">
-        <span className="text-[13px] font-bold text-white">Animations</span>
-        <span className="text-[11px] font-semibold text-[#38BDF8] truncate">
+    <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
+      <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
+        <span className="text-[13px] font-semibold text-white">Animations</span>
+        <span className="text-[11px] font-medium text-zinc-400 truncate">
           {getAnimationName(activeAnimId)}
         </span>
       </div>
 
-      <div className="p-2.5 space-y-2.5 shrink-0 border-b border-white/[0.06]">
+      <div className="p-2.5 space-y-2 shrink-0 border-b border-white/[0.06]">
         {/* Line | Word Switch */}
-        <div className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#12151E] p-0.5 gap-0.5">
+        <div className="grid grid-cols-2 rounded-lg border border-white/[0.06] bg-[#171A24] p-0.5 gap-0.5">
           {(["line", "word"] as const).map((sc) => (
             <button
               key={sc}
               type="button"
               onClick={() => setAnimScope(sc)}
-              className={`h-8 rounded-md text-[11px] font-semibold capitalize transition ${
+              className={`h-7 rounded-md text-xs font-medium capitalize transition ${
                 animScope === sc
-                  ? "bg-[#2563EB] text-white shadow-sm"
+                  ? "bg-[#2563EB] text-white"
                   : "text-zinc-400 hover:text-white"
               }`}
             >
@@ -337,7 +337,7 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
             value={animSearch}
             onChange={(e) => setAnimSearch(e.target.value)}
             placeholder={`Search ${STUDIO_ANIMATIONS.length} animations`}
-            className="w-full h-8 rounded-lg border border-white/[0.09] bg-[#0B0D12] pl-7 pr-2.5 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#2563EB]"
+            className="w-full h-8 rounded-lg border border-white/[0.07] bg-[#171A24] pl-7 pr-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
           />
         </div>
       </div>
@@ -362,15 +362,15 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                     onMouseEnter={() => setHoveredAnimId(anim.id)}
                     onMouseLeave={() => setHoveredAnimId(null)}
                     onClick={() => onSelectAnimation(anim.scope, anim.id)}
-                    className={`rounded-xl border overflow-hidden text-center transition flex flex-col ${
+                    className={`rounded-lg border p-2 text-center cursor-pointer transition flex flex-col gap-1.5 ${
                       selected
-                        ? "border-white/55 bg-[#192030] ring-1 ring-[#38BDF8]/60"
-                        : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.22]"
+                        ? "border-[#3B82F6] bg-[#1A2236]"
+                        : "border-white/[0.06] bg-[#171A24] hover:border-white/20"
                     }`}
                   >
-                    <div className="h-[58px] bg-[#07080B] flex items-center justify-center px-1 overflow-hidden">
+                    <div className="h-14 rounded-md bg-[#0B0D13] flex items-center justify-center px-1 overflow-hidden">
                       <span
-                        className={`text-[12px] font-extrabold text-white tracking-tight transition-all duration-300 ${
+                        className={`text-xs font-bold text-white tracking-tight transition-all duration-300 ${
                           isHov
                             ? anim.id.includes("drop")
                               ? "translate-y-1.5 scale-105"
@@ -389,7 +389,7 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                         Animation
                       </span>
                     </div>
-                    <div className="py-1.5 px-1 text-[10px] font-medium text-zinc-300 truncate border-t border-white/[0.05]">
+                    <div className="text-[10.5px] font-medium text-zinc-300 truncate">
                       {anim.name}
                     </div>
                   </button>

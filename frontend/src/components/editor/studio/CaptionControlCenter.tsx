@@ -269,9 +269,9 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
   };
 
   return (
-    <aside className="w-full xl:w-[340px] shrink-0 h-full border-r border-white/[0.07] bg-[#0F1219] flex flex-col overflow-hidden">
+    <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
       {/* Top 5-Tab Bar */}
-      <div className="h-11 px-2 border-b border-white/[0.07] bg-[#0B0D12] flex items-center gap-1 shrink-0 overflow-x-auto ed-no-scrollbar">
+      <div className="h-10 px-2.5 border-b border-white/[0.07] flex items-center gap-1 text-[12px] shrink-0 overflow-x-auto ed-no-scrollbar">
         {(
           [
             { id: "captions", label: "Captions" },
@@ -286,10 +286,10 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`h-7 px-2.5 rounded-lg text-[11px] font-semibold whitespace-nowrap transition shrink-0 ${
+              className={`px-2.5 py-1 rounded-md text-[11.5px] whitespace-nowrap transition shrink-0 ${
                 active
-                  ? "bg-[#2563EB] text-white shadow-[0_0_12px_rgba(37,99,235,0.45)]"
-                  : "text-zinc-300 hover:text-white hover:bg-white/[0.06]"
+                  ? "bg-[#2563EB] text-white font-medium"
+                  : "text-zinc-400 hover:text-white px-2 py-1"
               }`}
             >
               {tab.label}
@@ -302,10 +302,10 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
           onClick={() => setSearchOpen((o) => !o)}
           title="Find & replace in captions"
           aria-label="Find and replace"
-          className={`ml-auto w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition ${
+          className={`ml-auto w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition ${
             searchOpen
               ? "bg-[#2563EB] text-white"
-              : "text-[#38BDF8] hover:bg-white/[0.06]"
+              : "text-[#3B82F6] hover:bg-white/[0.06]"
           }`}
         >
           <Search className="w-3.5 h-3.5" />
@@ -314,7 +314,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
 
       {/* Collapsible Find & Replace Drawer */}
       {searchOpen && (
-        <div className="p-2.5 border-b border-white/[0.07] bg-[#12151E] space-y-2 shrink-0">
+        <div className="p-2 border-b border-white/[0.07] bg-[#131620] space-y-1.5 shrink-0">
           <div className="flex items-center gap-1.5">
             <input
               value={findQuery}
@@ -323,7 +323,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                 setMatchCursor(0);
               }}
               placeholder="Find in captions..."
-              className="flex-1 min-w-0 h-8 rounded-lg border border-white/[0.12] bg-[#0B0D12] px-2.5 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#2563EB]"
+              className="flex-1 min-w-0 h-8 rounded-md border border-white/[0.08] bg-[#171A24] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
             />
             {findMatches.length > 0 && (
               <span className="text-[10px] font-mono text-zinc-400 shrink-0">
@@ -360,13 +360,13 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               value={replaceQuery}
               onChange={(e) => setReplaceQuery(e.target.value)}
               placeholder="Replace with..."
-              className="flex-1 min-w-0 h-8 rounded-lg border border-white/[0.1] bg-[#0B0D12] px-2.5 text-[11px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#2563EB]"
+              className="flex-1 min-w-0 h-8 rounded-md border border-white/[0.08] bg-[#171A24] px-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
             />
             <button
               type="button"
               onClick={handleReplaceOne}
               disabled={!findMatches.length}
-              className="h-8 px-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-40 text-[11px] font-semibold text-white shrink-0 transition"
+              className="h-7 px-2.5 rounded bg-[#1E293B] hover:bg-[#2563EB] disabled:opacity-40 text-xs font-medium text-white shrink-0 transition"
             >
               Replace
             </button>
@@ -374,7 +374,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               type="button"
               onClick={handleReplaceAll}
               disabled={!findMatches.length}
-              className="h-8 px-2.5 rounded-lg bg-[#1A1F2E] hover:bg-[#252C40] disabled:opacity-40 border border-white/[0.08] text-[11px] font-semibold text-zinc-200 shrink-0 transition"
+              className="h-7 px-2.5 rounded bg-[#171A24] hover:bg-[#23283A] disabled:opacity-40 border border-white/[0.08] text-xs font-medium text-zinc-200 shrink-0 transition"
             >
               Replace All
             </button>
@@ -397,13 +397,13 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
         {activeTab === "captions" && (
           <>
             {/* Segmented Switch: Full vs Important Captions */}
-            <div className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#12151E] p-0.5 gap-0.5">
+            <div className="grid grid-cols-2 rounded-lg bg-[#171A24] p-0.5 gap-0.5 border border-white/[0.06]">
               <button
                 type="button"
                 onClick={() => setViewMode("full")}
-                className={`h-8 rounded-md text-[11px] font-semibold transition ${
+                className={`h-8 rounded-md text-xs font-medium transition ${
                   viewMode === "full"
-                    ? "bg-[#2563EB] text-white shadow-sm"
+                    ? "bg-[#2563EB] text-white"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -412,9 +412,9 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               <button
                 type="button"
                 onClick={() => setViewMode("important")}
-                className={`h-8 rounded-md text-[11px] font-semibold transition ${
+                className={`h-8 rounded-md text-xs font-medium transition ${
                   viewMode === "important"
-                    ? "bg-[#2563EB] text-white shadow-sm"
+                    ? "bg-[#2563EB] text-white"
                     : "text-zinc-400 hover:text-white"
                 }`}
               >
@@ -426,17 +426,16 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full h-9 rounded-lg border border-white/[0.09] bg-[#151924] hover:bg-[#1B2130] text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-2 transition"
+                className="w-full h-8 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-xs text-zinc-300 flex items-center justify-center gap-2 transition"
               >
-                <FileUp className="w-3.5 h-3.5 text-zinc-300" />
+                <FileUp className="w-3.5 h-3.5 text-zinc-400" />
                 <span>Import Captions</span>
-                <span className="text-[9px] font-mono text-zinc-500">.srt/.vtt</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={() => onSetImportantKeys(generateImportantLineKeys(segments))}
-                className="w-full h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-[11px] font-semibold text-white flex items-center justify-center gap-2 shadow-[0_0_16px_rgba(37,99,235,0.35)] transition"
+                className="w-full h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-medium text-white flex items-center justify-center gap-2 transition"
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>Generate Important Captions</span>
@@ -474,18 +473,18 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                     <div
                       key={seg.key}
                       onClick={() => onSelectSegment(seg.key, seg.start)}
-                      className={`group rounded-xl border px-2.5 py-2 flex items-start gap-2 cursor-pointer transition ${
+                      className={`group rounded-lg border px-2 py-2 flex items-center gap-2 cursor-pointer transition ${
                         isActive
-                          ? "border-[#2563EB]/70 bg-[#142038] shadow-[inset_0_0_0_1px_rgba(37,99,235,0.2)]"
-                          : "border-white/[0.06] bg-[#12151E]/80 hover:border-white/[0.14]"
+                          ? "border-[#3B82F6]/60 bg-[#192030]"
+                          : "border-white/[0.05] bg-[#161922] hover:border-white/[0.12]"
                       } ${isHidden ? "opacity-45" : ""}`}
                     >
                       {/* Number Badge */}
                       <span
-                        className={`mt-0.5 min-w-[20px] h-5 px-1 rounded-md text-[10px] font-bold flex items-center justify-center shrink-0 tabular-nums ${
+                        className={`w-5 h-5 rounded-md text-[11px] flex items-center justify-center shrink-0 tabular-nums ${
                           isActive
-                            ? "bg-[#2563EB] text-white"
-                            : "bg-white/[0.07] text-zinc-400"
+                            ? "bg-[#2563EB] text-white font-semibold"
+                            : "bg-white/[0.05] text-zinc-500"
                         }`}
                       >
                         {seg.index}
@@ -532,14 +531,14 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                                 setDraftWordText(w.text);
                               }}
                               title="Click to toggle Emphasis · Double-click to edit"
-                              className={`px-1.5 py-0.5 rounded-md text-[11px] font-medium transition border ${
+                              className={`text-[12.5px] px-1.5 py-0.5 rounded transition border ${
                                 w.isCut
                                   ? "line-through text-zinc-500 border-red-500/30 bg-red-500/10"
                                   : matchesSearch
                                     ? "bg-amber-500/25 border-amber-400/70 text-amber-200"
                                     : w.emphasized
-                                      ? "bg-[#1D3566] border-[#3B82F6]/80 text-[#93C5FD] shadow-[0_0_8px_rgba(59,130,246,0.3)]"
-                                      : "border-transparent text-zinc-100 hover:bg-white/[0.08]"
+                                      ? "bg-[#1E3A8A]/70 text-[#93C5FD] border-[#3B82F6]/40"
+                                      : "border-transparent bg-white/[0.03] text-zinc-200 hover:bg-white/[0.08]"
                               }`}
                             >
                               {w.text}
@@ -655,13 +654,14 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               <button
                 type="button"
                 onClick={handleRebuildFromTimings}
-                className={`w-full h-9 rounded-lg text-[11px] font-semibold transition ${
+                disabled={!hasLengthChanges}
+                className={`w-full h-9 rounded-lg text-xs font-medium transition ${
                   hasLengthChanges
                     ? "bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
-                    : "bg-[#1A1F2E] hover:bg-[#232A3E] text-zinc-300 border border-white/[0.08]"
+                    : "bg-[#171A24] text-zinc-500 border border-white/[0.06] cursor-default"
                 }`}
               >
-                {hasLengthChanges ? "Rebuild from word timings" : "Rebuild from word timings"}
+                {hasLengthChanges ? "Rebuild captions" : "No changes"}
               </button>
             </div>
 

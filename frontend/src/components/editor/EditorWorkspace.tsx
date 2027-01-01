@@ -1260,8 +1260,8 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
           onDeleteSelected={handleDeleteSelected}
         />
       ) : (
-        <div className="h-screen w-screen flex flex-col bg-[#0B0D12] text-zinc-100 overflow-hidden">
-          {/* 1. Top Studio Header (48px) */}
+        <div className="h-dvh w-screen overflow-hidden flex flex-col bg-[#0A0B0E] text-[#E5E7EB] font-sans select-none">
+          {/* Top Header Bar (44px) */}
           <StudioTopBar
             title={project.title}
             aspectRatio={project.styleConfig.aspectRatio}
@@ -1278,8 +1278,8 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             onLockedClick={notifyLocked}
           />
 
-          {/* Compact Tablet/Laptop Switcher (< xl) */}
-          <div className="xl:hidden flex items-center justify-center gap-1.5 h-9 px-3 border-b border-white/[0.07] bg-[#0F1219] shrink-0">
+          {/* Compact Tablet/Laptop Switcher (< 1200px) */}
+          <div className="min-[1200px]:hidden flex items-center justify-center gap-1.5 h-9 px-3 border-b border-white/[0.07] bg-[#0D0F14] shrink-0">
             {(
               [
                 { id: "captions" as const, label: "Captions" },
@@ -1291,7 +1291,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                 key={t.id}
                 type="button"
                 onClick={() => setTabletPane(t.id)}
-                className={`h-6 px-3 rounded-full text-[11px] font-semibold transition ${
+                className={`h-6 px-3 rounded-full text-[11px] font-medium transition ${
                   tabletPane === t.id
                     ? "bg-[#2563EB] text-white"
                     : "text-zinc-400 hover:text-white"
@@ -1302,71 +1302,144 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             ))}
           </div>
 
-          {/* 2. 4-Column Desktop Workspace Above Timeline */}
-          <div className="flex-1 min-h-0 flex overflow-hidden relative">
-            {/* Col 1: 5-Tab Caption Control Center (340px on xl+) */}
-            <div className={`min-h-0 shrink-0 ${tabletPane === "captions" ? "flex w-[310px] xl:w-[340px]" : "hidden xl:flex xl:w-[340px]"}`}>
-              <CaptionControlCenter
-                words={project.words}
-                captionSettings={captionSettings}
-                hiddenLineKeys={project.styleConfig.hiddenLineKeys ?? []}
-                importantLineKeys={project.styleConfig.importantLineKeys ?? []}
-                selectedSegmentKey={selectedSegmentKey}
-                currentTime={currentTime}
-                wordsPerLine={project.styleConfig.wordsPerLine}
-                isTranslating={isReprocessing}
-                translateError={reprocessError}
-                onSelectSegment={(key, startSec) => {
-                  setSelectedSegmentKey(key);
-                  handleSeek(startSec);
-                }}
-                onUpdateWordsWithUndo={handleUpdateWordsWithUndo}
-                onUpdateCaptionSettings={(next) => updateStyle({ captionSettings: next })}
-                onToggleHideLine={(segKey) => {
-                  const cur = new Set(project.styleConfig.hiddenLineKeys ?? []);
-                  if (cur.has(segKey)) cur.delete(segKey);
-                  else cur.add(segKey);
-                  updateStyle({ hiddenLineKeys: Array.from(cur) });
-                }}
-                onSetImportantKeys={(keys) => updateStyle({ importantLineKeys: keys })}
-                onAddLine={handleAddLine}
-                onSplitSegment={handleSplitSegment}
-                onTranslateCaptions={handleTranslateCaptions}
-              />
+          {/* EXACT ASYMMETRIC MAIN BODY BELOW HEADER */}
+          <div className="flex-1 min-h-0 flex gap-2 p-2 bg-[#0A0B0E] overflow-hidden">
+            {/* 1. LEFT WORKSPACE BLOCK: Panels 1 & 2 on top, Timeline DOCKED STRICTLY underneath! */}
+            <div className="flex flex-col flex-1 min-w-0 min-[1200px]:min-w-[600px] min-[1200px]:max-w-[54vw] gap-2 min-h-0">
+              {/* Top Half: Panel 1 (Captions) + Panel 2 (Animations / Sounds) */}
+              <div className="flex-1 min-h-0 flex gap-2">
+                {/* Panel 1 — Caption Control Center */}
+                <div
+                  className={`min-h-0 flex-1 min-w-0 min-[1200px]:min-w-[330px] bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden ${
+                    tabletPane === "captions" ? "flex" : "hidden min-[1200px]:flex"
+                  }`}
+                >
+                  <CaptionControlCenter
+                    words={project.words}
+                    captionSettings={captionSettings}
+                    hiddenLineKeys={project.styleConfig.hiddenLineKeys ?? []}
+                    importantLineKeys={project.styleConfig.importantLineKeys ?? []}
+                    selectedSegmentKey={selectedSegmentKey}
+                    currentTime={currentTime}
+                    wordsPerLine={project.styleConfig.wordsPerLine}
+                    isTranslating={isReprocessing}
+                    translateError={reprocessError}
+                    onSelectSegment={(key, startSec) => {
+                      setSelectedSegmentKey(key);
+                      handleSeek(startSec);
+                    }}
+                    onUpdateWordsWithUndo={handleUpdateWordsWithUndo}
+                    onUpdateCaptionSettings={(next) => updateStyle({ captionSettings: next })}
+                    onToggleHideLine={(segKey) => {
+                      const cur = new Set(project.styleConfig.hiddenLineKeys ?? []);
+                      if (cur.has(segKey)) cur.delete(segKey);
+                      else cur.add(segKey);
+                      updateStyle({ hiddenLineKeys: Array.from(cur) });
+                    }}
+                    onSetImportantKeys={(keys) => updateStyle({ importantLineKeys: keys })}
+                    onAddLine={handleAddLine}
+                    onSplitSegment={handleSplitSegment}
+                    onTranslateCaptions={handleTranslateCaptions}
+                  />
+                </div>
+
+                {/* Panel 2 — Animations / Sounds Drawer (w-[255px]) */}
+                <div
+                  className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
+                    tabletPane === "drawer"
+                      ? "flex flex-1 min-w-0"
+                      : contextDrawerOpen
+                        ? "hidden min-[1200px]:flex min-[1200px]:w-[255px]"
+                        : "hidden"
+                  }`}
+                >
+                  <StudioContextDrawer
+                    mode={contextMode}
+                    lineAnimationId={project.styleConfig.lineAnimationId || "line-appear"}
+                    wordAnimationId={project.styleConfig.wordAnimationId || "appear"}
+                    onSelectAnimation={handleSelectAnimation}
+                    onAddSfxClip={handleAddSfxClip}
+                    onCloseSounds={() => setContextMode("animations")}
+                  />
+                </div>
+
+                {/* Collapse edge chevron on desktop when needed */}
+                <button
+                  type="button"
+                  onClick={() => setContextDrawerOpen((o) => !o)}
+                  title={contextDrawerOpen ? "Collapse drawer" : "Expand drawer"}
+                  className="hidden min-[1200px]:flex w-2.5 self-center h-16 rounded-full bg-[#171A24] hover:bg-[#2563EB] items-center justify-center text-zinc-500 hover:text-white shrink-0 transition -mx-1 z-10"
+                >
+                  {contextDrawerOpen ? <ChevronLeft className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
+                </button>
+              </div>
+
+              {/* Bottom Half: 6-Track Timeline (DOCKED STRICTLY under Panels 1 & 2!) */}
+              <div className="h-[235px] shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
+                <StudioSixTrackTimeline
+                  duration={project.duration}
+                  currentTime={currentTime}
+                  fps={FPS}
+                  mediaUrl={project.mediaUrl}
+                  words={project.words}
+                  silences={project.silences}
+                  captionSettings={captionSettings}
+                  wordsPerLine={project.styleConfig.wordsPerLine}
+                  activeTemplateId={project.styleConfig.templateId}
+                  templateRanges={project.styleConfig.templateRanges ?? []}
+                  sfxClips={project.styleConfig.sfxClips ?? []}
+                  sfxMuted1={sfxMuted1}
+                  sfxMuted2={sfxMuted2}
+                  soundsOpen={contextMode === "sounds" && contextDrawerOpen}
+                  isFullscreen={isFullscreen}
+                  selectedWordIds={selectedWordIds}
+                  onSeek={handleSeek}
+                  onAddLine={handleAddLine}
+                  onSplitAtPlayhead={handleSplitAtPlayhead}
+                  onDeleteSelected={handleDeleteSelected}
+                  onDuplicateSelected={handleDuplicateSelected}
+                  onSelectWords={setSelectedWordIds}
+                  onBeginWordDrag={handleBeginWordDrag}
+                  onUpdateWords={handleUpdateWords}
+                  onAddTemplateRange={(range: TemplateRangeItem) =>
+                    updateStyle({
+                      templateRanges: [...(project.styleConfig.templateRanges ?? []), range],
+                    })
+                  }
+                  onRemoveTemplateRange={(id) =>
+                    updateStyle({
+                      templateRanges: (project.styleConfig.templateRanges ?? []).filter((r) => r.id !== id),
+                    })
+                  }
+                  onUpdateSfxClip={(clip) =>
+                    updateStyle({
+                      sfxClips: (project.styleConfig.sfxClips ?? []).map((c) => (c.id === clip.id ? clip : c)),
+                    })
+                  }
+                  onRemoveSfxClip={(id) =>
+                    updateStyle({
+                      sfxClips: (project.styleConfig.sfxClips ?? []).filter((c) => c.id !== id),
+                    })
+                  }
+                  onToggleSfxMute={(track) =>
+                    track === 1 ? setSfxMuted1((m) => !m) : setSfxMuted2((m) => !m)
+                  }
+                  onToggleSoundsDrawer={() => {
+                    if (contextMode === "sounds" && contextDrawerOpen) {
+                      setContextMode("animations");
+                    } else {
+                      setContextMode("sounds");
+                      setContextDrawerOpen(true);
+                      setTabletPane("drawer");
+                    }
+                  }}
+                  onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+                />
+              </div>
             </div>
 
-            {/* Col 2: Collapsible Context Drawer (Animations / Sounds, 260px) */}
-            <div
-              className={`min-h-0 shrink-0 relative ${
-                tabletPane === "drawer"
-                  ? "flex w-[260px]"
-                  : contextDrawerOpen
-                    ? "hidden xl:flex xl:w-[260px]"
-                    : "hidden"
-              }`}
-            >
-              <StudioContextDrawer
-                mode={contextMode}
-                lineAnimationId={project.styleConfig.lineAnimationId || "line-appear"}
-                wordAnimationId={project.styleConfig.wordAnimationId || "appear"}
-                onSelectAnimation={handleSelectAnimation}
-                onAddSfxClip={handleAddSfxClip}
-                onCloseSounds={() => setContextMode("animations")}
-              />
-            </div>
-
-            {/* Collapse Toggle Handle for Col 2 on xl+ */}
-            <button
-              type="button"
-              onClick={() => setContextDrawerOpen((o) => !o)}
-              title={contextDrawerOpen ? "Collapse Animations/Sounds drawer" : "Expand Animations/Sounds drawer"}
-              className="hidden xl:flex w-3.5 h-full bg-[#0B0D12] hover:bg-[#192030] border-r border-white/[0.06] items-center justify-center text-zinc-500 hover:text-white shrink-0 transition"
-            >
-              {contextDrawerOpen ? <ChevronLeft className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-            </button>
-
-            {/* Col 3: Center Stage Video Viewport (flex-1) */}
-            <div className="flex-1 min-w-0 min-h-0 flex">
+            {/* 2. CENTER FULL-HEIGHT 9:16 VIDEO STAGE */}
+            <div className="hidden min-[900px]:flex flex-1 min-w-[290px] min-[1200px]:min-w-[310px] min-h-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden">
               <StudioCenterStage
                 playerRef={playerRef}
                 playerInputProps={playerInputProps}
@@ -1402,8 +1475,14 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               />
             </div>
 
-            {/* Col 4: 5-Tab Right Inspector with Docked Export Button (330px) */}
-            <div className={`min-h-0 shrink-0 ${tabletPane === "inspector" ? "flex w-[320px] xl:w-[330px]" : "hidden xl:flex xl:w-[330px]"}`}>
+            {/* 3. FAR-RIGHT FULL-HEIGHT 5-TAB INSPECTOR + DOCKED EXPORT */}
+            <div
+              className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
+                tabletPane === "inspector"
+                  ? "flex w-[320px] min-[1200px]:w-[325px]"
+                  : "hidden min-[1200px]:flex min-[1200px]:w-[325px]"
+              }`}
+            >
               <StudioRightInspector
                 styleConfig={project.styleConfig}
                 onUpdateStyle={updateStyle}
@@ -1412,67 +1491,6 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               />
             </div>
           </div>
-
-          {/* 3. Bottom 6-Track Timeline (WORD | LINE) */}
-          <StudioSixTrackTimeline
-            duration={project.duration}
-            currentTime={currentTime}
-            fps={FPS}
-            mediaUrl={project.mediaUrl}
-            words={project.words}
-            silences={project.silences}
-            captionSettings={captionSettings}
-            wordsPerLine={project.styleConfig.wordsPerLine}
-            activeTemplateId={project.styleConfig.templateId}
-            templateRanges={project.styleConfig.templateRanges ?? []}
-            sfxClips={project.styleConfig.sfxClips ?? []}
-            sfxMuted1={sfxMuted1}
-            sfxMuted2={sfxMuted2}
-            soundsOpen={contextMode === "sounds" && contextDrawerOpen}
-            isFullscreen={isFullscreen}
-            selectedWordIds={selectedWordIds}
-            onSeek={handleSeek}
-            onAddLine={handleAddLine}
-            onSplitAtPlayhead={handleSplitAtPlayhead}
-            onDeleteSelected={handleDeleteSelected}
-            onDuplicateSelected={handleDuplicateSelected}
-            onSelectWords={setSelectedWordIds}
-            onBeginWordDrag={handleBeginWordDrag}
-            onUpdateWords={handleUpdateWords}
-            onAddTemplateRange={(range: TemplateRangeItem) =>
-              updateStyle({
-                templateRanges: [...(project.styleConfig.templateRanges ?? []), range],
-              })
-            }
-            onRemoveTemplateRange={(id) =>
-              updateStyle({
-                templateRanges: (project.styleConfig.templateRanges ?? []).filter((r) => r.id !== id),
-              })
-            }
-            onUpdateSfxClip={(clip) =>
-              updateStyle({
-                sfxClips: (project.styleConfig.sfxClips ?? []).map((c) => (c.id === clip.id ? clip : c)),
-              })
-            }
-            onRemoveSfxClip={(id) =>
-              updateStyle({
-                sfxClips: (project.styleConfig.sfxClips ?? []).filter((c) => c.id !== id),
-              })
-            }
-            onToggleSfxMute={(track) =>
-              track === 1 ? setSfxMuted1((m) => !m) : setSfxMuted2((m) => !m)
-            }
-            onToggleSoundsDrawer={() => {
-              if (contextMode === "sounds" && contextDrawerOpen) {
-                setContextMode("animations");
-              } else {
-                setContextMode("sounds");
-                setContextDrawerOpen(true);
-                setTabletPane("drawer");
-              }
-            }}
-            onToggleFullscreen={() => setIsFullscreen((v) => !v)}
-          />
         </div>
       )}
 

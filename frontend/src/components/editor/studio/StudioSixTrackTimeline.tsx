@@ -266,12 +266,12 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
   };
 
   return (
-    <section className="h-[228px] shrink-0 border-t border-white/[0.08] bg-[#0B0D12] flex flex-col select-none">
-      {/* Action Bar */}
-      <div className="h-10 px-3 border-b border-white/[0.07] bg-[#0F1219] flex items-center justify-between gap-2 shrink-0 overflow-x-auto ed-no-scrollbar">
+    <section className="h-full w-full bg-[#11131A] flex flex-col select-none overflow-hidden">
+      {/* Row 1 — Edit Toolbar (h-9) */}
+      <div className="h-9 px-2.5 border-b border-white/[0.06] bg-[#11131A] flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto ed-no-scrollbar">
         <div className="flex items-center gap-1.5 shrink-0">
           {/* WORD | LINE Switch */}
-          <div className="flex rounded-full border border-white/[0.1] bg-[#0B0D12] p-0.5 text-[10px]">
+          <div className="flex rounded-full border border-white/[0.08] bg-[#171A24] p-0.5 text-[10px]">
             <button
               type="button"
               onClick={() => setGranularity("word")}
@@ -299,7 +299,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
           <button
             type="button"
             onClick={onAddLine}
-            className="h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#151924] hover:bg-[#1E2536] text-[10.5px] font-medium text-zinc-200 flex items-center gap-1 transition"
+            className="h-6 px-2.5 rounded-full border border-white/[0.08] bg-[#171A24] hover:bg-[#1E2230] text-[10.5px] font-medium text-zinc-200 flex items-center gap-1 transition"
           >
             <Plus className="w-3 h-3" />
             Line
@@ -309,7 +309,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             type="button"
             onClick={onSplitAtPlayhead}
             title="Split at playhead (S)"
-            className="w-7 h-7 rounded-md hover:bg-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center transition"
+            className="w-6 h-6 rounded hover:bg-white/[0.08] text-zinc-300 hover:text-white flex items-center justify-center transition"
           >
             <Scissors className="w-3.5 h-3.5" />
           </button>
@@ -317,7 +317,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             type="button"
             onClick={() => onSeek(Math.max(0, currentTime - 1 / fps))}
             title="Previous frame"
-            className="w-6 h-7 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-6 h-6 rounded hover:bg-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center transition"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
           </button>
@@ -325,7 +325,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             type="button"
             onClick={() => onSeek(Math.min(safeDur, currentTime + 1 / fps))}
             title="Next frame"
-            className="w-6 h-7 rounded-md hover:bg-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-6 h-6 rounded hover:bg-white/[0.08] text-zinc-400 hover:text-white flex items-center justify-center transition"
           >
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -334,7 +334,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             onClick={onDeleteSelected}
             disabled={selectedWordIds.length === 0}
             title="Delete selected"
-            className="w-7 h-7 rounded-md hover:bg-white/[0.08] disabled:opacity-35 text-zinc-300 hover:text-red-400 flex items-center justify-center transition"
+            className="w-6 h-6 rounded hover:bg-white/[0.08] disabled:opacity-35 text-zinc-300 hover:text-red-400 flex items-center justify-center transition"
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
@@ -343,7 +343,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             onClick={onDuplicateSelected}
             disabled={selectedWordIds.length === 0}
             title="Duplicate selected"
-            className="w-7 h-7 rounded-md hover:bg-white/[0.08] disabled:opacity-35 text-zinc-300 hover:text-white flex items-center justify-center transition"
+            className="w-6 h-6 rounded hover:bg-white/[0.08] disabled:opacity-35 text-zinc-300 hover:text-white flex items-center justify-center transition"
           >
             <Copy className="w-3.5 h-3.5" />
           </button>
@@ -352,30 +352,30 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             type="button"
             onClick={() => setSnapEnabled((s) => !s)}
             title="Magnetic snap"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
               snapEnabled
-                ? "bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.4)]"
+                ? "bg-[#2563EB] text-white"
                 : "text-zinc-400 hover:bg-white/[0.08]"
             }`}
           >
-            <Magnet className="w-3.5 h-3.5" />
+            <Magnet className="w-3 h-3" />
           </button>
           <button
             type="button"
             onClick={() => setLinked((l) => !l)}
             title="Link audio & video"
-            className={`w-7 h-7 rounded-lg flex items-center justify-center transition ${
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition ${
               linked
-                ? "bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.4)]"
+                ? "bg-[#2563EB] text-white"
                 : "text-zinc-400 hover:bg-white/[0.08]"
             }`}
           >
-            <Link2 className="w-3.5 h-3.5" />
+            <Link2 className="w-3 h-3" />
           </button>
         </div>
 
-        {/* Right: Zoom + Timecode + Glowing Sounds New Toggle */}
-        <div className="flex items-center gap-2 shrink-0">
+        {/* Right: Zoom slider + expand */}
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setPxPerSec((z) => Math.max(20, z - 15))}
@@ -403,54 +403,58 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
           <button
             type="button"
             onClick={onToggleFullscreen}
-            title="Toggle fullscreen"
-            className="text-zinc-400 hover:text-white"
+            title="Expand preview"
+            className="text-zinc-400 hover:text-white ml-0.5"
           >
             {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
           </button>
-          <span className="text-[11px] font-mono text-zinc-400 tabular-nums hidden md:inline">
+        </div>
+      </div>
+
+      {/* Row 2 — Template Range Bar & Sounds Trigger (h-8) */}
+      <div className="h-8 px-2.5 border-b border-white/[0.06] bg-[#11131A] flex items-center justify-between gap-2 text-xs shrink-0 relative">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="text-[11px] font-medium text-zinc-300 shrink-0">Templates</span>
+          <button
+            type="button"
+            onClick={() => setRangeMenuOpen((o) => !o)}
+            className="h-5 px-2 rounded border border-white/[0.1] bg-[#171A24] hover:bg-[#1E2230] text-[10px] font-medium text-zinc-200 flex items-center gap-1 shrink-0"
+          >
+            <Plus className="w-2.5 h-2.5" />
+            Range
+          </button>
+          <span className="inline-flex items-center gap-1.5 text-[10.5px] text-zinc-400 truncate">
+            <span className="w-1.5 h-1.5 rounded-full bg-orange-400 shrink-0" />
+            <span className="font-semibold text-white">{getTemplateDisplayName(activeTemplateId)}</span>
+            <span>whole video</span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="text-[10.5px] font-mono text-zinc-400 tabular-nums hidden sm:inline">
             {formatMmSs(currentTime)} / {formatMmSs(safeDur)}
           </span>
           <button
             type="button"
             onClick={onToggleSoundsDrawer}
-            className={`h-7 px-3 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition shrink-0 ${
-              soundsOpen
-                ? "bg-[#2563EB] text-white shadow-[0_0_16px_rgba(56,189,248,0.55)] ring-1 ring-[#38BDF8]/70"
-                : "bg-[#1D4ED8] hover:bg-[#2563EB] text-white shadow-[0_0_12px_rgba(37,99,235,0.4)]"
+            className={`bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
+              soundsOpen ? "ring-2 ring-[#3B82F6]/60 shadow-[0_0_14px_rgba(37,99,235,0.55)]" : ""
             }`}
           >
-            <Volume2 className="w-3.5 h-3.5" />
+            <Volume2 className="w-3 h-3" />
             <span>Sounds</span>
-            <span className="px-1 py-0.2 rounded bg-white text-[#1D4ED8] text-[9px] font-extrabold leading-tight">
+            <span className="px-1 rounded bg-white text-[#2563EB] text-[8.5px] font-extrabold leading-tight">
               New
             </span>
           </button>
         </div>
-      </div>
 
-      {/* Templates Sub-Bar with + Range */}
-      <div className="h-7 px-3 border-b border-white/[0.06] bg-[#0D1017] flex items-center gap-2 shrink-0 relative">
-        <span className="text-[10.5px] font-semibold text-zinc-300 w-[80px] shrink-0">Templates</span>
-        <button
-          type="button"
-          onClick={() => setRangeMenuOpen((o) => !o)}
-          className="h-5 px-2 rounded border border-white/[0.12] bg-[#151924] hover:bg-[#1E2536] text-[10px] font-medium text-zinc-200 flex items-center gap-1 shrink-0"
-        >
-          <Plus className="w-2.5 h-2.5" />
-          Range
-        </button>
-        <span className="inline-flex items-center gap-1.5 text-[10px] text-zinc-300 truncate">
-          <span className="w-1.5 h-1.5 rounded-full bg-orange-400 shrink-0" />
-          <span className="font-semibold text-white">{getTemplateDisplayName(activeTemplateId)}</span>
-          <span className="text-zinc-500">· whole video</span>
-        </span>
         {rangeMenuOpen && (
-          <div className="absolute left-24 top-7 z-40 rounded-xl border border-white/[0.12] bg-[#12151E] shadow-2xl p-2.5 flex items-center gap-2">
+          <div className="absolute left-20 top-8 z-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-2 flex items-center gap-2">
             <select
               value={rangeTplId}
               onChange={(e) => setRangeTplId(e.target.value)}
-              className="h-7 rounded-md border border-white/[0.12] bg-[#0B0D12] px-2 text-[11px] text-white"
+              className="h-7 rounded-md border border-white/[0.12] bg-[#11131A] px-2 text-[11px] text-white"
             >
               {STUDIO_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -473,7 +477,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
               }}
               className="h-7 px-2.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-[10.5px] font-semibold text-white"
             >
-              Apply at playhead
+              Apply
             </button>
             <button
               type="button"
@@ -486,27 +490,27 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
         )}
       </div>
 
-      {/* 6 Aligned Tracks Grid */}
+      {/* Row 3 — 6-Track Scrollable Timeline */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
-        {/* Left Sticky Track Header Column */}
-        <div className="w-[96px] shrink-0 border-r border-white/[0.07] bg-[#0E1118] flex flex-col z-10">
+        {/* Left Sticky Track Headers Column (w-[92px]) */}
+        <div className="w-[92px] shrink-0 border-r border-white/[0.07] bg-[#11131A] px-2 py-1 flex flex-col justify-between text-[11px] text-zinc-400 z-10">
           {/* SMPTE Timecode */}
-          <div className="h-[22px] px-2 flex items-center border-b border-white/[0.06] font-mono text-[10px] font-bold text-white tabular-nums tracking-tight">
+          <div className="h-[22px] flex items-center font-mono text-[11.5px] font-bold text-white tabular-nums tracking-tight">
             {formatSmpte(currentTime, fps)}
           </div>
-          <div className="h-[20px] px-2 flex items-center text-[10px] text-zinc-400 border-b border-white/[0.04]">
+          <div className="h-[20px] flex items-center text-[10.5px] text-zinc-400">
             Templates
           </div>
-          <div className="h-[24px] px-2 flex items-center text-[10px] text-amber-300 font-medium border-b border-white/[0.04]">
+          <div className="h-[24px] flex items-center text-[10.5px] text-amber-300 font-medium">
             Captions
           </div>
-          <div className="h-[24px] px-2 flex items-center text-[10px] text-blue-300 font-medium border-b border-white/[0.04]">
+          <div className="h-[24px] flex items-center text-[10.5px] text-blue-300 font-medium">
             Video 1
           </div>
-          <div className="h-[28px] px-2 flex items-center text-[10px] text-emerald-300 font-medium border-b border-white/[0.04]">
+          <div className="h-[28px] flex items-center text-[10.5px] text-emerald-300 font-medium">
             Audio 1
           </div>
-          <div className="h-[20px] px-2 flex items-center justify-between text-[10px] text-zinc-400 border-b border-white/[0.04]">
+          <div className="h-[20px] flex items-center justify-between text-[10.5px] text-zinc-400">
             <span>SFX 1</span>
             <button
               type="button"
@@ -517,7 +521,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
               {sfxMuted1 ? <VolumeX className="w-3 h-3 text-red-400" /> : <Volume2 className="w-3 h-3" />}
             </button>
           </div>
-          <div className="h-[20px] px-2 flex items-center justify-between text-[10px] text-zinc-400">
+          <div className="h-[20px] flex items-center justify-between text-[10.5px] text-zinc-400">
             <span>SFX 2</span>
             <button
               type="button"
@@ -531,11 +535,11 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
         </div>
 
         {/* Right Scrollable Tracks Area */}
-        <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-hidden bg-[#0A0C11]">
+        <div ref={scrollRef} className="flex-1 overflow-x-auto overflow-y-hidden bg-[#0D0F15]">
           <div
             ref={tracksRef}
             style={{ width: `${trackWidthPx}px`, minWidth: "100%" }}
-            className="relative flex flex-col h-full"
+            className="relative flex flex-col justify-between h-full py-1"
           >
             {/* Ruler */}
             <div
@@ -596,10 +600,10 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                           onSeek(seg.start);
                         }}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className={`absolute top-0.5 bottom-0.5 rounded-[4px] px-1.5 flex items-center text-[9.5px] font-semibold text-white cursor-pointer truncate transition ${
+                        className={`absolute top-0.5 bottom-0.5 rounded-[4px] px-1.5 flex items-center text-[11px] font-medium text-white cursor-pointer truncate transition border ${
                           isSel
-                            ? "bg-[#F59E0B] ring-1 ring-white text-black z-10"
-                            : "bg-[#D97706] hover:bg-[#F59E0B]/90"
+                            ? "bg-[#C26A1B] border-white ring-1 ring-white z-10"
+                            : "bg-[#C26A1B] border-[#F59E0B]/40 hover:bg-[#D97706]"
                         }`}
                         title={label}
                       >
@@ -631,12 +635,12 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                           };
                         }}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className={`group absolute top-0.5 bottom-0.5 rounded-[3px] px-1 flex items-center text-[9px] font-semibold cursor-grab active:cursor-grabbing truncate ${
+                        className={`group absolute top-0.5 bottom-0.5 rounded-[3px] px-1 flex items-center text-[10px] font-medium cursor-grab active:cursor-grabbing truncate border ${
                           w.isCut
-                            ? "bg-red-500/40 text-red-100 line-through"
+                            ? "bg-red-500/40 border-red-400/50 text-red-100 line-through"
                             : isSel
-                              ? "bg-[#F59E0B] ring-1 ring-white text-black z-10"
-                              : "bg-[#D97706] hover:bg-[#F59E0B] text-white"
+                              ? "bg-[#C26A1B] border-white ring-1 ring-white text-white z-10"
+                              : "bg-[#C26A1B] border-[#F59E0B]/40 hover:bg-[#D97706] text-white"
                         }`}
                         title={`${w.text} (${w.start.toFixed(2)}s)`}
                       >
@@ -680,23 +684,23 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                   })}
             </div>
 
-            {/* Track 3: Video 1 (#1D4ED8 Blue Bar) */}
-            <div onPointerDown={startScrub} className="h-[24px] relative border-b border-white/[0.04] cursor-pointer">
-              <div className="absolute inset-x-0 top-0.5 bottom-0.5 rounded bg-[#1D4ED8] border border-blue-400/40 px-2 flex items-center text-[9.5px] font-semibold text-blue-50 gap-1 overflow-hidden">
+            {/* Track 3: Video 1 (Steel Royal Blue) */}
+            <div onPointerDown={startScrub} className="h-[24px] relative cursor-pointer">
+              <div className="absolute inset-x-0 top-0.5 bottom-0.5 rounded bg-[#2563EB]/75 border border-[#60A5FA]/40 px-2 flex items-center text-[11px] font-medium text-white gap-1 overflow-hidden">
                 <span>⇄ Video</span>
               </div>
             </div>
 
-            {/* Track 4: Audio 1 (#10B981 Emerald Waveform) */}
-            <div onPointerDown={startScrub} className="h-[28px] relative border-b border-white/[0.04] bg-[#0B1612] cursor-pointer flex items-center gap-[1.5px] px-0.5 overflow-hidden">
-              <span className="absolute left-1.5 z-10 px-1 py-0.2 rounded bg-black/55 text-[8.5px] font-semibold text-emerald-200 pointer-events-none">
+            {/* Track 4: Audio 1 (Deep Teal-Green with bright mint/white peaks) */}
+            <div onPointerDown={startScrub} className="h-[28px] relative rounded bg-[#064E3B] border border-[#10B981]/40 cursor-pointer flex items-center gap-[1.5px] px-0.5 overflow-hidden">
+              <span className="absolute left-1.5 z-10 px-1 py-0.2 rounded bg-black/50 text-[9px] font-semibold text-emerald-100 pointer-events-none">
                 Audio
               </span>
               {waveformBars.map((h, i) => (
                 <div
                   key={i}
                   style={{ height: `${h}%` }}
-                  className="flex-1 min-w-[1px] rounded-full bg-[#10B981]/85"
+                  className={`flex-1 min-w-[1px] rounded-full ${i % 3 === 0 ? "bg-white/80" : "bg-[#4ADE80]/85"}`}
                 />
               ))}
             </div>

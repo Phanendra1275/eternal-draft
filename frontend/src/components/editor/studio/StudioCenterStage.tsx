@@ -103,75 +103,76 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
   const progressPct = Math.min(100, Math.max(0, (currentTime / safeDur) * 100));
 
   return (
-    <main className="flex-1 min-w-0 h-full bg-[#090B10] flex flex-col overflow-hidden relative">
-      {/* Main Viewport Stage */}
-      <div className="flex-1 min-h-0 flex flex-col items-center justify-center p-2 sm:p-3 relative overflow-hidden">
-        {/* Top Floating Action Bar */}
-        <div className="w-full max-w-[460px] flex items-center justify-between gap-1.5 mb-2 z-20 shrink-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
+    <main className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden relative">
+      {/* Top Stage Bar (h-10 docked header) */}
+      <div className="h-10 px-3 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-between gap-2 text-xs shrink-0 z-20">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={onReplaceVideo}
+            className="h-7 px-2.5 rounded-md bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
+          >
+            <ArrowLeftRight className="w-3 h-3 text-zinc-400" />
+            <span>Replace video</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleSafeZone}
+            className={`h-7 px-2.5 rounded-md border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
+              safeZone
+                ? "border-[#3B82F6] bg-[#1E3A8A]/45 text-[#93C5FD]"
+                : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
+            }`}
+          >
+            <LayoutGrid className="w-3 h-3" />
+            <span>Safe zone</span>
+          </button>
+
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={onReplaceVideo}
-              className="h-8 px-2.5 rounded-lg border border-white/[0.1] bg-[#12151E]/95 hover:bg-[#1B2130] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 backdrop-blur-md transition shadow-md"
+              onClick={() => setPlatformOpen((o) => !o)}
+              className="h-7 px-2.5 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition"
             >
-              <ArrowLeftRight className="w-3 h-3 text-zinc-300" />
-              <span>Replace video</span>
+              <span>
+                {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
+              </span>
+              <ChevronDown className="w-3 h-3 text-zinc-400" />
             </button>
-
-            <button
-              type="button"
-              onClick={onToggleSafeZone}
-              className={`h-8 px-2.5 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 backdrop-blur-md transition shadow-md ${
-                safeZone
-                  ? "border-[#2563EB] bg-[#142342] text-[#93C5FD]"
-                  : "border-white/[0.1] bg-[#12151E]/95 hover:bg-[#1B2130] text-zinc-300"
-              }`}
-            >
-              <LayoutGrid className="w-3 h-3" />
-              <span>Safe zone</span>
-            </button>
-
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setPlatformOpen((o) => !o)}
-                className="h-8 px-2.5 rounded-lg border border-white/[0.1] bg-[#12151E]/95 hover:bg-[#1B2130] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 backdrop-blur-md transition shadow-md"
-              >
-                <span>
-                  {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
-                </span>
-                <ChevronDown className="w-3 h-3 text-zinc-400" />
-              </button>
-              {platformOpen && (
-                <div className="absolute left-0 top-9 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#12151E] shadow-2xl p-1 space-y-0.5">
-                  {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
-                    <button
-                      key={p}
-                      type="button"
-                      onClick={() => {
-                        onSelectPlatform(p);
-                        if (!safeZone) onToggleSafeZone();
-                        setPlatformOpen(false);
-                      }}
-                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
-                        safeZonePlatform === p
-                          ? "bg-[#2563EB]/25 text-[#93C5FD] font-semibold"
-                          : "text-zinc-300 hover:bg-white/[0.06]"
-                      }`}
-                    >
-                      {SAFE_ZONE_SPECS[p].label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="hidden sm:inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full border border-white/[0.1] bg-[#12151E]/95 text-[10px] font-mono text-zinc-200 shrink-0 shadow-md">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
-            <span>{exportResolution}</span>
+            {platformOpen && (
+              <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
+                {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      onSelectPlatform(p);
+                      if (!safeZone) onToggleSafeZone();
+                      setPlatformOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
+                      safeZonePlatform === p
+                        ? "bg-[#2563EB]/30 text-[#93C5FD] font-semibold"
+                        : "text-zinc-300 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    {SAFE_ZONE_SPECS[p].label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
+
+        <div className="inline-flex items-center gap-1.5 bg-[#171A24] text-emerald-400 text-[11px] font-mono px-2 py-0.5 rounded-full border border-white/[0.06] shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+          <span>{exportResolution}</span>
+        </div>
+      </div>
+
+      {/* Center Canvas Viewport */}
+      <div className="flex-1 min-h-0 flex items-center justify-center p-2.5 bg-[#0B0D13] relative overflow-hidden">
 
         {/* 9:16 / Active Ratio Player Frame */}
         <div
@@ -293,8 +294,8 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
         </div>
       </div>
 
-      {/* Bottom Transport Scrubber */}
-      <div className="h-12 px-3 sm:px-4 border-t border-white/[0.07] bg-[#0B0D12] flex items-center gap-3 shrink-0">
+      {/* Bottom Transport Bar (h-10) */}
+      <div className="h-10 px-3 border-t border-white/[0.07] bg-[#11131A] flex items-center gap-3 text-xs shrink-0">
         <button
           type="button"
           onClick={onTogglePlay}

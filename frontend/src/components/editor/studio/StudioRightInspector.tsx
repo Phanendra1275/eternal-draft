@@ -332,46 +332,53 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   };
 
   return (
-    <aside className="w-full xl:w-[330px] shrink-0 h-full border-l border-white/[0.07] bg-[#0F1219] flex flex-col overflow-hidden">
-      {/* 5-Tab Top Inspector Bar with Glowing Active Circular Icon */}
-      <div className="h-[62px] px-2 border-b border-white/[0.07] bg-[#0B0D12] grid grid-cols-5 items-end pb-1.5 shrink-0">
-        {(
-          [
-            { id: "templates" as const, label: "Templates", icon: LayoutTemplate },
-            { id: "settings" as const, label: "Settings", icon: SlidersHorizontal },
-            { id: "face" as const, label: "Face Tracking", icon: ScanFace },
-            { id: "fonts" as const, label: "Fonts", icon: Type },
-            { id: "effects" as const, label: "Effects", icon: Sparkles },
-          ] as const
-        ).map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className="flex flex-col items-center justify-end gap-1 group min-w-0"
-            >
-              <span
-                className={`w-7 h-7 rounded-full flex items-center justify-center transition ${
-                  active
-                    ? "bg-[#2563EB] text-white shadow-[0_0_16px_rgba(56,189,248,0.65)] ring-2 ring-[#38BDF8]/50"
-                    : "text-zinc-400 group-hover:text-white"
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5" />
+    <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
+      {/* Top Inspector Mode Header: glowing circular blue badge above 5 horizontal text tabs */}
+      <div className="pt-2.5 pb-1.5 px-2 border-b border-white/[0.07] bg-[#11131A] flex flex-col gap-1.5 shrink-0">
+        <div className="flex justify-center">
+          {(() => {
+            const icons = {
+              templates: LayoutTemplate,
+              settings: SlidersHorizontal,
+              face: ScanFace,
+              fonts: Type,
+              effects: Sparkles,
+            } as const;
+            const ActiveIcon = icons[activeTab];
+            return (
+              <span className="w-8 h-8 rounded-full bg-[#2563EB] text-white flex items-center justify-center shadow-[0_0_18px_rgba(59,130,246,0.65)] ring-2 ring-[#3B82F6]/40">
+                <ActiveIcon className="w-4 h-4" />
               </span>
-              <span
-                className={`text-[9.5px] font-medium truncate max-w-full ${
-                  active ? "text-[#38BDF8] font-semibold" : "text-zinc-400 group-hover:text-zinc-200"
+            );
+          })()}
+        </div>
+        <div className="grid grid-cols-5 gap-0.5 text-center">
+          {(
+            [
+              { id: "templates" as const, label: "Templates" },
+              { id: "settings" as const, label: "Settings" },
+              { id: "face" as const, label: "Face Tracking" },
+              { id: "fonts" as const, label: "Fonts" },
+              { id: "effects" as const, label: "Effects" },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`text-[10px] pb-1 border-b-2 transition truncate ${
+                  active
+                    ? "border-[#3B82F6] text-[#60A5FA] font-semibold"
+                    : "border-transparent text-zinc-400 hover:text-zinc-200"
                 }`}
               >
                 {tab.label}
-              </span>
-            </button>
-          );
-        })}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Scrollable Inspector Body */}
@@ -766,7 +773,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
               <div className="space-y-1">
                 {(
                   [
-                    { id: "all" as const, label: "All lines", swatch: "#FFFFFF", meta: "Caption" },
+                    { id: "all" as const, label: "All lines", swatch: "#FFFFFF", meta: "Custom" },
                     { id: "line1" as const, label: "Line 1", swatch: l1Summary.textColor, meta: `${l1Summary.fontFamily} · ${l1Summary.fontSize}` },
                     { id: "line2" as const, label: "Line 2", swatch: l2Summary.textColor, meta: `${l2Summary.fontFamily} · ${l2Summary.fontSize}` },
                     { id: "line3" as const, label: "Line 3", swatch: l3Summary.textColor, meta: `${l3Summary.fontFamily} · ${l3Summary.fontSize}` },
@@ -778,10 +785,10 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       key={row.id}
                       type="button"
                       onClick={() => setSelectedLayer(row.id)}
-                      className={`w-full h-9 px-2.5 rounded-lg border flex items-center justify-between gap-2 transition ${
+                      className={`w-full px-2.5 py-2 rounded-lg border flex items-center justify-between gap-2 text-xs transition ${
                         active
-                          ? "border-[#2563EB]/80 bg-[#142038] text-white"
-                          : "border-white/[0.06] bg-[#12151E] text-zinc-300 hover:border-white/[0.15]"
+                          ? "border-[#2563EB] bg-[#142038] text-white"
+                          : "border-white/[0.06] bg-[#171A24] text-zinc-300 hover:border-white/[0.15]"
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
@@ -793,7 +800,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       </span>
                       <span
                         className={`text-[10px] font-mono truncate ${
-                          active ? "text-[#38BDF8]" : "text-zinc-500"
+                          active ? "text-[#60A5FA]" : "text-zinc-500"
                         }`}
                       >
                         {row.meta}
@@ -804,42 +811,40 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
               </div>
             </div>
 
-            {/* POSITION: 3x3 9-Point Snap Grid + X/Y */}
+            {/* POSITION: Exact w-[132px] h-[132px] 3x3 9-Point Snap Grid + X/Y */}
             <div className="pt-2.5 border-t border-white/[0.07] space-y-2.5">
               <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">
                 POSITION
               </div>
-              <div className="flex justify-center">
-                <div className="grid grid-cols-3 gap-1.5 p-2 rounded-xl border border-white/[0.08] bg-[#12151E]">
-                  {[0, 1, 2].map((row) =>
-                    [0, 1, 2].map((col) => {
-                      const targetX = col === 0 ? -24 : col === 1 ? 0 : 24;
-                      const targetY = row === 0 ? 18 : row === 1 ? 50 : 82;
-                      const active =
-                        Math.abs((styleConfig.xPosition ?? 0) - targetX) <= 8 &&
-                        Math.abs((styleConfig.yPosition ?? 80) - targetY) <= 10;
-                      return (
-                        <button
-                          key={`${row}-${col}`}
-                          type="button"
-                          onClick={() => setGridSnap(col as 0 | 1 | 2, row as 0 | 1 | 2)}
-                          aria-label={`Snap position row ${row + 1} col ${col + 1}`}
-                          className={`w-10 h-10 rounded-lg border flex items-center justify-center transition ${
-                            active
-                              ? "border-[#38BDF8] bg-[#1D3566] shadow-[0_0_10px_rgba(56,189,248,0.3)]"
-                              : "border-white/[0.08] bg-[#0B0D12] hover:border-white/[0.22]"
+              <div className="w-[132px] h-[132px] mx-auto grid grid-cols-3 gap-2 p-2.5 bg-[#171A24] rounded-xl border border-white/[0.06]">
+                {[0, 1, 2].map((row) =>
+                  [0, 1, 2].map((col) => {
+                    const targetX = col === 0 ? -24 : col === 1 ? 0 : 24;
+                    const targetY = row === 0 ? 18 : row === 1 ? 50 : 82;
+                    const active =
+                      Math.abs((styleConfig.xPosition ?? 0) - targetX) <= 8 &&
+                      Math.abs((styleConfig.yPosition ?? 80) - targetY) <= 10;
+                    return (
+                      <button
+                        key={`${row}-${col}`}
+                        type="button"
+                        onClick={() => setGridSnap(col as 0 | 1 | 2, row as 0 | 1 | 2)}
+                        aria-label={`Snap position row ${row + 1} col ${col + 1}`}
+                        className={`rounded-lg border flex items-center justify-center transition ${
+                          active
+                            ? "border-[#3B82F6] bg-[#1E3A8A]/70 shadow-[0_0_10px_rgba(59,130,246,0.35)]"
+                            : "border-white/[0.08] bg-[#11131A] hover:border-white/[0.22]"
+                        }`}
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            active ? "bg-[#60A5FA]" : "bg-zinc-600"
                           }`}
-                        >
-                          <span
-                            className={`w-1.5 h-1.5 rounded-full ${
-                              active ? "bg-[#38BDF8]" : "bg-zinc-600"
-                            }`}
-                          />
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
+                        />
+                      </button>
+                    );
+                  })
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">
@@ -1310,18 +1315,19 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       key={f.id}
                       className={`rounded-lg border px-2.5 py-2 flex items-center justify-between gap-2 transition ${
                         active
-                          ? "border-[#2563EB] bg-[#142038]"
-                          : "border-white/[0.07] bg-[#12151E] hover:border-white/[0.18]"
+                          ? "border-[#3B82F6]/60 bg-[#1E3A8A]/60 text-[#60A5FA]"
+                          : "border-white/[0.06] bg-[#171A24] hover:border-white/[0.18]"
                       }`}
                     >
                       <button
                         type="button"
                         onClick={() => applyLayerPatch({ fontFamily: f.family })}
                         style={{ fontFamily: `"${f.family}", sans-serif` }}
-                        className="text-left min-w-0 flex-1 text-[13px] text-white truncate"
+                        className={`text-left min-w-0 flex-1 text-[13px] truncate ${active ? "text-[#60A5FA]" : "text-white"}`}
                       >
                         {f.family}
                       </button>
+                      {active && <Check className="w-3.5 h-3.5 text-[#60A5FA] shrink-0" />}
                       <button
                         type="button"
                         onClick={() => handleDeleteCustomFont(f.id)}
@@ -1355,12 +1361,12 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       style={{ fontFamily: `"${font}", sans-serif` }}
                       className={`w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between transition ${
                         active
-                          ? "border-[#2563EB] bg-[#142038] text-white"
-                          : "border-white/[0.06] bg-[#12151E] text-zinc-200 hover:border-white/[0.18]"
+                          ? "border-[#3B82F6]/60 bg-[#1E3A8A]/60 text-[#60A5FA]"
+                          : "border-white/[0.06] bg-[#171A24] text-zinc-200 hover:border-white/[0.18]"
                       }`}
                     >
                       <span className="text-[13px]">{font}</span>
-                      {active && <Check className="w-3.5 h-3.5 text-[#38BDF8]" />}
+                      {active && <Check className="w-3.5 h-3.5 text-[#60A5FA]" />}
                     </button>
                   );
                 })}
@@ -1386,12 +1392,12 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       style={{ fontFamily: font.cssVar ? `var(${font.cssVar}), "${font.name}", sans-serif` : `"${font.name}", sans-serif` }}
                       className={`w-full px-3 py-2 rounded-lg border text-left flex items-center justify-between transition ${
                         active
-                          ? "border-[#2563EB] bg-[#142038] text-white"
-                          : "border-white/[0.06] bg-[#12151E] text-zinc-200 hover:border-white/[0.18]"
+                          ? "border-[#3B82F6]/60 bg-[#1E3A8A]/60 text-[#60A5FA]"
+                          : "border-white/[0.06] bg-[#171A24] text-zinc-200 hover:border-white/[0.18]"
                       }`}
                     >
                       <span className="text-[13px]">{font.name}</span>
-                      <span className="text-[9px] font-mono text-zinc-500 uppercase">తెలుగు</span>
+                      <span className={`text-[9px] font-mono uppercase ${active ? "text-[#60A5FA]" : "text-zinc-500"}`}>తెలుగు</span>
                     </button>
                   );
                 })}
@@ -1435,10 +1441,10 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                   return (
                     <label
                       key={fx.key}
-                      className={`rounded-lg border px-2.5 py-2 flex items-center gap-2.5 cursor-pointer transition ${
+                      className={`rounded-lg px-3 py-2.5 flex items-center gap-2.5 text-xs cursor-pointer transition border ${
                         checked
-                          ? "border-[#2563EB]/60 bg-[#142038]"
-                          : "border-white/[0.06] bg-[#12151E] hover:border-white/[0.14]"
+                          ? "border-[#3B82F6]/50 bg-[#1E3A8A]/35"
+                          : "border-white/[0.05] bg-[#151822] hover:border-white/[0.12]"
                       }`}
                     >
                       <input
@@ -1469,12 +1475,12 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
         )}
       </div>
 
-      {/* Permanently Docked Primary Export Button */}
-      <div className="p-3 border-t border-white/[0.07] bg-[#0B0D12] shrink-0">
+      {/* Docked Bottom Export Bar */}
+      <div className="p-2.5 border-t border-white/[0.07] bg-[#11131A] shrink-0">
         <button
           type="button"
           onClick={onOpenExport}
-          className="w-full h-10 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-bold flex items-center justify-center gap-2 transition shadow-[0_0_24px_rgba(37,99,235,0.45)] cursor-pointer"
+          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold h-10 rounded-lg w-full flex items-center justify-center gap-2 transition cursor-pointer"
         >
           <Download className="w-4 h-4" />
           <span>Export</span>
