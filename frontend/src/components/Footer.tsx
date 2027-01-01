@@ -69,7 +69,12 @@ export const Footer: React.FC = () => {
             <Link href="/changelog" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Version log
             </Link>
-            <a href="#" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
+            <a
+              href="https://www.instagram.com/eternal_draft/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition"
+            >
               Instagram
             </a>
             <Link href="/terms" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">

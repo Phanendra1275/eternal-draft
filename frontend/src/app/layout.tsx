@@ -216,10 +216,35 @@ const SITE_DESCRIPTION =
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
+  applicationName: "Eternal Draft",
   title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
   description: SITE_DESCRIPTION,
+  keywords: [
+    "Eternal Draft",
+    "eternalDraft",
+    "Eternal Draft captions",
+    "eternal-draft",
+    "AI video captions",
+    "Telugu captions",
+    "Hinglish captions",
+    "Tanglish captions",
+    "Kannadish captions",
+    "Manglish captions",
+    "AI Auto-Trim",
+  ],
   alternates: {
     canonical: "/",
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
   },
   icons: {
     icon: "/eternal-draft-icon.png",

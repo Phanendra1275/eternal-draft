@@ -228,6 +228,14 @@ export const HomePageClient: React.FC = () => {
             <Link href="/changelog" className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition">
               Version Log
             </Link>
+            <a
+              href="https://www.instagram.com/eternal_draft/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[#0369A1] dark:hover:text-[#49B0EA] transition"
+            >
+              Instagram
+            </a>
           </div>
         </div>
 
