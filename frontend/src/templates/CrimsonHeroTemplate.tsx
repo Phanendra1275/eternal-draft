@@ -28,7 +28,7 @@ export function isCrimsonHeroTemplate(templateId?: string | null): boolean {
   return templateId === CRIMSON_HERO_META.id;
 }
 
-export const CRIMSON_EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
+export const CRIMSON_EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 
 const telSegmenter =
   typeof Intl !== "undefined" && typeof Intl.Segmenter === "function"
@@ -215,9 +215,9 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
 
   const effectiveTime = isOutside ? Math.max(lineEnd, lineStart + 1.0) : rawTime;
   const lineFrame = Math.max(0, (effectiveTime - lineStart) * fps * speed);
-  // Tight punchy After Effects timing matching reference 24fps breakdown
-  const subEnterFrames = Math.max(3, Math.round(0.14 * fps));
-  const heroCharEnterFrames = Math.max(3, Math.round(0.13 * fps));
+  // Slow, silky-smooth cubic-bezier glide (zero harsh pop or overshoot)
+  const subEnterFrames = Math.max(5, Math.round(0.24 * fps));
+  const heroCharEnterFrames = Math.max(6, Math.round(0.28 * fps));
 
   const allText = line.map((w) => w.text).join(" ");
   const isTelugu = hasTeluguScript(allText);
@@ -285,53 +285,49 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
   const px = (v: number) => (v * scaleFactor).toFixed(1);
   const gp = (v: number) => (v * glowScale * scaleFactor).toFixed(1);
 
-  // 4-tier optical Deep Glow + crisp grounding contact shadow (zero muddy wash)
+  // Controlled depth glow + crisp grounding shadow (ZERO overglow)
   const heroGlowShadow =
     glowScale > 0.02
       ? [
-          `0 ${px(4)}px ${px(10)}px rgba(0,0,0,0.92)`,
-          `0 ${px(12)}px ${px(28)}px rgba(0,0,0,0.72)`,
-          `0 0 ${gp(8)}px rgba(${hr},${hg},${hb},0.72)`,
-          `0 0 ${gp(22)}px rgba(${cr},${cg},${cb},0.50)`,
-          `0 0 ${gp(48)}px rgba(${mr},${mg},${mb},0.32)`,
-          `0 0 ${gp(88)}px rgba(${wr},${wg},${wb},0.18)`,
+          `0 ${px(4)}px ${px(10)}px rgba(0,0,0,0.88)`,
+          `0 ${px(12)}px ${px(26)}px rgba(0,0,0,0.62)`,
+          `0 0 ${gp(6)}px rgba(${hr},${hg},${hb},0.34)`,
+          `0 0 ${gp(18)}px rgba(${cr},${cg},${cb},0.22)`,
+          `0 0 ${gp(38)}px rgba(${mr},${mg},${mb},0.10)`,
         ].join(", ")
-      : `0 ${px(4)}px ${px(10)}px rgba(0,0,0,0.92), 0 ${px(12)}px ${px(28)}px rgba(0,0,0,0.72)`;
+      : `0 ${px(4)}px ${px(10)}px rgba(0,0,0,0.88), 0 ${px(12)}px ${px(26)}px rgba(0,0,0,0.62)`;
 
-  // Subtle white Deep Glow on crisp lead/tail typography
+  // Crisp subtle white lift on lead/tail typography (no fuzzy white bloom)
   const subTextShadow =
     glowScale > 0.02
-      ? `0 0 ${gp(8)}px rgba(255,255,255,0.34), 0 0 ${gp(18)}px rgba(255,255,255,0.14), 0 ${px(3)}px ${px(11)}px rgba(0,0,0,0.90)`
-      : `0 ${px(3)}px ${px(11)}px rgba(0,0,0,0.90)`;
+      ? `0 0 ${gp(5)}px rgba(255,255,255,0.14), 0 ${px(3)}px ${px(10)}px rgba(0,0,0,0.88)`
+      : `0 ${px(3)}px ${px(10)}px rgba(0,0,0,0.88)`;
 
-  // Fast atmospheric ambient spill behind the hero lockup (pulses gently on hero arrival)
+  // Gentle ambient crimson depth spill behind the hero (fades in smoothly, no pulse)
   const heroStartSec = heroWords[0]?.start ?? lineStart;
   const heroStartFrame = Math.max(0, (heroStartSec - lineStart) * fps);
   const bloomIn = isOutside
     ? 1
-    : interpolate(lineFrame, [heroStartFrame, heroStartFrame + Math.round(0.24 * fps)], [0, 1], {
+    : interpolate(lineFrame, [heroStartFrame, heroStartFrame + Math.round(0.42 * fps)], [0, 1], {
         easing: CRIMSON_EASE_OUT,
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
       });
-  const bloomPulse = isOutside
-    ? 1
-    : 1 + 0.08 * Math.sin(Math.max(0, (lineFrame - heroStartFrame) / fps) * 4.5);
 
-  // Sculpted 3D Acrylic CC Light Sweep: crisp narrow ribbon sweeps across right after fast reveal
-  const sweepStartF = heroStartFrame + Math.round(0.06 * fps);
-  const sweepDurF = Math.max(18, Math.round(0.68 * fps));
+  // Slow silky CC Light Sweep: glides smoothly across the bevelled letters
+  const sweepStartF = heroStartFrame + Math.round(0.14 * fps);
+  const sweepDurF = Math.max(30, Math.round(1.15 * fps));
   const sheenPosPct = isOutside
     ? 30
-    : interpolate(lineFrame, [sweepStartF, sweepStartF + sweepDurF], [-40, 145], {
+    : interpolate(lineFrame, [sweepStartF, sweepStartF + sweepDurF], [-45, 145], {
         easing: CRIMSON_EASE_OUT,
         extrapolateLeft: "clamp",
         extrapolateRight: "clamp",
       });
-  const sheenGradientCss = `linear-gradient(110deg, transparent 41%, ${gradient.sheenRgb.replace("0.42", "0.24")} 47%, rgba(255,255,255,0.44) 50%, ${gradient.sheenRgb.replace("0.42", "0.20")} 53%, transparent 59%)`;
+  const sheenGradientCss = `linear-gradient(110deg, transparent 41%, ${gradient.sheenRgb.replace("0.42", "0.18")} 47%, rgba(255,255,255,0.32) 50%, ${gradient.sheenRgb.replace("0.42", "0.15")} 53%, transparent 59%)`;
 
-  // Smooth exit dissolve over final Math.round(0.14 * fps) frames
-  const exitFrames = Math.max(3, Math.round(0.14 * fps));
+  // Smooth exit dissolve over final Math.round(0.20 * fps) frames
+  const exitFrames = Math.max(4, Math.round(0.20 * fps));
   const windowEndFrame = effectiveWindowEnd * fps;
   const exitStartFrame = Math.max(lineStart * fps, windowEndFrame - exitFrames);
   const exitProgress = isOutside
@@ -344,7 +340,7 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
   const exitOpacity = 1 - exitProgress;
   const exitTranslateY = -6 * scaleFactor * exitProgress;
 
-  // Fast silky per-word entrance for lead & tail lines
+  // Silky per-word entrance for lead & tail lines
   const getWordEntrance = (wordStart: number) => {
     if (isOutside) {
       return { opacity: 1, translateY: 0, translateX: 0, scale: 1, blurPx: 0 };
@@ -357,10 +353,10 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
     });
     return {
       opacity: p,
-      translateY: (1 - p) * 8 * scaleFactor,
-      translateX: (1 - p) * -4 * scaleFactor,
-      scale: 0.95 + 0.05 * p,
-      blurPx: p >= 0.985 ? 0 : (1 - p) * 5,
+      translateY: (1 - p) * 10 * scaleFactor,
+      translateX: (1 - p) * -3 * scaleFactor,
+      scale: 0.96 + 0.04 * p,
+      blurPx: p >= 0.99 ? 0 : (1 - p) * 4.5,
     };
   };
 
@@ -483,11 +479,11 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
         };
       };
 
-      // Telugu keeps unbroken ligature/conjunct shaping with fast horizontal clip reveal
+      // Telugu keeps unbroken ligature/conjunct shaping with slow silky horizontal clip reveal
       if (isTelugu) {
         const revealDur = Math.max(
-          heroCharEnterFrames + 2,
-          Math.min(wordDurFrames * 0.65, Math.round(0.32 * fps))
+          heroCharEnterFrames,
+          Math.min(wordDurFrames * 0.88, Math.round(0.55 * fps))
         );
         const revealP = isOutside
           ? 1
@@ -515,11 +511,12 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
         );
       }
 
-      // Latin: FAST punchy left-to-right feathered character reveal (~0.24–0.34s total!)
-      // matching the reference 24fps breakdown (`hours` locks in ~330ms, `high quality` ~400ms)
+      // Latin: slow, silky-smooth left-to-right character glide (zero overshoot bounce)
       const charCount = Math.max(1, graphemes.length);
-      const perCharStep = Math.max(1.0, Math.min(1.6, wordDurFrames / Math.max(4, charCount * 1.6)));
-      const maxSpan = Math.min(Math.round(0.30 * fps), Math.max(heroCharEnterFrames, (charCount - 1) * perCharStep));
+      const maxSpan = Math.min(
+        Math.round(0.56 * fps),
+        Math.max(heroCharEnterFrames * 0.75, Math.min(wordDurFrames * 0.85, (charCount - 1) * 2.2))
+      );
 
       return (
         <span
@@ -532,7 +529,6 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
         >
           {graphemes.map((ch, cIdx) => {
             let p = 1;
-            let settleScale = 1;
             if (!isOutside) {
               const cStart =
                 wordStartFrame + (charCount > 1 ? (cIdx / (charCount - 1)) * maxSpan : 0);
@@ -541,25 +537,15 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
                 extrapolateLeft: "clamp",
                 extrapolateRight: "clamp",
               });
-              // Crisp micro-pop settle (0.90 -> 1.025 -> 1.0) on each letter entering
-              const popPhase = interpolate(
-                lineFrame,
-                [cStart, cStart + heroCharEnterFrames * 0.72, cStart + heroCharEnterFrames * 1.35],
-                [0, 1, 2],
-                { easing: CRIMSON_EASE_OUT, extrapolateLeft: "clamp", extrapolateRight: "clamp" }
-              );
-              settleScale =
-                popPhase <= 1
-                  ? 0.90 + 0.125 * popPhase
-                  : 1.025 - 0.025 * (popPhase - 1);
             }
-            const ty = (1 - p) * 9 * scaleFactor;
-            const tx = (1 - p) * -6 * scaleFactor;
-            const blurPx = p >= 0.985 ? 0 : (1 - p) * 7.5;
+            const sc = 0.95 + 0.05 * p;
+            const ty = (1 - p) * 12 * scaleFactor;
+            const tx = (1 - p) * -4 * scaleFactor;
+            const blurPx = p >= 0.99 ? 0 : (1 - p) * 6;
             const baseChStyle: React.CSSProperties = {
               display: "inline-block",
               opacity: p,
-              transform: `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${settleScale.toFixed(3)})`,
+              transform: `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0) scale(${sc.toFixed(3)})`,
               filter: blurPx > 0.05 ? `blur(${blurPx.toFixed(2)}px)` : undefined,
               willChange: "transform, opacity, filter",
             };
@@ -618,7 +604,7 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
           maxWidth: "100%",
         }}
       >
-        {/* Atmospheric Deep Glow wash behind hero (inverse-square crimson spill) */}
+        {/* Subtle ambient crimson depth spill behind hero (restrained, zero overglow) */}
         {glowScale > 0.02 && (
           <div
             aria-hidden="true"
@@ -626,10 +612,10 @@ export const CrimsonHeroTemplate: React.FC<CrimsonHeroTemplateProps> = ({
               position: "absolute",
               left: "50%",
               top: "52%",
-              width: "136%",
-              height: "165%",
-              transform: `translate(-50%, -50%) scale(${(0.92 + 0.08 * bloomIn) * bloomPulse})`,
-              background: `radial-gradient(ellipse 52% 46% at 50% 50%, rgba(${cr},${cg},${cb},${(0.32 * Math.min(1.4, glowScale)).toFixed(3)}) 0%, rgba(${wr},${wg},${wb},${(0.14 * Math.min(1.4, glowScale)).toFixed(3)}) 46%, transparent 74%)`,
+              width: "126%",
+              height: "148%",
+              transform: `translate(-50%, -50%) scale(${0.94 + 0.06 * bloomIn})`,
+              background: `radial-gradient(ellipse 50% 44% at 50% 50%, rgba(${cr},${cg},${cb},${(0.14 * Math.min(1.3, glowScale)).toFixed(3)}) 0%, rgba(${wr},${wg},${wb},${(0.05 * Math.min(1.3, glowScale)).toFixed(3)}) 44%, transparent 68%)`,
               opacity: bloomIn,
               pointerEvents: "none",
               zIndex: 0,
@@ -759,13 +745,13 @@ export const CrimsonHeroPreviewGlyph: React.FC<{ compact?: boolean }> = ({ compa
         compact ? "px-2 py-1" : "px-3 py-2"
       }`}
     >
-      {/* Soft ambient crimson backing glow matching the reference frame tone */}
+      {/* Soft restrained ambient backing behind the preview card */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-85"
+        className="pointer-events-none absolute inset-0 opacity-70"
         style={{
           background:
-            "radial-gradient(ellipse 72% 52% at 50% 54%, rgba(255,14,22,0.36) 0%, rgba(185,0,10,0.14) 50%, transparent 78%)",
+            "radial-gradient(ellipse 68% 48% at 50% 54%, rgba(235,12,20,0.16) 0%, rgba(185,0,10,0.06) 46%, transparent 72%)",
         }}
       />
       <div className="relative z-10 inline-flex flex-col items-stretch max-w-full gap-[2px]">
@@ -774,8 +760,7 @@ export const CrimsonHeroPreviewGlyph: React.FC<{ compact?: boolean }> = ({ compa
             fontFamily: LATIN_SUB_FONT,
             fontWeight: 600,
             letterSpacing: "-0.025em",
-            textShadow:
-              "0 0 6px rgba(255,255,255,0.3), 0 2px 8px rgba(0,0,0,0.9)",
+            textShadow: "0 0 4px rgba(255,255,255,0.12), 0 2px 7px rgba(0,0,0,0.88)",
           }}
           className={`self-start text-white leading-none whitespace-nowrap ${
             compact ? "text-[8px]" : "text-[10px]"
@@ -794,7 +779,7 @@ export const CrimsonHeroPreviewGlyph: React.FC<{ compact?: boolean }> = ({ compa
               lineHeight: 0.92,
               color: "transparent",
               textShadow:
-                "0 2px 6px rgba(0,0,0,0.9), 0 0 6px rgba(255,42,42,0.7), 0 0 16px rgba(255,12,20,0.5), 0 0 32px rgba(210,0,12,0.3)",
+                "0 2px 6px rgba(0,0,0,0.88), 0 0 5px rgba(255,42,42,0.34), 0 0 13px rgba(235,12,20,0.22), 0 0 24px rgba(190,0,10,0.10)",
             }}
             className={`absolute inset-x-0 top-[2px] whitespace-nowrap ${
               compact ? "text-[22px]" : "text-[29px]"
@@ -843,8 +828,7 @@ export const CrimsonHeroPreviewGlyph: React.FC<{ compact?: boolean }> = ({ compa
             fontFamily: LATIN_SUB_FONT,
             fontWeight: 600,
             letterSpacing: "-0.025em",
-            textShadow:
-              "0 0 6px rgba(255,255,255,0.3), 0 2px 8px rgba(0,0,0,0.9)",
+            textShadow: "0 0 4px rgba(255,255,255,0.12), 0 2px 7px rgba(0,0,0,0.88)",
           }}
           className={`self-end text-white leading-none whitespace-nowrap ${
             compact ? "text-[8px]" : "text-[10px]"
