@@ -244,7 +244,8 @@ export const MultiLinePreviewCard: React.FC<{
   const subTy = secSlide.translateY;
   const subTx = secSlide.translateX;
   const opacity = Math.min(1, phase * 2.2);
-  const s = 0.25;
+  // Larger edge-to-edge scale matching the exact reference strip density
+  const s = 0.295;
 
   // Bespoke 1:1 miniature renders for templates with iconic asymmetric lockups
   const renderBespoke = (): React.ReactNode | null => {
@@ -343,22 +344,50 @@ export const MultiLinePreviewCard: React.FC<{
       );
     }
 
+    if (tpl.id === "sm-tech-bro") {
+      return (
+        <div className="flex flex-col items-center justify-center leading-[0.86] text-center w-full" style={{ opacity }}>
+          <span
+            style={{ fontFamily: `"Archivo Black", sans-serif`, textShadow: "0 3px 10px rgba(0,0,0,0.9)" }}
+            className="text-[12px] font-black uppercase tracking-[0.06em] text-white"
+          >
+            THIS IS HOW YOU
+          </span>
+          <span
+            style={{
+              fontFamily: `"Anton", sans-serif`,
+              transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)`,
+              textShadow:
+                "1px 1px 0 rgba(0,0,0,0.55), 3px 3px 0 rgba(0,0,0,0.45), 6px 6px 0 rgba(0,0,0,0.34), 10px 10px 0 rgba(0,0,0,0.22), 14px 14px 18px rgba(0,0,0,0.65)",
+            }}
+            className="text-[36px] uppercase tracking-[-0.01em] text-[#EEFF00] whitespace-nowrap mt-0.5"
+          >
+            CAN EARN MONEY
+          </span>
+        </div>
+      );
+    }
+
     if (tpl.id === "sm-shadow-text") {
       return (
-        <div className="relative flex flex-col items-center justify-center" style={{ opacity }}>
+        <div className="relative flex flex-col items-center justify-center w-full px-1" style={{ opacity }}>
           <span
             style={{
               fontFamily: `"Poppins", sans-serif`,
-              textShadow: "0 8px 20px rgba(0,0,0,0.92)",
-              transform: `scale(${heroScale.toFixed(3)})`,
+              textShadow: "0 10px 24px rgba(0,0,0,0.95), 0 4px 0 rgba(0,0,0,0.42)",
+              transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)`,
             }}
-            className="text-[36px] font-bold text-[#EEFF33] tracking-[-0.04em] leading-[0.88]"
+            className="text-[52px] font-bold text-[#F4FF22] tracking-[-0.045em] leading-[0.84]"
           >
             Shadow
           </span>
           <span
-            style={{ fontFamily: `"Caveat", cursive`, textShadow: "0 2px 8px rgba(0,0,0,0.9)", transform: `translateY(${subTy.toFixed(1)}px)` }}
-            className="text-[19px] font-bold text-white self-end -mt-4 mr-1"
+            style={{
+              fontFamily: `"Caveat", cursive`,
+              textShadow: "0 4px 12px rgba(0,0,0,0.98)",
+              transform: `translate3d(${subTx.toFixed(1)}px, ${subTy.toFixed(1)}px, 0)`,
+            }}
+            className="text-[24px] font-bold text-white self-end -mt-5 mr-4 z-10"
           >
             text effect
           </span>
@@ -573,8 +602,8 @@ export const MultiLinePreviewCard: React.FC<{
           WebkitBackgroundClip: hasGrad ? "text" : undefined,
           backgroundClip: hasGrad ? "text" : undefined,
           filter:
-            hasGrad && isPremium && ls.glowColor
-              ? `drop-shadow(0 0 ${Math.round((ls.glowSpread ?? 18) * s)}px ${hexToRgba(ls.glowColor, (ls.glowOpacity ?? 0.45) * 0.9)})`
+            hasGrad && isPremium
+              ? `drop-shadow(0 4px 10px rgba(0,0,0,0.92))${ls.glowColor ? ` drop-shadow(0 0 ${Math.round((ls.glowSpread ?? 18) * s)}px ${hexToRgba(ls.glowColor, (ls.glowOpacity ?? 0.45) * 0.9)})` : ""}`
               : undefined,
           textShadow: hasGrad
             ? undefined
@@ -595,22 +624,20 @@ export const MultiLinePreviewCard: React.FC<{
     </div>
   );
 
-  // Authentic stage backdrops matching every strip card
-  let stageBg = "#08090D";
+  // Clean crisp charcoal stage matching the reference strips (only Fire, Glass, and Real Shamani carry ambient haze)
+  let stageBg = "#111317";
   if (tpl.id === "sm-fire" && isPremium) {
-    stageBg = "radial-gradient(ellipse at center, rgba(245,158,11,0.42) 0%, rgba(180,83,9,0.22) 48%, #08090D 84%)";
+    stageBg = "radial-gradient(ellipse at center, rgba(245,158,11,0.42) 0%, rgba(180,83,9,0.22) 48%, #111317 84%)";
   } else if (tpl.boxStyle === "glass" && isPremium) {
-    stageBg = "radial-gradient(ellipse at 22% 45%, rgba(59,130,246,0.52), transparent 56%), radial-gradient(ellipse at 78% 60%, rgba(245,158,11,0.34), transparent 54%), radial-gradient(ellipse at 52% 85%, rgba(16,185,129,0.42), transparent 55%), #08090D";
+    stageBg = "radial-gradient(ellipse at 22% 45%, rgba(59,130,246,0.52), transparent 56%), radial-gradient(ellipse at 78% 60%, rgba(245,158,11,0.34), transparent 54%), radial-gradient(ellipse at 52% 85%, rgba(16,185,129,0.42), transparent 55%), #111317";
   } else if (tpl.id === "sm-real-shamani" && isPremium) {
-    stageBg = "radial-gradient(ellipse at 32% 50%, rgba(255,255,255,0.14), transparent 55%), radial-gradient(ellipse at 72% 50%, rgba(0,255,68,0.22), transparent 55%), #08090D";
-  } else if (tpl.layers.line2.glowColor && isPremium && tpl.boxStyle === "none") {
-    stageBg = `radial-gradient(ellipse at center, ${hexToRgba(tpl.layers.line2.glowColor, 0.14)} 0%, #08090D 74%)`;
+    stageBg = "radial-gradient(ellipse at 32% 50%, rgba(255,255,255,0.14), transparent 55%), radial-gradient(ellipse at 72% 50%, rgba(0,255,68,0.22), transparent 55%), #111317";
   }
 
   return (
     <div
       style={{ background: stageBg }}
-      className="h-[116px] rounded-xl border border-white/[0.05] flex flex-col items-center justify-center px-3 overflow-hidden relative select-none"
+      className="h-[112px] rounded-xl flex flex-col items-center justify-center px-2 overflow-hidden relative select-none"
     >
       {tpl.boxStyle === "ink-card" ? (
         <div className="bg-white rounded-md px-4 py-2 shadow-xl max-w-[94%]">{innerContent}</div>

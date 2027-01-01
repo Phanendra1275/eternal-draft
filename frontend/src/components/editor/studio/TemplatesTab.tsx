@@ -86,10 +86,10 @@ const TemplateCardItem: React.FC<TemplateCardItemProps> = ({
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`relative rounded-2xl p-3 border transition-all overflow-hidden bg-[#12141C] before:content-[''] before:absolute before:top-0 before:left-6 before:right-6 before:h-[1.5px] before:bg-gradient-to-r before:from-transparent before:via-[#3B82F6]/80 before:to-transparent before:transition-opacity ${
+      className={`relative rounded-2xl p-2.5 border transition-all overflow-hidden bg-[#171A21] before:content-[''] before:absolute before:top-0 before:left-5 before:right-5 before:h-[1.5px] before:bg-gradient-to-r before:from-transparent before:via-[#3B82F6]/85 before:to-transparent before:transition-opacity ${
         selected
-          ? "border-[#3B82F6]/65 shadow-[0_0_26px_rgba(59,130,246,0.18)] before:opacity-100"
-          : "border-white/[0.08] hover:border-white/[0.2] before:opacity-0 hover:before:opacity-100"
+          ? "border-[#3B82F6]/70 shadow-[0_0_24px_rgba(59,130,246,0.2)] before:opacity-100"
+          : "border-white/[0.08] hover:border-white/[0.2] before:opacity-55 hover:before:opacity-100"
       }`}
     >
       <button type="button" onClick={onSelect} className="w-full text-left space-y-2.5">
