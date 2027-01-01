@@ -552,10 +552,11 @@ export function drawTemplateCaptionOverlay(
   ctx.globalAlpha = exitAlpha;
 
   // =========================================================================
-  // CRIMSON HERO LOCKUP (Exact 3-Line Lowercase Gradient Hero + Controlled Bloom)
+  // CRIMSON HERO LOCKUP (Sculpted 3D Bevel + 4-Tier Deep Glow + Fast Reveal)
   // =========================================================================
   if (tpl === CRIMSON_HERO_META.id) {
-    const enterFrames = Math.max(4, Math.round(0.18 * fps));
+    const subEnterFrames = Math.max(3, Math.round(0.14 * fps));
+    const heroCharEnterFrames = Math.max(3, Math.round(0.13 * fps));
     const exitFrames = Math.max(3, Math.round(0.14 * fps));
     const exitProg =
       currentTime > windowEnd - exitFrames / fps
@@ -590,7 +591,7 @@ export function drawTemplateCaptionOverlay(
     const tailTxt = tailWords.map((w) => fmtWord(w.text)).join(" ");
 
     const sizeRatio = Math.max(24, style.fontSize || CRIMSON_HERO_META.defaultFontSize) / CRIMSON_HERO_META.defaultFontSize;
-    const targetHeroPx = Math.round(124 * sizeRatio * scaleFactor);
+    const targetHeroPx = Math.round(126 * sizeRatio * scaleFactor);
     const targetSubPx = Math.round(42 * sizeRatio * scaleFactor);
     const minHeroPx = Math.round(32 * scaleFactor);
     const minSubPx = Math.round(20 * scaleFactor);
@@ -639,8 +640,8 @@ export function drawTemplateCaptionOverlay(
     const leadGap = isTelugu ? 4 * scaleFactor : 8 * scaleFactor;
     const tailGap = isTelugu ? 4 * scaleFactor : 6 * scaleFactor;
     const heroBoxH = heroFs * (isTelugu ? 1.18 : 0.96);
-    const leadBoxH = leadWords.length ? leadFs * (isTelugu ? 1.24 : 1.12) : 0;
-    const tailBoxH = tailWords.length ? tailFs * (isTelugu ? 1.24 : 1.12) : 0;
+    const leadBoxH = leadWords.length ? leadFs * (isTelugu ? 1.24 : 1.1) : 0;
+    const tailBoxH = tailWords.length ? tailFs * (isTelugu ? 1.24 : 1.1) : 0;
 
     const totalH =
       (leadWords.length ? leadBoxH + leadGap : 0) +
@@ -658,8 +659,32 @@ export function drawTemplateCaptionOverlay(
       0,
       2.5
     );
-    const [g1r, g1g, g1b] = gradPalette.glowRgb1;
-    const [g2r, g2g, g2b] = gradPalette.glowRgb2;
+    const [hr, hg, hb] = gradPalette.glowRgbHot;
+    const [cr, cg, cb] = gradPalette.glowRgbCore;
+    const [mr, mg, mb] = gradPalette.glowRgbMid;
+    const [wr, wg, wb] = gradPalette.glowRgbWide;
+
+    // Atmospheric inverse-square Deep Glow wash behind hero
+    const heroStartSec = heroWords[0]?.start ?? lineStart;
+    const heroStartF = Math.max(0, (heroStartSec - lineStart) * fps);
+    const bloomIn = easeAEOut((lineFrame - heroStartF) / Math.max(4, Math.round(0.24 * fps)));
+    if (glowScale > 0.02 && bloomIn > 0.01) {
+      ctx.save();
+      const radX = Math.max(180 * scaleFactor, lockupW * 0.72);
+      const radY = Math.max(100 * scaleFactor, totalH * 0.92);
+      ctx.translate(cx, heroY);
+      ctx.scale(1, radY / radX);
+      const wash = ctx.createRadialGradient(0, 0, 0, 0, 0, radX);
+      const wa = Math.min(1.4, glowScale) * bloomIn;
+      wash.addColorStop(0, `rgba(${cr},${cg},${cb},${(0.32 * wa).toFixed(3)})`);
+      wash.addColorStop(0.46, `rgba(${wr},${wg},${wb},${(0.14 * wa).toFixed(3)})`);
+      wash.addColorStop(0.76, "rgba(0,0,0,0)");
+      ctx.fillStyle = wash;
+      ctx.beginPath();
+      ctx.arc(0, 0, radX, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     const drawSubRow = (
       wordsList: WordItem[],
@@ -687,20 +712,33 @@ export function drawTemplateCaptionOverlay(
 
       for (const it of items) {
         const wStartF = Math.max(0, (it.w.start - lineStart) * fps);
-        const p = easeAEOut((lineFrame - wStartF) / enterFrames);
+        const p = easeAEOut((lineFrame - wStartF) / subEnterFrames);
         if (p > 0.01) {
           const midX = curX + it.mw / 2;
-          const ty = (1 - p) * 14 * scaleFactor;
-          const sc = 0.94 + 0.06 * p;
+          const ty = (1 - p) * 8 * scaleFactor;
+          const tx = (1 - p) * -4 * scaleFactor;
+          const sc = 0.95 + 0.05 * p;
           ctx.save();
           ctx.globalAlpha *= p;
-          ctx.translate(midX, rowY + ty);
+          ctx.translate(midX + tx, rowY + ty);
           ctx.scale(sc, sc);
-          ctx.shadowColor = "rgba(0,0,0,0.75)";
-          ctx.shadowBlur = 12 * scaleFactor;
+          // Grounding shadow
+          ctx.shadowColor = "rgba(0,0,0,0.9)";
+          ctx.shadowBlur = 11 * scaleFactor;
           ctx.shadowOffsetX = 0;
           ctx.shadowOffsetY = 3 * scaleFactor;
           ctx.fillStyle = subColor;
+          ctx.fillText(it.t, 0, 0);
+          // Subtle white Deep Glow
+          if (glowScale > 0.02) {
+            ctx.shadowOffsetY = 0;
+            ctx.shadowColor = "rgba(255,255,255,0.32)";
+            ctx.shadowBlur = 10 * glowScale * scaleFactor;
+            ctx.fillText(it.t, 0, 0);
+          }
+          // Razor-sharp core
+          ctx.shadowColor = "transparent";
+          ctx.shadowBlur = 0;
           ctx.fillText(it.t, 0, 0);
           ctx.restore();
         }
@@ -712,7 +750,7 @@ export function drawTemplateCaptionOverlay(
     // Lead line (flush left)
     drawSubRow(leadWords, leadFs, leadY, "left");
 
-    // Hero line (vertical gradient + controlled dual bloom + subtle glossy sheen)
+    // Hero line (4-tier Deep Glow + 3D bevel edge + hot-rose rim + blazing crimson + CC Light Sweep)
     if (heroWords.length) {
       ctx.save();
       ctx.font = `${heroWeight} ${heroFs}px ${heroFont}`;
@@ -720,8 +758,9 @@ export function drawTemplateCaptionOverlay(
       ctx.textBaseline = "middle";
       ctx.textAlign = "center";
 
-      const totalPhraseFrames = Math.max(24, (windowEnd - lineStart) * fps);
-      const sheenFrac = easeAEOut(clamp(lineFrame / Math.min(totalPhraseFrames, 54), 0, 1));
+      const sweepStartF = heroStartF + Math.round(0.06 * fps);
+      const sweepDurF = Math.max(18, Math.round(0.72 * fps));
+      const sheenFrac = easeAEOut(clamp((lineFrame - sweepStartF) / sweepDurF, 0, 1));
       const wordGap = heroFs * 0.24;
       const wordMetrics = heroWords.map((w) => {
         const t = fmtWord(w.text);
@@ -730,50 +769,78 @@ export function drawTemplateCaptionOverlay(
       const totalHeroRowW =
         wordMetrics.reduce((s, m) => s + m.mw, 0) +
         wordGap * Math.max(0, wordMetrics.length - 1);
+      const bevelStroke = Math.max(0.9, 1.6 * scaleFactor);
 
       const drawHeroGlyph = (text: string, xPos: number, yPos: number, sc: number, p: number) => {
         ctx.save();
         ctx.globalAlpha *= p;
         ctx.translate(xPos, yPos);
         ctx.scale(sc, sc);
+        ctx.lineJoin = "round";
 
-        // 1. Grounding dark drop shadow
-        ctx.shadowColor = "rgba(0,0,0,0.68)";
-        ctx.shadowBlur = 26 * scaleFactor;
+        // 1. Contact shadow + deep grounding shadow
+        ctx.shadowColor = "rgba(0,0,0,0.92)";
+        ctx.shadowBlur = 10 * scaleFactor;
         ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = 10 * scaleFactor;
-        ctx.fillStyle = gradPalette.bottom;
+        ctx.shadowOffsetY = 4 * scaleFactor;
+        ctx.fillStyle = gradPalette.bevelShadow;
         ctx.fillText(text, 0, 0);
 
-        // 2. Wide + tight controlled outer bloom (zero overglow)
+        ctx.shadowColor = "rgba(0,0,0,0.72)";
+        ctx.shadowBlur = 28 * scaleFactor;
+        ctx.shadowOffsetY = 12 * scaleFactor;
+        ctx.fillText(text, 0, 0);
+
+        // 2. 4-tier optical Deep Glow (wide -> mid -> core -> hot rim)
         if (glowScale > 0.02) {
           ctx.shadowOffsetY = 0;
-          ctx.shadowColor = `rgba(${g2r},${g2g},${g2b},0.24)`;
-          ctx.shadowBlur = 28 * glowScale * scaleFactor;
+          ctx.shadowColor = `rgba(${wr},${wg},${wb},0.18)`;
+          ctx.shadowBlur = 84 * glowScale * scaleFactor;
           ctx.fillStyle = gradPalette.mid;
           ctx.fillText(text, 0, 0);
 
-          ctx.shadowColor = `rgba(${g1r},${g1g},${g1b},0.48)`;
-          ctx.shadowBlur = 12 * glowScale * scaleFactor;
-          ctx.fillStyle = gradPalette.mid;
+          ctx.shadowColor = `rgba(${mr},${mg},${mb},0.32)`;
+          ctx.shadowBlur = 46 * glowScale * scaleFactor;
+          ctx.fillText(text, 0, 0);
+
+          ctx.shadowColor = `rgba(${cr},${cg},${cb},0.50)`;
+          ctx.shadowBlur = 22 * glowScale * scaleFactor;
+          ctx.fillText(text, 0, 0);
+
+          ctx.shadowColor = `rgba(${hr},${hg},${hb},0.72)`;
+          ctx.shadowBlur = 8 * glowScale * scaleFactor;
           ctx.fillText(text, 0, 0);
         }
 
-        // 3. Sharp vertical 3-stop gradient core
+        // 3. 3D extruded bevel dark edge (bottom-right)
         ctx.shadowColor = "transparent";
         ctx.shadowBlur = 0;
         ctx.shadowOffsetY = 0;
+        ctx.lineWidth = bevelStroke * 1.15;
+        ctx.strokeStyle = gradPalette.bevelShadow;
+        ctx.strokeText(text, 1.2 * scaleFactor, 1.6 * scaleFactor);
+        ctx.fillStyle = gradPalette.bevelShadow;
+        ctx.fillText(text, 1.2 * scaleFactor, 1.6 * scaleFactor);
+
+        // 4. Subtle upper-left specular bevel rim
+        ctx.lineWidth = bevelStroke * 0.9;
+        ctx.strokeStyle = "rgba(255,180,180,0.45)";
+        ctx.strokeText(text, -0.8 * scaleFactor, -1.1 * scaleFactor);
+
+        // 5. Sharp blazing crimson vertical gradient core
         const vGrad = ctx.createLinearGradient(0, -heroFs * 0.48, 0, heroFs * 0.48);
-        vGrad.addColorStop(0, gradPalette.top);
-        vGrad.addColorStop(0.55, gradPalette.mid);
+        vGrad.addColorStop(0, gradPalette.rimTop);
+        vGrad.addColorStop(0.09, gradPalette.top);
+        vGrad.addColorStop(0.46, gradPalette.mid);
+        vGrad.addColorStop(0.8, gradPalette.lower);
         vGrad.addColorStop(1, gradPalette.bottom);
         ctx.fillStyle = vGrad;
         ctx.fillText(text, 0, 0);
 
-        // 4. Subtle diagonal glossy glint clipped to glyph
-        const glintX = (-0.8 + sheenFrac * 1.6) * Math.max(heroFs * 2.5, totalHeroRowW);
+        // 6. Sculpted diagonal CC Light Sweep glossy ribbon clipped to glyph
+        const glintX = (-0.75 + sheenFrac * 1.6) * Math.max(heroFs * 2.5, totalHeroRowW);
         const relGlint = glintX - (xPos - cx);
-        const bandHalf = Math.max(heroFs * 0.7, totalHeroRowW * 0.18);
+        const bandHalf = Math.max(heroFs * 0.56, totalHeroRowW * 0.14);
         if (Math.abs(relGlint) < bandHalf * 2.2) {
           const sGrad = ctx.createLinearGradient(
             relGlint - bandHalf,
@@ -782,8 +849,9 @@ export function drawTemplateCaptionOverlay(
             heroFs * 0.5
           );
           sGrad.addColorStop(0, "rgba(255,255,255,0)");
-          sGrad.addColorStop(0.45, gradPalette.sheenRgb);
-          sGrad.addColorStop(0.52, "rgba(255,255,255,0.22)");
+          sGrad.addColorStop(0.45, gradPalette.sheenRgb.replace("0.42", "0.24"));
+          sGrad.addColorStop(0.5, "rgba(255,255,255,0.44)");
+          sGrad.addColorStop(0.55, gradPalette.sheenRgb.replace("0.42", "0.20"));
           sGrad.addColorStop(0.62, "rgba(255,255,255,0)");
           sGrad.addColorStop(1, "rgba(255,255,255,0)");
           ctx.fillStyle = sGrad;
@@ -795,12 +863,16 @@ export function drawTemplateCaptionOverlay(
       let curX = cx - totalHeroRowW / 2;
       for (const wm of wordMetrics) {
         const wStartF = Math.max(0, (wm.w.start - lineStart) * fps);
-        const wDurF = Math.max(enterFrames, (wm.w.end - wm.w.start) * fps);
+        const wDurF = Math.max(heroCharEnterFrames, (wm.w.end - wm.w.start) * fps);
 
         if (isTelugu) {
-          // Unbroken Telugu conjunct shaping with smooth left-to-right clip reveal
-          const p = easeAEOut((lineFrame - wStartF) / enterFrames);
-          const revealF = easeAEOut((lineFrame - wStartF) / Math.max(enterFrames, wDurF * 0.78));
+          // Unbroken Telugu conjunct shaping with fast horizontal clip reveal
+          const p = easeAEOut((lineFrame - wStartF) / heroCharEnterFrames);
+          const revealDur = Math.max(
+            heroCharEnterFrames + 2,
+            Math.min(wDurF * 0.65, Math.round(0.32 * fps))
+          );
+          const revealF = easeAEOut((lineFrame - wStartF) / revealDur);
           if (p > 0.01 && revealF > 0.005) {
             ctx.save();
             ctx.beginPath();
@@ -814,37 +886,41 @@ export function drawTemplateCaptionOverlay(
             drawHeroGlyph(
               wm.t,
               curX + wm.mw / 2,
-              heroY + (1 - p) * 14 * scaleFactor,
+              heroY + (1 - p) * 9 * scaleFactor,
               0.94 + 0.06 * p,
               p
             );
             ctx.restore();
           }
         } else {
-          // Latin: progressive left-to-right character reveal across active duration
+          // Latin: FAST feathered left-to-right reveal with micro-pop settle (~0.24-0.34s total)
           const chars = splitGraphemes(wm.t);
           const charCount = Math.max(1, chars.length);
-          const staggerSpan =
-            charCount > 1
-              ? Math.min(Math.max(enterFrames * 0.85, wDurF * 0.72), Math.round(0.48 * fps))
-              : 0;
-          const charDur = Math.max(4, Math.min(enterFrames, Math.round(0.16 * fps)));
+          const perCharStep = Math.max(1.0, Math.min(1.6, wDurF / Math.max(4, charCount * 1.6)));
+          const maxSpan = Math.min(
+            Math.round(0.3 * fps),
+            Math.max(heroCharEnterFrames, (charCount - 1) * perCharStep)
+          );
           const widths = chars.map((ch) => ctx.measureText(ch).width);
           const sumChW = widths.reduce((a, b) => a + b, 0);
-          // Scale char advances slightly if kerning shifted total word width
           const advScale = sumChW > 0 ? wm.mw / sumChW : 1;
           let chX = curX;
           chars.forEach((ch, cIdx) => {
             const cStart =
-              wStartF + (charCount > 1 ? (cIdx / (charCount - 1)) * staggerSpan : 0);
-            const p = easeAEOut((lineFrame - cStart) / charDur);
+              wStartF + (charCount > 1 ? (cIdx / (charCount - 1)) * maxSpan : 0);
+            const p = easeAEOut((lineFrame - cStart) / heroCharEnterFrames);
+            const popT = clamp((lineFrame - cStart) / (heroCharEnterFrames * 1.35), 0, 1);
+            const settleScale =
+              popT <= 0.54
+                ? 0.9 + 0.125 * (popT / 0.54)
+                : 1.025 - 0.025 * ((popT - 0.54) / 0.46);
             const adv = widths[cIdx] * advScale;
             if (p > 0.01 && ch !== " ") {
               drawHeroGlyph(
                 ch,
-                chX + adv / 2,
-                heroY + (1 - p) * 14 * scaleFactor,
-                0.94 + 0.06 * p,
+                chX + adv / 2 + (1 - p) * -6 * scaleFactor,
+                heroY + (1 - p) * 9 * scaleFactor,
+                settleScale,
                 p
               );
             }
