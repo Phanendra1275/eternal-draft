@@ -323,10 +323,10 @@ export const HeroSection: React.FC = () => {
         <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-slate-200/90 dark:border-white/[0.1] bg-white/80 dark:bg-white/[0.03] backdrop-blur-sm text-xs text-slate-600 dark:text-zinc-400 mb-7 shadow-2xs dark:shadow-none">
           <span>Built for</span>
           <strong className="font-semibold text-slate-900 dark:text-white">
-            Indian &amp; global creators
+            82 languages
           </strong>
           <span className="text-slate-300 dark:text-zinc-600">·</span>
-          <span>18 presets</span>
+          <span>22 TXTFX templates</span>
         </div>
 
         {/* Display Headline with Hand-Drawn Loop + NLE Selection Bounding Box */}

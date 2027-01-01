@@ -216,7 +216,10 @@ export const SupportChatbot: React.FC = () => {
   };
 
   return (
-    <div className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2.5 pointer-events-none">
+    <div
+      data-nosnippet
+      className="fixed bottom-4 right-4 sm:bottom-5 sm:right-5 z-40 flex flex-col items-end gap-2.5 pointer-events-none"
+    >
       {/* Chat Panel */}
       {open && (
         <div
@@ -369,6 +372,9 @@ export const SupportChatbot: React.FC = () => {
       {!open && !dismissedHint && (
         <button
           type="button"
+          aria-hidden="true"
+          data-nosnippet
+          tabIndex={-1}
           onClick={() => {
             setDismissedHint(true);
             setOpen(true);

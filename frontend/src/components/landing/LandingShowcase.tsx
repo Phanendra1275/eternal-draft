@@ -135,7 +135,7 @@ export const LanguageShowcaseSection: React.FC = () => {
           </div>
 
           <div className="text-xs font-medium text-[#0369A1] dark:text-[#49B0EA]">
-            + 60 more languages in Studio
+            + 62 more languages in Studio (82 languages total)
           </div>
         </div>
 
@@ -245,8 +245,8 @@ export const TemplatesShowcaseSection: React.FC = () => {
             <span className="font-serif-italic font-normal text-[#0369A1] dark:text-[#49B0EA]">Templates</span>
           </h2>
           <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">
-            22 fully <strong className="text-slate-900 dark:text-white font-semibold">customizable TXTFX animated templates</strong>{" "}
-            across every Desi language — all unlocked free in Public Beta.
+            22 <strong className="text-slate-900 dark:text-white font-semibold">TXTFX templates</strong>,
+            fully customizable across 82 languages — all unlocked free in Public Beta.
           </p>
         </div>
 

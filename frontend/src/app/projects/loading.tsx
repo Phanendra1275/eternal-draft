@@ -2,7 +2,10 @@ import React from "react";
 
 export default function AppLoading() {
   return (
-    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center gap-5 px-6">
+    <div
+      data-nosnippet
+      className="min-h-screen bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 flex flex-col items-center justify-center gap-5 px-6"
+    >
       <div className="flex items-center gap-2.5">
         <div className="relative">
           <img

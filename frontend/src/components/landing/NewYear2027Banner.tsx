@@ -89,6 +89,7 @@ export const NewYear2027Banner: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-label="Welcome to 2027 — Eternal Draft"
+      data-nosnippet
       onClick={dismiss}
       className={`fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-950/60 dark:bg-black/72 backdrop-blur-md transition-opacity duration-[400ms] ease-out ${
         isVisible ? "opacity-100" : "opacity-0"

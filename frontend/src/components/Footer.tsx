@@ -65,7 +65,7 @@ export const Footer: React.FC = () => {
 
         {/* Row 2: Monospace Sub-Footer */}
         <div className="max-w-6xl mx-auto px-6 mb-14 flex flex-col sm:flex-row items-center justify-between gap-2 font-mono-label text-[11px] uppercase tracking-[0.12em] text-slate-500 dark:text-[#71717A]">
-          <span>© 2026 ETERNALDRAFT</span>
+          <span>© 2027 ETERNALDRAFT</span>
           <span>BUILT WITH LOVE BY ETERNAL DRAFT STUDIO</span>
         </div>
 

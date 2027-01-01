@@ -207,10 +207,20 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://eternal-draft.vercel.app").replace(
+  /\/$/,
+  ""
+);
+const SITE_DESCRIPTION =
+  "82 languages (14 Indian, 68 international). One studio. Word-timed captions, 22 TXTFX templates, and AI Auto-Trim for creators.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
-  description:
-    "14 Indian languages. 68 international. One tool. Word-timed captions, 65+ animated templates, and AI Auto-Trim for creators.",
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
   icons: {
     icon: "/eternal-draft-icon.png",
     shortcut: "/eternal-draft-icon.png",
@@ -218,10 +228,15 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
-    description:
-      "14 Indian languages. 68 international. One tool. Word-timed captions, 65+ animated templates, and AI Auto-Trim for creators.",
+    description: SITE_DESCRIPTION,
+    url: SITE_URL,
     siteName: "Eternal Draft",
     type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
+    description: SITE_DESCRIPTION,
   },
 };
 
