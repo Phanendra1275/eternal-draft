@@ -211,13 +211,14 @@ const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || "https://eternal-draft.ver
   /\/$/,
   ""
 );
+const SITE_TITLE = "Eternal Draft: Hinglish, Telugish & Tamil AI Captions | 82 Languages";
 const SITE_DESCRIPTION =
-  "82 languages (14 Indian, 68 international). One studio. Word-timed captions, 22 TXTFX templates, and AI Auto-Trim for creators.";
+  "Eternal Draft generates word-timed Hinglish, Telugish, Tanglish, Kannadish & Manglish captions with 22 TXTFX templates, AI Auto-Trim, and 4K exports. Free in Public Beta.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   applicationName: "Eternal Draft",
-  title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
+  title: SITE_TITLE,
   description: SITE_DESCRIPTION,
   keywords: [
     "Eternal Draft",
@@ -232,9 +233,6 @@ export const metadata: Metadata = {
     "Manglish captions",
     "AI Auto-Trim",
   ],
-  alternates: {
-    canonical: "/",
-  },
   robots: {
     index: true,
     follow: true,
@@ -247,12 +245,15 @@ export const metadata: Metadata = {
     },
   },
   icons: {
-    icon: "/eternal-draft-icon.png",
-    shortcut: "/eternal-draft-icon.png",
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/eternal-draft-icon.png", sizes: "512x512", type: "image/png" },
+    ],
+    shortcut: "/favicon.ico",
     apple: "/eternal-draft-icon.png",
   },
   openGraph: {
-    title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
     url: SITE_URL,
     siteName: "Eternal Draft",
@@ -260,7 +261,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Eternal Draft — AI Video Captions & Auto-Trim Studio",
+    title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },
   verification: {
