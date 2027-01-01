@@ -125,6 +125,47 @@ export const StudioMultiLinePreviewCard: React.FC<{ tpl: StudioTemplateMeta }> =
       </div>
     );
   }
+  if (tpl.id === "st-blue-card") {
+    return (
+      <div
+        className="w-full h-full flex flex-col items-center justify-center px-4 py-2 leading-none select-none"
+        style={{ background: "radial-gradient(ellipse at center, rgba(37,99,235,0.28) 0%, #05070B 78%)" }}
+      >
+        <div
+          style={{
+            fontFamily: `"Playfair Display", Georgia, serif`,
+            textShadow: "0 0 22px rgba(59,130,246,0.65)",
+          }}
+          className="text-[36px] italic font-black text-[#3B82F6] tracking-[-0.03em] leading-[0.9]"
+        >
+          Samsaam
+        </div>
+        <div className="w-full max-w-[220px] flex justify-between text-[10px] font-semibold text-white/95 mt-1 tracking-wide">
+          <span>new</span>
+          <span>release</span>
+          <span>today</span>
+        </div>
+      </div>
+    );
+  }
+  if (tpl.id === "st-fire") {
+    return (
+      <div
+        className="w-full h-full flex flex-col items-center justify-center px-3 py-2 leading-none select-none"
+        style={{ background: "radial-gradient(ellipse at center, rgba(249,115,22,0.22) 0%, #080604 80%)" }}
+      >
+        <div
+          style={{
+            fontFamily: `"Archivo Black", sans-serif`,
+            textShadow: "0 0 18px rgba(249,115,22,0.85), 0 2px 10px rgba(0,0,0,0.95)",
+          }}
+          className="text-[19px] italic tracking-tight text-[#FACC15] uppercase whitespace-nowrap"
+        >
+          BUT THEN SOMEBODY
+        </div>
+      </div>
+    );
+  }
   if (tpl.id === "st-trendy-2") {
     return (
       <div className="w-full h-full flex flex-col items-center justify-center px-3 py-1.5 leading-[0.88] select-none bg-[#050608]">

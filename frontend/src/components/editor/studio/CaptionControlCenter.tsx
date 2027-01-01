@@ -13,6 +13,7 @@ import {
   FileText,
   GripVertical,
   Info,
+  Layers,
   Minus,
   Plus,
   RotateCcw,
@@ -271,9 +272,9 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
   };
 
   return (
-    <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
-      {/* Top 5-Tab Bar */}
-      <div className="h-10 px-2.5 border-b border-white/[0.07] flex items-center gap-1 text-[12px] shrink-0 overflow-x-auto ed-no-scrollbar">
+    <aside className="w-full h-full bg-[#0F1218] flex flex-col overflow-hidden">
+      {/* Top 5-Tab Bar: crisp white text labels matching screenshot 1:1 */}
+      <div className="h-[46px] px-3 border-b border-white/[0.06] flex items-center gap-3 text-[12px] shrink-0 overflow-x-auto ed-no-scrollbar">
         {(
           [
             { id: "captions", label: "Captions" },
@@ -288,10 +289,10 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`px-2.5 py-1 rounded-md text-[11.5px] whitespace-nowrap transition shrink-0 ${
+              className={`py-1.5 text-[12px] whitespace-nowrap transition shrink-0 ${
                 active
-                  ? "bg-[#2563EB] text-white font-medium"
-                  : "text-zinc-400 hover:text-white px-2 py-1"
+                  ? "text-white font-semibold"
+                  : "text-zinc-300/80 hover:text-white font-medium"
               }`}
             >
               {tab.label}
@@ -299,18 +300,20 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
           );
         })}
 
+        <span className="w-px h-4 bg-white/[0.1] ml-auto shrink-0" aria-hidden="true" />
+
         <button
           type="button"
           onClick={() => setSearchOpen((o) => !o)}
           title="Find & replace in captions"
           aria-label="Find and replace"
-          className={`ml-auto w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition ${
+          className={`w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition ${
             searchOpen
-              ? "bg-[#2563EB] text-white"
+              ? "bg-[#2563EB] text-white shadow-[0_0_12px_rgba(37,99,235,0.5)]"
               : "text-[#3B82F6] hover:bg-white/[0.06]"
           }`}
         >
-          <Search className="w-3.5 h-3.5" />
+          <Search className="w-[15px] h-[15px]" strokeWidth={2} />
         </button>
       </div>
 
@@ -467,7 +470,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                 </button>
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="border-y border-white/[0.05] overflow-hidden divide-y divide-white/[0.05] -mx-3">
                 {visibleSegments.map((seg) => {
                   const isActive = activeSegment?.key === seg.key;
                   const isHidden = hiddenSet.has(seg.key);
@@ -475,25 +478,30 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                     <div
                       key={seg.key}
                       onClick={() => onSelectSegment(seg.key, seg.start)}
-                      className={`group rounded-lg border px-2 py-2 flex items-center gap-2 cursor-pointer transition ${
+                      className={`group relative px-3 py-2 flex items-center gap-2.5 cursor-pointer transition ${
                         isActive
-                          ? "border-[#3B82F6]/60 bg-[#192030]"
-                          : "border-white/[0.05] bg-[#161922] hover:border-white/[0.12]"
-                      } ${isHidden ? "opacity-45" : ""}`}
+                          ? "bg-[#111A2E]"
+                          : "bg-transparent hover:bg-white/[0.03]"
+                      } ${isHidden ? "opacity-40" : ""}`}
                     >
-                      {/* Number Badge */}
+                      {/* Glowing 3px blue left accent bar on active line */}
+                      {isActive && (
+                        <span className="absolute left-0 inset-y-0 w-[3px] bg-[#2563EB] shadow-[0_0_10px_#2563EB]" />
+                      )}
+
+                      {/* Circular Number Badge */}
                       <span
-                        className={`w-5 h-5 rounded-md text-[11px] flex items-center justify-center shrink-0 tabular-nums ${
+                        className={`w-[22px] h-[22px] rounded-full text-[10.5px] font-mono flex items-center justify-center shrink-0 tabular-nums border transition ${
                           isActive
-                            ? "bg-[#2563EB] text-white font-semibold"
-                            : "bg-white/[0.05] text-zinc-500"
+                            ? "bg-[#2563EB] border-[#3B82F6] text-white font-bold shadow-[0_0_10px_rgba(37,99,235,0.5)]"
+                            : "bg-[#141822] border-white/[0.1] text-zinc-400"
                         }`}
                       >
                         {seg.index}
                       </span>
 
-                      {/* Clickable Word Chips */}
-                      <div className="flex-1 min-w-0 flex flex-wrap gap-1 items-center leading-snug">
+                      {/* Dense Inline Word Chips */}
+                      <div className="flex-1 min-w-0 flex flex-wrap gap-x-1 gap-y-0.5 items-center leading-tight">
                         {seg.words.map((w) => {
                           const isEditing = editingWordId === w.id;
                           const matchesSearch =
@@ -513,7 +521,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                                   if (e.key === "Enter") commitWordEdit(w.id);
                                   if (e.key === "Escape") setEditingWordId(null);
                                 }}
-                                className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-[#38BDF8] text-[11px] text-white w-24 focus:outline-none"
+                                className="px-1.5 py-0.5 rounded bg-[#0B0D12] border border-[#38BDF8] text-[12px] text-white w-24 focus:outline-none"
                               />
                             );
                           }
@@ -533,14 +541,14 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                                 setDraftWordText(w.text);
                               }}
                               title="Click to toggle Emphasis · Double-click to edit"
-                              className={`text-[12.5px] px-1.5 py-0.5 rounded transition border ${
+                              className={`text-[12px] font-medium transition ${
                                 w.isCut
-                                  ? "line-through text-zinc-500 border-red-500/30 bg-red-500/10"
+                                  ? "line-through text-zinc-500 px-1 rounded bg-red-500/10"
                                   : matchesSearch
-                                    ? "bg-amber-500/25 border-amber-400/70 text-amber-200"
+                                    ? "bg-amber-500/25 border border-amber-400/70 text-amber-200 px-1.5 py-0.5 rounded-[5px]"
                                     : w.emphasized
-                                      ? "bg-[#1E3A8A]/70 text-[#93C5FD] border-[#3B82F6]/40"
-                                      : "border-transparent bg-white/[0.03] text-zinc-200 hover:bg-white/[0.08]"
+                                      ? "bg-[#162749] border border-[#3B82F6]/45 text-[#DBEAFE] px-1.5 py-[1px] rounded-[5px]"
+                                      : "text-zinc-100 hover:bg-white/[0.06] px-1 py-[1px] rounded-[4px]"
                               }`}
                             >
                               {w.text}
@@ -549,8 +557,20 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                         })}
                       </div>
 
-                      {/* Right Per-Line Controls: Eye / Split / Drag grip */}
-                      <div className="flex items-center gap-0.5 shrink-0 opacity-70 group-hover:opacity-100 transition">
+                      {/* Right Action Icons: Layers + Eye/Split + 6-dot Grip */}
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setActiveTab("lines");
+                            onSelectSegment(seg.key, seg.start);
+                          }}
+                          title="Arrange words on lines"
+                          className="w-6 h-6 rounded-full hover:bg-white/[0.08] text-zinc-500 hover:text-zinc-200 flex items-center justify-center transition"
+                        >
+                          <Layers className="w-[13px] h-[13px]" strokeWidth={1.75} />
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
@@ -558,9 +578,11 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                             onToggleHideLine(seg.key);
                           }}
                           title={isHidden ? "Show line" : "Hide line"}
-                          className="w-5 h-5 rounded hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+                          className={`w-5 h-5 rounded hover:bg-white/10 flex items-center justify-center transition ${
+                            isHidden ? "opacity-100 text-amber-400" : "opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white"
+                          }`}
                         >
-                          {isHidden ? <EyeOff className="w-3 h-3 text-amber-400" /> : <Eye className="w-3 h-3" />}
+                          {isHidden ? <EyeOff className="w-3 h-3" strokeWidth={1.75} /> : <Eye className="w-3 h-3" strokeWidth={1.75} />}
                         </button>
                         <button
                           type="button"
@@ -569,28 +591,30 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                             onSplitSegment(seg);
                           }}
                           title="Split caption line"
-                          className="w-5 h-5 rounded hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center"
+                          className="w-5 h-5 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white flex items-center justify-center transition"
                         >
-                          <Scissors className="w-3 h-3" />
+                          <Scissors className="w-3 h-3" strokeWidth={1.75} />
                         </button>
                         <span
-                          className="w-4 h-5 flex items-center justify-center text-zinc-500 cursor-grab"
+                          className="w-4 h-5 flex items-center justify-center text-zinc-600 cursor-grab"
                           title="Drag handle"
                         >
-                          <GripVertical className="w-3 h-3" />
+                          <GripVertical className="w-3 h-3" strokeWidth={1.75} />
                         </span>
                       </div>
                     </div>
                   );
                 })}
-                <button
-                  type="button"
-                  onClick={onAddLine}
-                  className="w-full h-8 rounded-lg border border-dashed border-white/[0.12] hover:border-[#2563EB]/60 text-[11px] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Add line
-                </button>
+                <div className="p-2">
+                  <button
+                    type="button"
+                    onClick={onAddLine}
+                    className="w-full h-8 rounded-lg border border-dashed border-white/[0.1] hover:border-[#2563EB]/60 text-[11px] text-zinc-400 hover:text-white flex items-center justify-center gap-1.5 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    Add line
+                  </button>
+                </div>
               </div>
             )}
           </>

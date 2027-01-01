@@ -425,7 +425,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             title="Magnetic snap"
             className={`w-[26px] h-[26px] rounded-full flex items-center justify-center transition ${
               snapEnabled
-                ? "bg-[#2563EB] text-white"
+                ? "bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.5)]"
                 : "bg-[#171A24] text-zinc-400 hover:text-white"
             }`}
           >
@@ -437,7 +437,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             title="Ripple / link tracks"
             className={`w-[26px] h-[26px] rounded-full flex items-center justify-center transition ${
               linked
-                ? "bg-[#2563EB] text-white"
+                ? "bg-[#2563EB] text-white shadow-[0_0_10px_rgba(37,99,235,0.5)]"
                 : "bg-[#171A24] text-zinc-400 hover:text-white"
             }`}
           >
@@ -461,7 +461,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             max={180}
             value={pxPerSec}
             onChange={(e) => setPxPerSec(Number(e.target.value))}
-            className="w-20 accent-[#2563EB]"
+            className="w-20 h-1 appearance-none rounded-full bg-white/[0.16] accent-[#2563EB] cursor-pointer [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:border-0"
           />
           <button
             type="button"
@@ -521,8 +521,8 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
           <button
             type="button"
             onClick={onToggleSoundsDrawer}
-            className={`bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
-              soundsOpen ? "ring-2 ring-[#3B82F6]/60 shadow-[0_0_14px_rgba(37,99,235,0.55)]" : ""
+            className={`bg-[#2563EB] hover:bg-[#1D4ED8] text-white px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 shadow-[0_0_16px_rgba(37,99,235,0.48)] ${
+              soundsOpen ? "ring-2 ring-[#3B82F6]/70 shadow-[0_0_20px_rgba(59,130,246,0.7)]" : ""
             }`}
           >
             <Volume2 className="w-3 h-3" strokeWidth={1.75} />
@@ -602,20 +602,28 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             style={{ width: `${trackWidthPx}px`, minWidth: "100%" }}
             className="relative flex flex-col justify-between h-full py-1"
           >
-            {/* Ruler */}
-            <div onPointerDown={startScrub} className="h-[20px] relative border-b border-white/[0.06] cursor-ew-resize">
+            {/* Ruler with crisp multi-level sub-tick marks */}
+            <div onPointerDown={startScrub} className="h-[22px] relative border-b border-white/[0.06] cursor-ew-resize overflow-hidden">
               {ticks.map((t) => (
                 <div
                   key={t}
                   style={{ left: `${(t / safeDur) * 100}%` }}
                   className="absolute inset-y-0 flex flex-col justify-between pointer-events-none"
                 >
-                  <span className="pl-1 font-mono text-[8.5px] text-zinc-500">
-                    00:{String(Math.floor(t / 60)).padStart(2, "0")}:{String(Math.floor(t % 60)).padStart(2, "0")}
+                  <span className="pl-1 font-mono text-[8.5px] text-zinc-400 tabular-nums whitespace-nowrap">
+                    00:{String(Math.floor(t / 60)).padStart(2, "0")}:{String(Math.floor(t % 60)).padStart(2, "0")}{pxPerSec >= 55 ? ":00" : ""}
                   </span>
-                  <span className="w-px h-1.5 bg-white/20" />
+                  <span className="w-px h-2 bg-white/35" />
                 </div>
               ))}
+              {/* Subtle minor ticks across full ruler */}
+              <div
+                className="absolute inset-x-0 bottom-0 h-1 pointer-events-none opacity-35"
+                style={{
+                  backgroundImage:
+                    "repeating-linear-gradient(to right, rgba(255,255,255,0.45) 0, rgba(255,255,255,0.45) 1px, transparent 1px, transparent 8px)",
+                }}
+              />
             </div>
 
             {/* Track 1: Ranged Templates Track */}
@@ -729,10 +737,10 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                           onSeek(seg.start);
                         }}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className={`absolute top-0.5 bottom-0.5 rounded-[4px] px-1.5 flex items-center text-[11px] font-medium text-white cursor-pointer truncate transition border ${
+                        className={`absolute top-0.5 bottom-0.5 rounded-[4px] px-1.5 flex items-center text-[10.5px] font-semibold text-white cursor-pointer truncate transition border bg-gradient-to-b ${
                           isSel
-                            ? "bg-[#C26A1B] border-white ring-1 ring-white z-10"
-                            : "bg-[#C26A1B] border-[#F59E0B]/40 hover:bg-[#D97706]"
+                            ? "from-[#F59E0B] to-[#D97706] border-white ring-2 ring-white/90 shadow-[0_0_12px_rgba(245,158,11,0.5)] z-10"
+                            : "from-[#EA8A24] to-[#C86414] border-[#FBBF24]/45 hover:from-[#F59E0B] hover:to-[#D97706] shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
                         }`}
                         title={label}
                       >
@@ -765,12 +773,12 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                           };
                         }}
                         style={{ left: `${leftPct}%`, width: `${widthPct}%` }}
-                        className={`group absolute top-0.5 bottom-0.5 rounded-[3px] px-1 flex items-center text-[10px] font-medium cursor-grab active:cursor-grabbing truncate border ${
+                        className={`group absolute top-0.5 bottom-0.5 rounded-[3px] px-1 flex items-center text-[10px] font-semibold cursor-grab active:cursor-grabbing truncate border bg-gradient-to-b ${
                           w.isCut
-                            ? "bg-red-500/40 border-red-400/50 text-red-100 line-through"
+                            ? "from-red-500/50 to-red-600/40 border-red-400/50 text-red-100 line-through"
                             : isSel
-                              ? "bg-[#C26A1B] border-white ring-1 ring-white text-white z-10"
-                              : "bg-[#C26A1B] border-[#F59E0B]/40 hover:bg-[#D97706] text-white"
+                              ? "from-[#F59E0B] to-[#D97706] border-white ring-2 ring-white/90 shadow-[0_0_12px_rgba(245,158,11,0.5)] text-white z-10"
+                              : "from-[#EA8A24] to-[#C86414] border-[#FBBF24]/45 hover:from-[#F59E0B] hover:to-[#D97706] text-white"
                         }`}
                       >
                         <div
@@ -813,26 +821,36 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
                   })}
             </div>
 
-            {/* Track 3: Video 1 (Steel Royal Blue) */}
+            {/* Track 3: Video 1 (Smooth Steel-Blue Glossy Bar) */}
             <div onPointerDown={startScrub} className="h-[24px] relative cursor-pointer">
-              <div className="absolute inset-x-0 top-0.5 bottom-0.5 rounded bg-[#2563EB]/75 border border-[#60A5FA]/40 px-2 flex items-center text-[11px] font-medium text-white gap-1.5 overflow-hidden">
+              <div className="absolute inset-x-0 top-0.5 bottom-0.5 rounded bg-gradient-to-b from-[#6CA3DA]/85 to-[#4478B0]/90 border border-[#93C5FD]/40 px-2 flex items-center text-[10.5px] font-semibold text-white gap-1.5 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]">
                 <Film className="w-3 h-3 shrink-0" strokeWidth={1.75} />
                 <span>Video</span>
               </div>
             </div>
 
-            {/* Track 4: Audio 1 (Deep Teal-Green with bright mint/white peaks) */}
-            <div onPointerDown={startScrub} className="h-[28px] relative rounded bg-[#064E3B] border border-[#10B981]/40 cursor-pointer flex items-center gap-[1.5px] px-0.5 overflow-hidden">
-              <span className="absolute left-1.5 z-10 px-1 rounded bg-black/50 text-[9px] font-semibold text-emerald-100 pointer-events-none inline-flex items-center gap-1">
+            {/* Track 4: Audio 1 (Authentic Dual-Color Mirrored Green + White Core Waveform) */}
+            <div onPointerDown={startScrub} className="h-[30px] relative rounded bg-[#0B3B2B] border border-[#34D399]/35 cursor-pointer flex items-center gap-[1.5px] px-0.5 overflow-hidden">
+              <span className="absolute left-1.5 z-20 px-1.5 py-[1px] rounded bg-black/55 text-[9px] font-semibold text-emerald-100 pointer-events-none inline-flex items-center gap-1">
                 <Volume2 className="w-2.5 h-2.5" strokeWidth={1.75} />
                 Audio
               </span>
               {waveformBars.map((h, i) => (
                 <div
                   key={i}
-                  style={{ height: `${h}%` }}
-                  className={`flex-1 min-w-[1px] rounded-full ${i % 3 === 0 ? "bg-white/80" : "bg-[#4ADE80]/85"}`}
-                />
+                  className="flex-1 min-w-[1px] h-full flex items-center justify-center relative"
+                >
+                  {/* Soft emerald outer peak */}
+                  <div
+                    style={{ height: `${Math.min(96, h)}%` }}
+                    className="w-full rounded-full bg-[#4ADE80]/80"
+                  />
+                  {/* Crisp pure-white inner peak core */}
+                  <div
+                    style={{ height: `${Math.max(10, Math.round(h * 0.56))}%` }}
+                    className="absolute w-full rounded-full bg-white/90"
+                  />
+                </div>
               ))}
             </div>
 

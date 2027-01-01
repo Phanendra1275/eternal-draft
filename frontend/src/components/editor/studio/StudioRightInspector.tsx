@@ -340,11 +340,14 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   };
 
   return (
-    <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
-      {/* Top Inspector Mode Header: signature 30x30 rounded-lg royal-blue icon badge */}
-      <div className="pt-2.5 pb-1.5 px-2 border-b border-white/[0.07] bg-[#11131A] flex flex-col gap-1.5 shrink-0">
-        <div className="flex justify-center">
+    <aside className="w-full h-full bg-[#0F1218] flex flex-col overflow-hidden">
+      {/* Arched Pill Mode Header with Overlapping Glowing Royal-Blue Circle Badge */}
+      <div className="px-2.5 pt-5 pb-2 border-b border-white/[0.06] bg-[#0F1218] shrink-0 relative">
+        <div className="relative rounded-2xl border border-white/[0.09] bg-[#141721] pt-5 pb-2 px-1">
           {(() => {
+            const tabOrder: InspectorTabId[] = ["templates", "settings", "face", "fonts", "effects"];
+            const activeIdx = Math.max(0, tabOrder.indexOf(activeTab));
+            const leftPct = (activeIdx + 0.5) * 20;
             const icons = {
               templates: LayoutTemplate,
               settings: SlidersHorizontal,
@@ -354,38 +357,41 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
             } as const;
             const ActiveIcon = icons[activeTab];
             return (
-              <span className="w-[30px] h-[30px] rounded-lg bg-[#2563EB]/15 border border-[#3B82F6]/40 text-[#60A5FA] flex items-center justify-center shadow-[0_0_16px_rgba(37,99,235,0.3)]">
-                <ActiveIcon className="w-4 h-4" strokeWidth={1.75} />
+              <span
+                style={{ left: `${leftPct}%` }}
+                className="absolute -top-5 -translate-x-1/2 w-10 h-10 rounded-full bg-gradient-to-b from-[#60A5FA] via-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shadow-[0_0_24px_rgba(59,130,246,0.7)] ring-4 ring-[#0F1218] transition-all duration-200"
+              >
+                <ActiveIcon className="w-[18px] h-[18px]" strokeWidth={1.85} />
               </span>
             );
           })()}
-        </div>
-        <div className="grid grid-cols-5 gap-0.5 text-center">
-          {(
-            [
-              { id: "templates" as const, label: "Templates" },
-              { id: "settings" as const, label: "Settings" },
-              { id: "face" as const, label: "Face Tracking" },
-              { id: "fonts" as const, label: "Fonts" },
-              { id: "effects" as const, label: "Effects" },
-            ] as const
-          ).map((tab) => {
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`text-[10px] pb-1 border-b-2 transition truncate ${
-                  active
-                    ? "border-[#3B82F6] text-[#60A5FA] font-semibold"
-                    : "border-transparent text-zinc-400 hover:text-zinc-200"
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-5 gap-0.5 text-center">
+            {(
+              [
+                { id: "templates" as const, label: "Templates" },
+                { id: "settings" as const, label: "Settings" },
+                { id: "face" as const, label: "Face Tracking" },
+                { id: "fonts" as const, label: "Fonts" },
+                { id: "effects" as const, label: "Effects" },
+              ] as const
+            ).map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`text-[9.5px] py-0.5 transition truncate ${
+                    active
+                      ? "text-[#60A5FA] font-semibold"
+                      : "text-zinc-400 hover:text-zinc-100"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -475,7 +481,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                     key={tpl.id}
                     className={`rounded-xl border overflow-hidden transition ${
                       selected
-                        ? "border-[#38BDF8]/70 bg-[#121826] shadow-[0_0_20px_rgba(37,99,235,0.2)]"
+                        ? "border-[#6366F1]/80 bg-[#121826] shadow-[0_0_24px_rgba(99,102,241,0.28)]"
                         : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
                     }`}
                   >
@@ -1520,7 +1526,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
         <button
           type="button"
           onClick={onOpenExport}
-          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold h-10 rounded-lg w-full flex items-center justify-center gap-2 transition cursor-pointer"
+          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold h-10 rounded-lg w-full flex items-center justify-center gap-2 transition cursor-pointer shadow-[0_4px_20px_rgba(37,99,235,0.4)]"
         >
           <Download className="w-[15px] h-[15px]" strokeWidth={1.75} />
           <span>Export</span>

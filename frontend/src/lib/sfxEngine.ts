@@ -23,26 +23,30 @@ export interface SfxItemMeta {
     | "typing"
     | "glitch"
     | "data"
+    | "money"
+    | "camera"
     | "custom";
   isCustom?: boolean;
 }
 
 /**
- * Exact 10 colorful macOS folder-tab cards matching the reference design:
+ * Exact 12 colorful 3D macOS folder-tab cards matching the reference design:
  * Whooshes (21) + Risers (8) + Clicks (12) + Gears (14) + Pops (6) + UI sounds (16) +
- * Typing (5) + Glitches (9) + Data (5) = 96 crisp synthesized studio SFX!
+ * Typing (5) + Glitches (4) + Data (5) + Money (4) + Camera (3) = 98 studio SFX!
  */
 export const SFX_FOLDERS: SfxFolderMeta[] = [
-  { id: "favourites", name: "Favourites", gradient: "linear-gradient(155deg, #2563EB 0%, #1D4ED8 100%)", tabColor: "#3B82F6", textColor: "#FFFFFF", clipColor: "#2563EB" },
-  { id: "whooshes", name: "Whooshes", gradient: "linear-gradient(155deg, #DC2626 0%, #B91C1C 100%)", tabColor: "#EF4444", textColor: "#FFFFFF", clipColor: "#DC2626" },
-  { id: "risers", name: "Risers", gradient: "linear-gradient(155deg, #F3F4F6 0%, #D1D5DB 100%)", tabColor: "#E5E7EB", textColor: "#111827", clipColor: "#94A3B8" },
-  { id: "clicks", name: "Clicks", gradient: "linear-gradient(155deg, #F59E0B 0%, #D97706 100%)", tabColor: "#FBBF24", textColor: "#111827", clipColor: "#F59E0B" },
-  { id: "gears", name: "Gears", gradient: "linear-gradient(155deg, #7C3AED 0%, #5B21B6 100%)", tabColor: "#8B5CF6", textColor: "#FFFFFF", clipColor: "#7C3AED" },
-  { id: "pops", name: "Pops", gradient: "linear-gradient(155deg, #10B981 0%, #059669 100%)", tabColor: "#34D399", textColor: "#FFFFFF", clipColor: "#10B981" },
-  { id: "ui", name: "UI sounds", gradient: "linear-gradient(155deg, #38BDF8 0%, #0EA5E9 100%)", tabColor: "#7DD3FC", textColor: "#0F172A", clipColor: "#38BDF8" },
-  { id: "typing", name: "Typing", gradient: "linear-gradient(155deg, #DB2777 0%, #BE185D 100%)", tabColor: "#F472B6", textColor: "#FFFFFF", clipColor: "#DB2777" },
-  { id: "glitches", name: "Glitches", gradient: "linear-gradient(155deg, #F97316 0%, #EA580C 100%)", tabColor: "#FB923C", textColor: "#FFFFFF", clipColor: "#F97316" },
-  { id: "data", name: "Data", gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", tabColor: "#2DD4BF", textColor: "#FFFFFF", clipColor: "#14B8A6" },
+  { id: "favourites", name: "Favourites", gradient: "linear-gradient(180deg, #3B82F6 0%, #2563EB 55%, #1D4ED8 100%)", tabColor: "#60A5FA", textColor: "#FFFFFF", clipColor: "#2563EB" },
+  { id: "whooshes", name: "Whooshes", gradient: "linear-gradient(180deg, #F87171 0%, #EF4444 45%, #B91C1C 100%)", tabColor: "#FCA5A5", textColor: "#FFFFFF", clipColor: "#DC2626" },
+  { id: "risers", name: "Risers", gradient: "linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 55%, #CBD5E1 100%)", tabColor: "#FFFFFF", textColor: "#0F172A", clipColor: "#94A3B8" },
+  { id: "clicks", name: "Clicks", gradient: "linear-gradient(180deg, #FDE047 0%, #F59E0B 60%, #D97706 100%)", tabColor: "#FEF08A", textColor: "#111827", clipColor: "#F59E0B" },
+  { id: "gears", name: "Gears", gradient: "linear-gradient(180deg, #A78BFA 0%, #7C3AED 55%, #5B21B6 100%)", tabColor: "#C4B5FD", textColor: "#FFFFFF", clipColor: "#7C3AED" },
+  { id: "pops", name: "Pops", gradient: "linear-gradient(180deg, #4ADE80 0%, #16A34A 60%, #14532D 100%)", tabColor: "#86EFAC", textColor: "#FFFFFF", clipColor: "#16A34A" },
+  { id: "ui", name: "UI sounds", gradient: "linear-gradient(180deg, #7DD3FC 0%, #0EA5E9 55%, #0369A1 100%)", tabColor: "#BAE6FD", textColor: "#FFFFFF", clipColor: "#0EA5E9" },
+  { id: "typing", name: "Typing", gradient: "linear-gradient(180deg, #F472B6 0%, #DB2777 55%, #9D174D 100%)", tabColor: "#F9A8D4", textColor: "#FFFFFF", clipColor: "#DB2777" },
+  { id: "glitches", name: "Glitches", gradient: "linear-gradient(180deg, #FDBA74 0%, #F97316 55%, #C2410C 100%)", tabColor: "#FED7AA", textColor: "#FFFFFF", clipColor: "#F97316" },
+  { id: "data", name: "Data", gradient: "linear-gradient(180deg, #2DD4BF 0%, #0D9488 55%, #115E59 100%)", tabColor: "#5EEAD4", textColor: "#FFFFFF", clipColor: "#0D9488" },
+  { id: "money", name: "Money", gradient: "linear-gradient(180deg, #BEF264 0%, #84CC16 55%, #4D7C0F 100%)", tabColor: "#D9F99D", textColor: "#0F172A", clipColor: "#84CC16" },
+  { id: "camera", name: "Camera", gradient: "linear-gradient(180deg, #94A3B8 0%, #475569 55%, #1E293B 100%)", tabColor: "#CBD5E1", textColor: "#FFFFFF", clipColor: "#64748B" },
 ];
 
 function makeCatalog(
@@ -98,11 +102,16 @@ export const BUILTIN_SFX_LIBRARY: SfxItemMeta[] = [
   ], 0.22),
   ...makeCatalog("glitches", "glitch", [
     "Digital Tear", "Signal Stutter", "RGB Zap", "Static Burst",
-    "Pixel Drop", "Tape Skip", "Bitcrush Flick", "Sync Error", "Micro Glitch",
   ], 0.30),
   ...makeCatalog("data", "data", [
     "Telemetry Beep", "Scan Complete", "Counter Tick", "Radar Blip", "Matrix Stream",
   ], 0.32),
+  ...makeCatalog("money", "money", [
+    "Cash Register", "Coin Clink", "Card Swipe", "Profit Chime",
+  ], 0.44),
+  ...makeCatalog("camera", "camera", [
+    "DSLR Shutter", "Polaroid Snap", "Film Advance",
+  ], 0.24),
 ];
 
 // IndexedDB persistence for user-imported custom SFX files
@@ -431,6 +440,34 @@ export async function renderSfxAudioBuffer(item: SfxItemMeta, sampleRate = 48000
       osc.stop(t0 + 0.08);
     }
     master.gain.setValueAtTime(0.75, 0);
+  } else if (item.kind === "money") {
+    const tones = item.seed === 2 ? [1480, 2120] : [1046, 1568];
+    tones.forEach((freq, idx) => {
+      const t0 = idx * 0.08;
+      const osc = offline.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, t0);
+      const g = offline.createGain();
+      g.gain.setValueAtTime(0.55, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, Math.min(dur, t0 + 0.32));
+      osc.connect(g);
+      g.connect(master);
+      osc.start(t0);
+    });
+    master.gain.setValueAtTime(0.85, 0);
+  } else if (item.kind === "camera") {
+    const noise = offline.createBufferSource();
+    noise.buffer = createNoiseBuffer();
+    const bp = offline.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(2200, 0);
+    bp.frequency.exponentialRampToValueAtTime(600, dur);
+    bp.Q.value = 1.4;
+    master.gain.setValueAtTime(0.8, 0);
+    master.gain.exponentialRampToValueAtTime(0.001, dur);
+    noise.connect(bp);
+    bp.connect(master);
+    noise.start(0);
   } else {
     // data telemetry beeps
     const beeps = 3 + (item.seed % 3);

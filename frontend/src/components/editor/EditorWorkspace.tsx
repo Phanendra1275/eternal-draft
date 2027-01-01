@@ -1878,6 +1878,27 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
 
                   {exportFormat === "mp4" && (
                     <>
+                      <div className="space-y-1.5">
+                        <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">
+                          Aspect Ratio
+                        </span>
+                        <div className="grid grid-cols-4 gap-2">
+                          {(["9:16", "16:9", "1:1", "4:5"] as AspectRatio[]).map((ratio) => (
+                            <button
+                              key={ratio}
+                              type="button"
+                              onClick={() => updateStyle({ aspectRatio: ratio })}
+                              className={`py-1.5 rounded-lg border text-xs font-semibold ${
+                                project.styleConfig.aspectRatio === ratio
+                                  ? "border-[#2563EB] bg-[#2563EB]/20 text-[#93C5FD]"
+                                  : "border-white/10 bg-[#0B0D12] text-zinc-400 hover:text-white"
+                              }`}
+                            >
+                              {ratio}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
                       <div className="grid grid-cols-3 gap-2">
                         {(["1080p", "2k", "4k"] as const).map((res) => (
                           <button

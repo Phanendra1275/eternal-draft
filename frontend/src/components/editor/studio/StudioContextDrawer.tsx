@@ -278,36 +278,41 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
         </div>
 
         <div className="p-2.5 space-y-2.5 shrink-0 border-b border-white/[0.06]">
-          {/* Preview Bar */}
-          <div className="rounded-xl border border-white/[0.06] bg-[#171A24] p-2.5 flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => previewSound && void playSfxPreview(previewSound, 0.78)}
-              className="w-8 h-8 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white flex items-center justify-center shrink-0 transition"
-              title="Play preview"
-            >
-              <Play className="w-3.5 h-3.5 fill-current ml-0.5" strokeWidth={1.75} />
-            </button>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="text-[11px] font-semibold text-white truncate">
-                {previewSound ? previewSound.name : "Pick a sound"}
+          {/* Dashed Audio Preview Card with Dotted Midpoint Line (Matches Reference 1:1) */}
+          <div className="rounded-xl border border-dashed border-white/[0.15] bg-[#131620] p-3 space-y-2.5">
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => previewSound && void playSfxPreview(previewSound, 0.78)}
+                className="w-9 h-9 rounded-full bg-[#1C2E52] hover:bg-[#2563EB] border border-[#3B82F6]/40 text-[#60A5FA] hover:text-white flex items-center justify-center shrink-0 transition"
+                title="Play preview"
+              >
+                <Play className="w-4 h-4 fill-current ml-0.5" strokeWidth={1.75} />
+              </button>
+              <div className="min-w-0 flex-1">
+                <div className="text-[12px] font-semibold text-white truncate">
+                  {previewSound ? previewSound.name : "Pick a sound"}
+                </div>
+                <div className="text-[10px] text-zinc-400 truncate">
+                  {previewSound
+                    ? `${previewSound.duration}s · Hover to preview`
+                    : "Hover or tap a name to hear it"}
+                </div>
               </div>
-              {previewSound ? (
-                <div className="flex items-center gap-[2px] h-3">
-                  {previewBars.map((h, i) => (
-                    <span
-                      key={i}
-                      style={{ height: `${h}%` }}
-                      className="flex-1 rounded-full bg-[#38BDF8]/80"
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="text-[9.5px] text-zinc-400 truncate">
-                  Hover or tap a name to hear it
-                </div>
-              )}
             </div>
+            {previewSound ? (
+              <div className="flex items-center gap-[2px] h-3.5 px-1">
+                {previewBars.map((h, i) => (
+                  <span
+                    key={i}
+                    style={{ height: `${h}%` }}
+                    className="flex-1 rounded-full bg-[#38BDF8]/85"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="w-full border-b border-dashed border-white/[0.16]" />
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -354,20 +359,36 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                     onClick={() => setOpenFolderId(folder.id)}
                     className="group flex flex-col items-start text-left transition-all hover:brightness-110 active:scale-[0.98]"
                   >
-                    {/* Raised Top-Left macOS Folder Tab Lip */}
+                    {/* Raised Top-Left 3D macOS Folder Tab Lip */}
                     <div
-                      style={{ backgroundColor: folder.tabColor }}
-                      className="w-[42%] h-2.5 rounded-t-md"
+                      style={{
+                        backgroundColor: folder.tabColor,
+                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45)",
+                      }}
+                      className="w-[46%] h-2.5 rounded-t-lg relative z-0"
                     />
-                    {/* Main Rounded Folder Body */}
+                    {/* Glossy 3D Folder Body with Inner Specular Sheen & Depth */}
                     <div
-                      style={{ background: folder.gradient, color: folder.textColor }}
-                      className="w-full h-[78px] rounded-xl rounded-tl-none p-3 flex flex-col justify-end shadow-md"
+                      style={{
+                        background: folder.gradient,
+                        color: folder.textColor,
+                        boxShadow:
+                          "inset 0 1px 0 rgba(255,255,255,0.38), inset 0 -6px 14px rgba(0,0,0,0.18), 0 8px 18px rgba(0,0,0,0.42)",
+                      }}
+                      className="w-full h-[78px] rounded-xl rounded-tl-none p-3 flex flex-col justify-end relative overflow-hidden"
                     >
-                      <div className="text-[12px] font-bold leading-tight truncate">
+                      {/* Subtle curved top glass highlight */}
+                      <div
+                        className="absolute inset-x-0 top-0 h-8 pointer-events-none"
+                        style={{
+                          background:
+                            "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 100%)",
+                        }}
+                      />
+                      <div className="relative z-10 text-[12px] font-bold leading-tight truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]">
                         {folder.name}
                       </div>
-                      <div className="text-[9.5px] opacity-85 font-medium mt-0.5">
+                      <div className="relative z-10 text-[9.5px] opacity-85 font-medium mt-0.5">
                         {count} {count === 1 ? "sound" : "sounds"}
                       </div>
                     </div>

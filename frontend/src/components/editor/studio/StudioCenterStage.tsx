@@ -193,8 +193,8 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 bg-[#171A24] text-emerald-400 text-[11px] font-mono px-2 py-0.5 rounded-full border border-white/[0.06] shrink-0">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] shadow-[0_0_8px_#10B981]" />
+        <div className="inline-flex items-center gap-1.5 bg-[#171A24] text-[#93C5FD] text-[11px] font-mono px-2.5 py-0.5 rounded-full border border-white/[0.08] shrink-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_8px_#38BDF8]" />
           <span>{exportResolution}</span>
         </div>
       </div>
