@@ -277,7 +277,7 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
           </button>
         </div>
 
-        <div className="p-2.5 space-y-2.5 shrink-0 border-b border-white/[0.06]">
+        <div className="p-2.5 pb-1.5 space-y-2.5 shrink-0">
           {/* Dashed Audio Preview Card with Dotted Midpoint Line (Matches Reference 1:1) */}
           <div className="rounded-xl border border-dashed border-white/[0.15] bg-[#131620] p-3 space-y-2.5">
             <div className="flex items-center gap-2.5">

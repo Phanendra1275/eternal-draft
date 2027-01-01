@@ -578,8 +578,8 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                             onToggleHideLine(seg.key);
                           }}
                           title={isHidden ? "Show line" : "Hide line"}
-                          className={`w-5 h-5 rounded hover:bg-white/10 flex items-center justify-center transition ${
-                            isHidden ? "opacity-100 text-amber-400" : "opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white"
+                          className={`w-5 h-5 rounded hover:bg-white/10 items-center justify-center transition ${
+                            isHidden ? "flex text-amber-400" : "hidden group-hover:flex text-zinc-500 hover:text-white"
                           }`}
                         >
                           {isHidden ? <EyeOff className="w-3 h-3" strokeWidth={1.75} /> : <Eye className="w-3 h-3" strokeWidth={1.75} />}
@@ -591,7 +591,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                             onSplitSegment(seg);
                           }}
                           title="Split caption line"
-                          className="w-5 h-5 rounded hover:bg-white/10 opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white flex items-center justify-center transition"
+                          className="w-5 h-5 rounded hover:bg-white/10 hidden group-hover:flex text-zinc-500 hover:text-white items-center justify-center transition"
                         >
                           <Scissors className="w-3 h-3" strokeWidth={1.75} />
                         </button>

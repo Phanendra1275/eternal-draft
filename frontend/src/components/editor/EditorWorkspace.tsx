@@ -1561,7 +1561,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               </div>
 
               {/* Bottom Half: 6-Track Timeline (DOCKED STRICTLY under Panels 1 & 2!) */}
-              <div className="h-[235px] shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
+              <div className="h-[252px] shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
                 <StudioSixTrackTimeline
                   duration={project.duration}
                   currentTime={currentTime}

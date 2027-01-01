@@ -1,3 +1,4 @@
+import { getSamsaamTemplate } from "@/lib/samsaamTemplates";
 import { LayerStyleOverride, LineLayerKey, StyleConfig } from "@/lib/types";
 
 export type StudioTemplateId =
@@ -513,6 +514,8 @@ export function getStudioTemplate(id?: string | null): StudioTemplateMeta | null
 }
 
 export function getTemplateDisplayName(templateId: string): string {
+  const sm = getSamsaamTemplate(templateId);
+  if (sm) return sm.name;
   const st = getStudioTemplate(templateId);
   if (st) return st.name;
   if (templateId === "crimson-hero") return "Crimson Hero";

@@ -17,6 +17,8 @@ import { FluxoRenderer } from "@/templates/fluxo/FluxoRenderer";
 import { isFluxoTemplate } from "@/templates/fluxo/types";
 import { PromoRenderer } from "@/templates/promo/PromoRenderer";
 import { isPromoTemplate } from "@/templates/promo/types";
+import { MultiLineRemotionRenderer } from "@/components/editor/MultiLineTemplateRenderer";
+import { getSamsaamTemplate } from "@/lib/samsaamTemplates";
 import { StudioMultiLineTemplate } from "@/templates/studio/StudioMultiLineTemplate";
 import { isStudioTemplate } from "@/templates/studio/types";
 import { TxtfxRenderer } from "@/templates/txtfx/TxtfxRenderer";
@@ -82,7 +84,8 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
 
   // Strict monotonic line lookup aligned with speech timestamps:
   // - Hide captions during silent intros (except static frame 0 preview in editor)
-  // - Hold across micro-pauses up to 0.28s, never overlapping the next line
+  // - When closeGap is ON (default true), bridge micro-gaps < 0.6s so captions never blink off
+  const bridgeGapSec = styleConfig.closeGap !== false ? 0.6 : 0.08;
   const currentLineInfo = useMemo(() => {
     if (lines.length === 0) return null;
     if (currentTime < lines[0][0].start) {
@@ -90,7 +93,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
         const line0 = lines[0];
         const nextLine0 = lines[1];
         const winEnd0 = nextLine0
-          ? Math.min(nextLine0[0].start, line0[line0.length - 1].end + 0.28)
+          ? Math.min(nextLine0[0].start, line0[line0.length - 1].end + bridgeGapSec)
           : line0[line0.length - 1].end + 0.25;
         return { line: line0, index: 0, windowEnd: winEnd0, isStaticPreview: true };
       }
@@ -103,7 +106,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
       const nextLine = lines[i + 1];
       const windowEnd = Math.max(
         lineStart + 0.09,
-        nextLine ? Math.min(nextLine[0].start, lineEnd + 0.28) : lineEnd + 0.25
+        nextLine ? Math.min(nextLine[0].start, lineEnd + bridgeGapSec) : lineEnd + 0.25
       );
 
       if (currentTime >= lineStart && currentTime < windowEnd) {
@@ -111,7 +114,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
       }
     }
     return null;
-  }, [lines, currentTime, exportOverlayOnly, frame]);
+  }, [lines, currentTime, exportOverlayOnly, frame, bridgeGapSec]);
 
   const currentLine = currentLineInfo?.line ?? null;
   const currentGroupIndex = currentLineInfo?.index ?? 0;
@@ -152,7 +155,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
         overflow: "hidden",
       }}
     >
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Baloo+2:wght@500;600;700;800&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Kanit:wght@600;700;800;900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@500;600;700;800;900&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Baloo+2:wght@500;600;700;800&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Instrument+Serif:ital@0;1&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Kanit:wght@600;700;800;900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Permanent+Marker&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@500;600;700;800;900&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
       {!exportOverlayOnly && !videoHidden && mediaType === "video" && mediaUrl ? (
         <div
           style={{
@@ -217,17 +220,35 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             paddingBottom: hasTeluguScript(currentLine.map((w) => w.text).join(" ")) ? Math.round(10 * scaleFactor) : 0,
           }}
         >
-        {isStudioTemplate(resolvedTemplateId) ? (
-          <StudioMultiLineTemplate
-            templateId={resolvedTemplateId}
-            line={currentLine}
-            styleConfig={styleConfig}
-            scaledFontSize={scaledFontSize}
-            activeWordIndex={activeWordIndex}
-            windowEnd={currentWindowEnd}
-            isStaticPreview={isStaticPreview}
-          />
-        ) : isCrimsonHeroTemplate(resolvedTemplateId) ? (
+        {(() => {
+          const samsaamTpl = getSamsaamTemplate(resolvedTemplateId);
+          if (samsaamTpl) {
+            return (
+              <MultiLineRemotionRenderer
+                tpl={samsaamTpl}
+                line={currentLine}
+                styleConfig={styleConfig}
+                activeWordIndex={activeWordIndex}
+                windowEnd={currentWindowEnd}
+                isStaticPreview={isStaticPreview}
+              />
+            );
+          }
+          if (isStudioTemplate(resolvedTemplateId)) {
+            return (
+              <StudioMultiLineTemplate
+                templateId={resolvedTemplateId}
+                line={currentLine}
+                styleConfig={styleConfig}
+                scaledFontSize={scaledFontSize}
+                activeWordIndex={activeWordIndex}
+                windowEnd={currentWindowEnd}
+                isStaticPreview={isStaticPreview}
+              />
+            );
+          }
+          return null;
+        })() ?? (isCrimsonHeroTemplate(resolvedTemplateId) ? (
           <CrimsonHeroTemplate
             line={currentLine}
             styleConfig={styleConfig}
@@ -275,7 +296,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             windowEnd={currentWindowEnd}
             isStaticPreview={isStaticPreview}
           />
-        )}
+        ))}
         </div>
       ) : null}
     </AbsoluteFill>

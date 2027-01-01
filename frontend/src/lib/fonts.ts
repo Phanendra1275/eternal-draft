@@ -172,9 +172,45 @@ export function loadGoogleFont(fontFamily: string): void {
   }
   loadedFonts.add(fontFamily);
   const encoded = encodeURIComponent(fontFamily).replace(/%20/g, "+");
-  const href = `https://fonts.googleapis.com/css2?family=${encoded}:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600;1,700&display=swap`;
+  const isSingleWeightDisplay =
+    fontFamily === "Anton" ||
+    fontFamily === "Archivo Black" ||
+    fontFamily === "Bebas Neue" ||
+    fontFamily === "Permanent Marker" ||
+    fontFamily === "Pacifico" ||
+    fontFamily === "Yellowtail";
+  const isInstrumentSerif = fontFamily === "Instrument Serif";
+  const weights = isInstrumentSerif
+    ? "ital,wght@0,400;1,400"
+    : isSingleWeightDisplay
+      ? "wght@400"
+      : "ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,700;1,800;1,900";
+  const href = `https://fonts.googleapis.com/css2?family=${encoded}:${weights}&display=swap`;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = href;
   document.head.appendChild(link);
+}
+
+const STUDIO_REQUIRED_FONTS = [
+  "Archivo Black",
+  "Anton",
+  "Bebas Neue",
+  "Oswald",
+  "Montserrat",
+  "Poppins",
+  "Plus Jakarta Sans",
+  "Playfair Display",
+  "Instrument Serif",
+  "Pacifico",
+  "Yellowtail",
+  "Permanent Marker",
+  "Caveat",
+];
+
+let studioFontsPreloaded = false;
+export function preloadAllStudioFonts(): void {
+  if (typeof document === "undefined" || studioFontsPreloaded) return;
+  studioFontsPreloaded = true;
+  STUDIO_REQUIRED_FONTS.forEach((f) => loadGoogleFont(f));
 }

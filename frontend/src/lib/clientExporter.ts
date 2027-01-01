@@ -416,9 +416,10 @@ function drawCaptionOverlay(
     if (!chunk.length) continue;
     const nextStart = i + perLine < words.length ? words[i + perLine].start : null;
     const chunkEnd = chunk[chunk.length - 1].end;
+    const bridgeGap = style.closeGap !== false ? 0.6 : 0.08;
     const windowEnd = Math.max(
       chunk[0].start + 0.09,
-      nextStart !== null ? Math.min(nextStart, chunkEnd + 0.28) : chunkEnd + 0.25
+      nextStart !== null ? Math.min(nextStart, chunkEnd + bridgeGap) : chunkEnd + 0.25
     );
     if (trimmedTime >= chunk[0].start && trimmedTime < windowEnd) {
       activeLine = chunk;

@@ -1,17 +1,15 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
   AudioWaveform,
-  Bookmark,
   Check,
   ChevronDown,
   ChevronRight,
   Download,
-  Flame,
   Layers,
   LayoutTemplate,
   RotateCcw,
@@ -26,11 +24,6 @@ import {
   Waves,
 } from "lucide-react";
 import {
-  deleteStylePreset,
-  loadSavedPresets,
-  saveStylePreset,
-} from "@/lib/captionUtils";
-import {
   CustomFontMeta,
   deleteCustomFont,
   hydrateCustomFonts,
@@ -41,32 +34,20 @@ import {
   TELUGU_FONTS,
 } from "@/lib/fonts";
 import {
+  getMergedSamsaamSlot,
+  getSamsaamTemplate,
+} from "@/lib/samsaamTemplates";
+import {
   AudioEffectsConfig,
   CaptionLayerKey,
   LayerStyleOverride,
-  LineLayerKey,
-  SavedStylePreset,
   StyleConfig,
 } from "@/lib/types";
-import {
-  CRIMSON_HERO_META,
-  CrimsonHeroPreviewGlyph,
-} from "@/templates/CrimsonHeroTemplate";
-import {
-  MOTION_ORBIT_META,
-  MotionOrbitPreviewGlyph,
-} from "@/templates/MotionOrbitTemplate";
-import { FluxoPreviewGlyph } from "@/components/templates/FluxoPreviewCard";
-import { FLUXO_TEMPLATES } from "@/templates/fluxo/types";
-import { PromoPreviewGlyph } from "@/templates/promo/PromoPreviewGlyph";
-import { PROMO_TEMPLATES } from "@/templates/promo/types";
-import { StudioMultiLinePreviewCard } from "@/templates/studio/StudioMultiLineTemplate";
+import { TemplatesTab } from "@/components/editor/studio/TemplatesTab";
 import {
   getStudioTemplate,
   mergeLayerStyle,
-  STUDIO_TEMPLATES,
 } from "@/templates/studio/types";
-import { TXTFX_PRESETS } from "@/templates/txtfx/types";
 
 export type InspectorTabId = "templates" | "settings" | "face" | "fonts" | "effects";
 
@@ -79,12 +60,16 @@ const BUNDLED_LATIN_FONTS = [
   "Poppins",
   "Inter",
   "Plus Jakarta Sans",
+  "Playfair Display",
+  "Instrument Serif",
   "Baloo 2",
   "Kanit",
   "Urbanist",
   "Syne",
   "Pacifico",
   "Yellowtail",
+  "Permanent Marker",
+  "Caveat",
 ];
 
 const FONT_WEIGHT_OPTIONS = [
@@ -128,10 +113,8 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   onOpenExport,
 }) => {
   const fontUploadRef = useRef<HTMLInputElement | null>(null);
+  const inspectorBodyRef = useRef<HTMLDivElement | null>(null);
   const [activeTab, setActiveTab] = useState<InspectorTabId>("templates");
-  const [tplSearch, setTplSearch] = useState("");
-  const [savedPresets, setSavedPresets] = useState<SavedStylePreset[]>(() => loadSavedPresets());
-  const [presetSavedFlash, setPresetSavedFlash] = useState(false);
 
   // Settings tab state
   const [selectedLayer, setSelectedLayer] = useState<CaptionLayerKey>("all");
@@ -147,14 +130,29 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
     hydrateCustomFonts().then((list) => setCustomFonts(list));
   }, []);
 
+  const currentSamsaamTpl = getSamsaamTemplate(styleConfig.templateId);
   const currentStudioTpl = getStudioTemplate(styleConfig.templateId);
 
-  const handleSavePreset = () => {
-    const label = `${currentStudioTpl?.name || styleConfig.templateId.toUpperCase()} Custom ${savedPresets.length + 1}`;
-    const next = saveStylePreset(label, styleConfig);
-    setSavedPresets(next);
-    setPresetSavedFlash(true);
-    window.setTimeout(() => setPresetSavedFlash(false), 1500);
+  const handleCustomizeTemplate = () => {
+    if (currentSamsaamTpl) {
+      loadGoogleFont(currentSamsaamTpl.layers.line1.fontFamily || "Plus Jakarta Sans");
+      loadGoogleFont(currentSamsaamTpl.layers.line2.fontFamily || "Archivo Black");
+      loadGoogleFont(currentSamsaamTpl.layers.line3.fontFamily || "Plus Jakarta Sans");
+      // Ensure LAYERS reflects the template's exact per-line defaults if not overridden yet
+      onUpdateStyle({
+        layers: {
+          line1: { ...currentSamsaamTpl.layers.line1, ...(styleConfig.layers?.line1 ?? {}) },
+          line2: { ...currentSamsaamTpl.layers.line2, ...(styleConfig.layers?.line2 ?? {}) },
+          line3: { ...currentSamsaamTpl.layers.line3, ...(styleConfig.layers?.line3 ?? {}) },
+        },
+      });
+    }
+    setSelectedLayer("all");
+    setOpenSection("typography");
+    setActiveTab("settings");
+    window.requestAnimationFrame(() => {
+      inspectorBodyRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    });
   };
 
   const handleFontUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -208,6 +206,9 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
         shineIntensity: styleConfig.shineIntensity ?? 0.5,
       };
     }
+    if (currentSamsaamTpl) {
+      return getMergedSamsaamSlot(currentSamsaamTpl, styleConfig, selectedLayer);
+    }
     return mergeLayerStyle(currentStudioTpl, styleConfig, selectedLayer);
   };
 
@@ -257,9 +258,15 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   };
 
   const layerState = readActiveLayer();
-  const l1Summary = mergeLayerStyle(currentStudioTpl, styleConfig, "line1");
-  const l2Summary = mergeLayerStyle(currentStudioTpl, styleConfig, "line2");
-  const l3Summary = mergeLayerStyle(currentStudioTpl, styleConfig, "line3");
+  const l1Summary = currentSamsaamTpl
+    ? getMergedSamsaamSlot(currentSamsaamTpl, styleConfig, "line1")
+    : mergeLayerStyle(currentStudioTpl, styleConfig, "line1");
+  const l2Summary = currentSamsaamTpl
+    ? getMergedSamsaamSlot(currentSamsaamTpl, styleConfig, "line2")
+    : mergeLayerStyle(currentStudioTpl, styleConfig, "line2");
+  const l3Summary = currentSamsaamTpl
+    ? getMergedSamsaamSlot(currentSamsaamTpl, styleConfig, "line3")
+    : mergeLayerStyle(currentStudioTpl, styleConfig, "line3");
 
   // Snap Grid Coordinates (0..100 X and Y mapped to editor xPosition -35..35, yPosition 12..88)
   const displayX = Math.max(0, Math.min(100, Math.round(50 + ((styleConfig.xPosition ?? 0) / 35) * 35)));
@@ -271,58 +278,50 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
     onUpdateStyle({ xPosition: xPct, yPosition: yPct });
   };
 
-  const qTpl = tplSearch.trim().toLowerCase();
-  const filteredStudioTpls = useMemo(
-    () => STUDIO_TEMPLATES.filter((t) => !qTpl || t.name.toLowerCase().includes(qTpl) || t.tagline.toLowerCase().includes(qTpl)),
-    [qTpl]
-  );
-  const filteredPromoTpls = useMemo(
-    () => PROMO_TEMPLATES.filter((t) => !qTpl || t.name.toLowerCase().includes(qTpl)),
-    [qTpl]
-  );
-  const filteredFluxoTpls = useMemo(
-    () => FLUXO_TEMPLATES.filter((t) => !qTpl || t.name.toLowerCase().includes(qTpl)),
-    [qTpl]
-  );
-  const filteredTxtfxTpls = useMemo(
-    () => TXTFX_PRESETS.filter((t) => !qTpl || t.name.toLowerCase().includes(qTpl) || t.tagline.toLowerCase().includes(qTpl)),
-    [qTpl]
-  );
-
   const qFont = fontSearch.trim().toLowerCase();
   const filteredCustomFonts = customFonts.filter((f) => !qFont || f.family.toLowerCase().includes(qFont));
   const filteredBundledLatin = BUNDLED_LATIN_FONTS.filter((f) => !qFont || f.toLowerCase().includes(qFont));
   const filteredTelugu = TELUGU_FONTS.filter((f) => !qFont || f.name.toLowerCase().includes(qFont));
 
-  const speedUi = Math.max(0, Math.min(100, Math.round(((styleConfig.animationSpeed ?? 1) / 2) * 100)));
   const audioFx = styleConfig.audioEffects ?? {};
   const toggleAudioFx = (key: keyof AudioEffectsConfig) => {
     onUpdateStyle({ audioEffects: { ...audioFx, [key]: !audioFx[key] } });
   };
 
-  const applyStudioTemplate = (tplId: string) => {
-    const tpl = getStudioTemplate(tplId);
-    if (!tpl) return;
-    loadGoogleFont(tpl.defaultFontFamily);
-    Object.values(tpl.defaultLayers).forEach((l) => l.fontFamily && loadGoogleFont(l.fontFamily));
-    onApplyTemplate({
-      templateId: tpl.id,
-      fontFamily: tpl.defaultFontFamily,
-      fontSize: tpl.defaultFontSize,
-      textColor: tpl.textColor,
-      highlightColor: tpl.highlightColor,
-      textTransform: tpl.textTransform,
-      xPosition: tpl.defaultXPosition,
-      yPosition: tpl.defaultYPosition,
-      animationSpeed: tpl.defaultAnimationSpeed,
-      glowIntensity: tpl.defaultGlow,
-      layers: { ...tpl.defaultLayers },
-    });
-  };
-
   const resetCurrentTemplate = () => {
-    if (currentStudioTpl) {
-      applyStudioTemplate(currentStudioTpl.id);
+    if (currentSamsaamTpl) {
+      onApplyTemplate({
+        templateId: currentSamsaamTpl.id,
+        fontFamily: currentSamsaamTpl.defaultFontFamily,
+        fontSize: currentSamsaamTpl.defaultFontSize,
+        textColor: currentSamsaamTpl.textColor,
+        highlightColor: currentSamsaamTpl.highlightColor,
+        textTransform: currentSamsaamTpl.textTransform,
+        xPosition: currentSamsaamTpl.defaultXPosition,
+        yPosition: currentSamsaamTpl.defaultYPosition,
+        animationStyle: currentSamsaamTpl.defaultAnimationStyle,
+        animationSpeed: currentSamsaamTpl.defaultAnimationSpeed,
+        glowIntensity: currentSamsaamTpl.defaultGlow,
+        layers: {
+          line1: { ...currentSamsaamTpl.layers.line1 },
+          line2: { ...currentSamsaamTpl.layers.line2 },
+          line3: { ...currentSamsaamTpl.layers.line3 },
+        },
+      });
+    } else if (currentStudioTpl) {
+      onApplyTemplate({
+        templateId: currentStudioTpl.id,
+        fontFamily: currentStudioTpl.defaultFontFamily,
+        fontSize: currentStudioTpl.defaultFontSize,
+        textColor: currentStudioTpl.textColor,
+        highlightColor: currentStudioTpl.highlightColor,
+        textTransform: currentStudioTpl.textTransform,
+        xPosition: currentStudioTpl.defaultXPosition,
+        yPosition: currentStudioTpl.defaultYPosition,
+        animationSpeed: currentStudioTpl.defaultAnimationSpeed,
+        glowIntensity: currentStudioTpl.defaultGlow,
+        layers: { ...currentStudioTpl.defaultLayers },
+      });
     } else {
       onUpdateStyle({
         layers: undefined,
@@ -396,399 +395,17 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
       </div>
 
       {/* Scrollable Inspector Body */}
-      <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
-        {/* TAB 1: TEMPLATES */}
+      <div ref={inspectorBodyRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+        {/* TAB 1: TEMPLATES (46 Multi-Line Creator Templates + Inline Tuner + Legacy Packs) */}
         {activeTab === "templates" && (
-          <>
-            {selectedTemplateRangeLabel && (
-              <div className="rounded-lg border border-[#3B82F6]/45 bg-[#2563EB]/15 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10.5px]">
-                <span className="text-[#93C5FD] truncate">
-                  Applying to <strong className="text-white">{selectedTemplateRangeLabel}</strong>
-                </span>
-                {onClearSelectedRange && (
-                  <button
-                    type="button"
-                    onClick={onClearSelectedRange}
-                    className="text-zinc-300 hover:text-white underline shrink-0"
-                  >
-                    Whole video
-                  </button>
-                )}
-              </div>
-            )}
-
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                value={tplSearch}
-                onChange={(e) => setTplSearch(e.target.value)}
-                placeholder="Search templates"
-                className="w-full h-9 rounded-lg border border-white/[0.09] bg-[#12151E] pl-8 pr-3 text-[12px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-400">
-                PRESETS
-              </span>
-              <button
-                type="button"
-                onClick={handleSavePreset}
-                className="h-7 px-2.5 rounded-lg border border-white/[0.1] bg-[#12151E] hover:bg-[#1B2130] text-[10.5px] font-medium text-zinc-200 flex items-center gap-1.5 transition"
-              >
-                {presetSavedFlash ? <Check className="w-3 h-3 text-emerald-400" /> : <Bookmark className="w-3 h-3" />}
-                <span>{presetSavedFlash ? "Saved!" : "Save preset"}</span>
-              </button>
-            </div>
-
-            {/* User Saved Presets */}
-            {savedPresets.length > 0 && !qTpl && (
-              <div className="space-y-1.5">
-                <div className="text-[9.5px] font-mono uppercase tracking-[0.12em] text-[#38BDF8]">
-                  YOUR SAVED ({savedPresets.length})
-                </div>
-                {savedPresets.map((p) => (
-                  <div
-                    key={p.id}
-                    className="rounded-lg border border-[#2563EB]/30 bg-[#121A2D] px-2.5 py-2 flex items-center justify-between gap-2"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onApplyTemplate(p.styleConfig)}
-                      className="text-left min-w-0 flex-1 text-[11px] font-semibold text-white truncate"
-                    >
-                      {p.name}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setSavedPresets(deleteStylePreset(p.id))}
-                      className="text-zinc-500 hover:text-red-400 p-0.5"
-                      title="Delete preset"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* 6 NEW Studio Multi-Line Templates (ALL Unlocked Free!) */}
-            <div className="space-y-2.5">
-              {filteredStudioTpls.map((tpl) => {
-                const selected = styleConfig.templateId === tpl.id;
-                return (
-                  <div
-                    key={tpl.id}
-                    className={`rounded-xl border overflow-hidden transition ${
-                      selected
-                        ? "border-[#6366F1]/80 bg-[#121826] shadow-[0_0_24px_rgba(99,102,241,0.28)]"
-                        : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => applyStudioTemplate(tpl.id)}
-                      className="w-full text-left"
-                    >
-                      <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-white/[0.05]">
-                        <span className="text-[11.5px] font-semibold text-white">{tpl.name}</span>
-                        <div className="flex items-center gap-1.5">
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full bg-orange-500/15 border border-orange-500/30 text-[9px] font-mono text-orange-300">
-                            <Flame className="w-2.5 h-2.5" />
-                            {tpl.usageCount}
-                          </span>
-                          {tpl.isBeta && (
-                            <span className="px-1.5 py-0.5 rounded bg-white/[0.08] text-[8.5px] font-mono text-zinc-300">
-                              BETA
-                            </span>
-                          )}
-                          {selected && <Check className="w-3.5 h-3.5 text-[#38BDF8]" />}
-                        </div>
-                      </div>
-                      <div className="h-[78px] w-full overflow-hidden">
-                        <StudioMultiLinePreviewCard tpl={tpl} />
-                      </div>
-                    </button>
-
-                    {/* Expanded Inline Controls on Active Card */}
-                    {selected && (
-                      <div className="p-2.5 border-t border-white/[0.07] space-y-2.5 bg-[#0E131F]">
-                        <div className="text-[9.5px] font-mono uppercase tracking-[0.12em] text-zinc-400">
-                          ANIMATION
-                        </div>
-                        <div className="grid grid-cols-2 rounded-lg border border-white/[0.08] bg-[#0B0D12] p-0.5">
-                          {(["smooth", "impact"] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => onUpdateStyle({ animationStyle: m })}
-                              className={`h-7 rounded-md text-[11px] font-semibold capitalize transition ${
-                                (styleConfig.animationStyle ?? "smooth") === m
-                                  ? "bg-[#2563EB] text-white"
-                                  : "text-zinc-400 hover:text-white"
-                              }`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="text-[11px] text-zinc-300 shrink-0 w-10">Speed</span>
-                          <input
-                            type="range"
-                            min={0}
-                            max={100}
-                            value={speedUi}
-                            onChange={(e) => {
-                              const pct = Number(e.target.value);
-                              onUpdateStyle({ animationSpeed: Number(Math.max(0.25, (pct / 100) * 2).toFixed(2)) });
-                            }}
-                            className="flex-1 accent-[#2563EB]"
-                          />
-                          <span className="w-9 h-6 rounded border border-white/[0.1] bg-[#0B0D12] text-[10px] font-mono text-white flex items-center justify-center tabular-nums">
-                            {speedUi}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActiveTab("settings");
-                            setOpenSection("effects");
-                          }}
-                          className="w-full h-7 rounded-lg hover:bg-white/[0.05] px-1 flex items-center justify-between text-[10.5px] text-zinc-300"
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <ChevronRight className="w-3 h-3" />
-                            EFFECTS
-                          </span>
-                          <RotateCcw className="w-3 h-3 text-zinc-500" />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab("settings")}
-                          className="w-full pt-1.5 border-t border-white/[0.06] flex items-center justify-between text-[10.5px] hover:opacity-90"
-                        >
-                          <span className="text-zinc-500">Fonts, colours, effects, position</span>
-                          <span className="text-[#38BDF8] font-semibold">Customize &gt;</span>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Creator Motion (Crimson Hero + Motion Orbit) */}
-            {(!qTpl || "crimson hero".includes(qTpl) || "motion orbit".includes(qTpl)) && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">
-                  CREATOR MOTION
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      loadGoogleFont("Poppins");
-                      loadGoogleFont("Plus Jakarta Sans");
-                      onApplyTemplate({
-                        templateId: CRIMSON_HERO_META.id,
-                        fontFamily: CRIMSON_HERO_META.fontFamily,
-                        fontSize: CRIMSON_HERO_META.defaultFontSize,
-                        textColor: CRIMSON_HERO_META.textColor,
-                        highlightColor: CRIMSON_HERO_META.highlightColor,
-                        textTransform: CRIMSON_HERO_META.textTransform,
-                        wordsPerLine: CRIMSON_HERO_META.wordsPerLine,
-                        xPosition: CRIMSON_HERO_META.defaultXPosition,
-                        yPosition: CRIMSON_HERO_META.defaultYPosition,
-                        bgColor: "transparent",
-                        bgOpacity: 0,
-                      });
-                    }}
-                    className={`rounded-xl border overflow-hidden text-left transition ${
-                      styleConfig.templateId === CRIMSON_HERO_META.id
-                        ? "border-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                        : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <div className="aspect-[16/10] bg-gradient-to-br from-[#140709] via-[#09090B] to-[#1A0507] flex items-center justify-center">
-                      <CrimsonHeroPreviewGlyph compact />
-                    </div>
-                    <div className="px-2 py-1 text-[10px] font-medium text-zinc-200 truncate">
-                      {CRIMSON_HERO_META.name}
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      loadGoogleFont("Fredoka");
-                      loadGoogleFont("Anton");
-                      loadGoogleFont("Yellowtail");
-                      onApplyTemplate({
-                        templateId: MOTION_ORBIT_META.id,
-                        fontFamily: MOTION_ORBIT_META.fontFamily,
-                        textColor: MOTION_ORBIT_META.textColor,
-                        highlightColor: MOTION_ORBIT_META.highlightColor,
-                        textTransform: MOTION_ORBIT_META.textTransform,
-                        wordsPerLine: MOTION_ORBIT_META.wordsPerLine,
-                        bgColor: "transparent",
-                        bgOpacity: 0,
-                      });
-                    }}
-                    className={`rounded-xl border overflow-hidden text-left transition ${
-                      styleConfig.templateId === MOTION_ORBIT_META.id
-                        ? "border-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                        : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <div className="aspect-[16/10] bg-gradient-to-br from-[#0F0C1F] via-[#09090B] to-[#1A0E1B] flex items-center justify-center">
-                      <MotionOrbitPreviewGlyph compact />
-                    </div>
-                    <div className="px-2 py-1 text-[10px] font-medium text-zinc-200 truncate">
-                      {MOTION_ORBIT_META.name}
-                    </div>
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Pro Hook Titles */}
-            {filteredPromoTpls.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">
-                  PRO HOOK ({filteredPromoTpls.length})
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredPromoTpls.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        loadGoogleFont(tpl.fontFamily);
-                        if (tpl.secondaryFont) loadGoogleFont(tpl.secondaryFont);
-                        onApplyTemplate({
-                          templateId: tpl.id,
-                          fontFamily: tpl.fontFamily,
-                          textColor: tpl.textColor,
-                          highlightColor: tpl.highlightColor,
-                          textTransform: tpl.textTransform,
-                          wordsPerLine: tpl.wordsPerLine,
-                          bgColor: "transparent",
-                          bgOpacity: 0,
-                        });
-                      }}
-                      className={`rounded-xl border overflow-hidden text-left transition ${
-                        styleConfig.templateId === tpl.id
-                          ? "border-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                          : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                      }`}
-                    >
-                      <div className="aspect-[16/10] bg-black px-1.5 flex items-center justify-center overflow-hidden">
-                        <PromoPreviewGlyph tpl={tpl} compact />
-                      </div>
-                      <div className="px-2 py-1 text-[10px] text-zinc-300 truncate">{tpl.name}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Signature Templates */}
-            {filteredFluxoTpls.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">
-                  SIGNATURE ({filteredFluxoTpls.length})
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredFluxoTpls.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        loadGoogleFont(tpl.fontFamily);
-                        if (tpl.secondaryFont) loadGoogleFont(tpl.secondaryFont);
-                        onApplyTemplate({
-                          templateId: tpl.id,
-                          fontFamily: tpl.fontFamily,
-                          textColor: tpl.textColor,
-                          highlightColor: tpl.highlightColor,
-                          textTransform: tpl.textTransform,
-                          wordsPerLine: tpl.wordsPerLine,
-                          bgColor: "transparent",
-                          bgOpacity: 0,
-                        });
-                      }}
-                      className={`rounded-xl border overflow-hidden text-left transition ${
-                        styleConfig.templateId === tpl.id
-                          ? "border-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                          : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                      }`}
-                    >
-                      <div
-                        style={{ background: tpl.cardGlow }}
-                        className="aspect-[16/10] p-1.5 flex items-center justify-center overflow-hidden"
-                      >
-                        <FluxoPreviewGlyph tpl={tpl} compact />
-                      </div>
-                      <div className="px-2 py-1 text-[10px] text-zinc-300 truncate">{tpl.name}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* 22 TXTFX Presets */}
-            {filteredTxtfxTpls.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-white/[0.06]">
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-zinc-500">
-                  TXTFX PACK ({filteredTxtfxTpls.length})
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {filteredTxtfxTpls.map((tpl) => (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      onClick={() => {
-                        loadGoogleFont(tpl.fontFamily);
-                        if (tpl.secondaryFont) loadGoogleFont(tpl.secondaryFont);
-                        onApplyTemplate({
-                          templateId: tpl.id,
-                          fontFamily: tpl.fontFamily,
-                          textColor: tpl.textColor,
-                          highlightColor: tpl.highlightColor,
-                          textTransform: tpl.textTransform,
-                          wordsPerLine: 3,
-                          bgColor: "transparent",
-                          bgOpacity: 0,
-                          animationSpeed: tpl.defaultSpeed,
-                          intensity: tpl.defaultIntensity,
-                          glowIntensity: tpl.defaultGlow,
-                        });
-                      }}
-                      className={`rounded-xl border overflow-hidden text-left transition ${
-                        styleConfig.templateId === tpl.id
-                          ? "border-[#38BDF8] ring-1 ring-[#38BDF8]/50"
-                          : "border-white/[0.08] bg-[#12151E] hover:border-white/[0.2]"
-                      }`}
-                    >
-                      <div className="aspect-[16/10] bg-black flex items-center justify-center overflow-hidden">
-                        <img
-                          src={tpl.gifUrl}
-                          alt={tpl.name}
-                          className="w-full h-full object-contain"
-                          loading="lazy"
-                        />
-                      </div>
-                      <div className="px-2 py-1 text-[10px] text-zinc-300 truncate">{tpl.name}</div>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </>
+          <TemplatesTab
+            styleConfig={styleConfig}
+            selectedTemplateRangeLabel={selectedTemplateRangeLabel}
+            onClearSelectedRange={onClearSelectedRange}
+            onUpdateStyle={onUpdateStyle}
+            onApplyTemplate={onApplyTemplate}
+            onCustomizeTemplate={handleCustomizeTemplate}
+          />
         )}
 
         {/* TAB 2: SETTINGS (Per-Line LAYERS, 9-Point Snap Grid, Typography, Spacing, Effects, Colors, Motion) */}
@@ -805,9 +422,9 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                 {(
                   [
                     { id: "all" as const, label: "All lines", swatch: "#FFFFFF", meta: "Custom" },
-                    { id: "line1" as const, label: "Line 1", swatch: l1Summary.textColor, meta: `${l1Summary.fontFamily} · ${l1Summary.fontSize}` },
-                    { id: "line2" as const, label: "Line 2", swatch: l2Summary.textColor, meta: `${l2Summary.fontFamily} · ${l2Summary.fontSize}` },
-                    { id: "line3" as const, label: "Line 3", swatch: l3Summary.textColor, meta: `${l3Summary.fontFamily} · ${l3Summary.fontSize}` },
+                    { id: "line1" as const, label: "Line 1", swatch: l1Summary.textColor, meta: `${l1Summary.fontFamily} Â· ${l1Summary.fontSize}` },
+                    { id: "line2" as const, label: "Line 2", swatch: l2Summary.textColor, meta: `${l2Summary.fontFamily} Â· ${l2Summary.fontSize}` },
+                    { id: "line3" as const, label: "Line 3", swatch: l3Summary.textColor, meta: `${l3Summary.fontFamily} Â· ${l3Summary.fontSize}` },
                   ] as const
                 ).map((row) => {
                   const active = selectedLayer === row.id;
@@ -1289,7 +906,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                 {audioFx.faceLock
                   ? isAnalyzingFace
                     ? "Analyzing speaker horizontal framing across clip..."
-                    : `Locked · ${styleConfig.faceTrackKeyframes?.length || 0} framing keyframes active for preview & MP4 export.`
+                    : `Locked Â· ${styleConfig.faceTrackKeyframes?.length || 0} framing keyframes active for preview & MP4 export.`
                   : "Uses Chromium FaceDetector API (with smart skin-tone fallback) to keep off-center speakers locked inside vertical frames."}
               </p>
               {audioFx.faceLock && onReanalyzeFace && (
@@ -1443,7 +1060,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
                       }`}
                     >
                       <span className="text-[13px]">{font.name}</span>
-                      <span className={`text-[9px] font-mono uppercase ${active ? "text-[#60A5FA]" : "text-zinc-500"}`}>తెలుగు</span>
+                      <span className={`text-[9px] font-mono uppercase ${active ? "text-[#60A5FA]" : "text-zinc-500"}`}>à°¤à±†à°²à±à°—à±</span>
                     </button>
                   );
                 })}

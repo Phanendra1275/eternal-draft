@@ -171,6 +171,8 @@ export interface StyleConfig {
   animationScope?: "line" | "word";
   lineAnimationId?: string;
   wordAnimationId?: string;
+  closeGap?: boolean;
+  fxMode?: "light" | "premium";
   faceTrackKeyframes?: FaceTrackKeyframe[];
   fontWeight?: number;
   bold?: boolean;

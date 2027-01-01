@@ -13,6 +13,8 @@ import {
   deriveCrimsonHeroGradient,
   splitCrimsonHeroSlots,
 } from "@/templates/CrimsonHeroTemplate";
+import { renderSamsaamTemplateOnCanvas } from "./samsaamCanvasRenderer";
+import { getSamsaamTemplate } from "./samsaamTemplates";
 import {
   getStudioTemplate,
   isStudioTemplate,
@@ -509,9 +511,10 @@ export function drawTemplateCaptionOverlay(
     const lineStart = line[0].start;
     const lineEnd = line[line.length - 1].end;
     const nextLine = lines[i + 1];
+    const bridgeGap = style.closeGap !== false ? 0.6 : 0.08;
     const candidateEnd = Math.max(
       lineStart + 0.09,
-      nextLine ? Math.min(nextLine[0].start, lineEnd + 0.28) : lineEnd + 0.25
+      nextLine ? Math.min(nextLine[0].start, lineEnd + bridgeGap) : lineEnd + 0.25
     );
     if (currentTime >= lineStart && currentTime < candidateEnd) {
       lineIndex = i;
@@ -570,8 +573,44 @@ export function drawTemplateCaptionOverlay(
   ctx.globalAlpha = exitAlpha;
 
   // =========================================================================
-  // STUDIO MULTI-LINE TEMPLATES (Afterglow, Pure Art, Blueberry, Real Estate, Trendy 2, Transparent)
-  // Full per-line LAYERS overrides, manual line breaks, emphasized words, custom FontFace fonts
+  // 46-TEMPLATE MULTI-LINE CREATOR ENGINE (Blueberry, Real Estate, Viral, Cygle, Glass, FrameTags, etc.)
+  // Exact parity with MultiLineRemotionRenderer (gradients, boxes, sweeps, Light/Premium FX, Telugu safety)
+  // =========================================================================
+  const samsaamTpl = getSamsaamTemplate(tpl);
+  if (samsaamTpl) {
+    let samsaamActiveIdx = 0;
+    for (let i = 0; i < line.length; i++) {
+      const w = line[i];
+      if (currentTime >= w.start && currentTime < w.end) {
+        samsaamActiveIdx = i;
+        break;
+      }
+      const next = line[i + 1];
+      if (next && currentTime >= w.end && currentTime < next.start) {
+        samsaamActiveIdx = i;
+        break;
+      }
+      if (i === line.length - 1 && currentTime >= w.end) {
+        samsaamActiveIdx = i;
+      }
+    }
+    renderSamsaamTemplateOnCanvas(
+      ctx,
+      samsaamTpl,
+      line,
+      style,
+      width,
+      height,
+      currentTime,
+      samsaamActiveIdx,
+      exitAlpha
+    );
+    ctx.restore();
+    return;
+  }
+
+  // =========================================================================
+  // STUDIO MULTI-LINE TEMPLATES (legacy st-* fallback)
   // =========================================================================
   if (isStudioTemplate(tpl)) {
     const stMeta = getStudioTemplate(tpl)!;

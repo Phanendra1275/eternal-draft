@@ -200,7 +200,7 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
       </div>
 
       {/* Center Canvas Viewport */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-2.5 bg-[#0B0D13] relative overflow-hidden">
+      <div className="flex-1 min-h-0 flex items-center justify-center p-2 bg-[#0B0D13] relative overflow-hidden">
         <div
           ref={stageRef}
           className="relative flex-1 min-h-0 max-h-full rounded-2xl overflow-hidden border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.85)] bg-black flex items-center justify-center"
