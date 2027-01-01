@@ -30,7 +30,10 @@ import {
   saveCustomFont,
 } from "@/lib/customFonts";
 import {
+  DISPLAY_FONTS,
   loadGoogleFont,
+  SCRIPT_FONTS,
+  SERIF_FONTS,
   TELUGU_FONTS,
 } from "@/lib/fonts";
 import {
@@ -52,24 +55,9 @@ import {
 export type InspectorTabId = "templates" | "settings" | "face" | "fonts" | "effects";
 
 const BUNDLED_LATIN_FONTS = [
-  "Anton",
-  "Archivo Black",
-  "Bebas Neue",
-  "Oswald",
-  "Montserrat",
-  "Poppins",
-  "Inter",
-  "Plus Jakarta Sans",
-  "Playfair Display",
-  "Instrument Serif",
-  "Baloo 2",
-  "Kanit",
-  "Urbanist",
-  "Syne",
-  "Pacifico",
-  "Yellowtail",
-  "Permanent Marker",
-  "Caveat",
+  ...DISPLAY_FONTS,
+  ...SCRIPT_FONTS,
+  ...SERIF_FONTS,
 ];
 
 const FONT_WEIGHT_OPTIONS = [

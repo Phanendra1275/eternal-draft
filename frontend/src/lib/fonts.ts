@@ -53,8 +53,22 @@ export const DISPLAY_FONTS: string[] = [
   "Urbanist",
   "Syne",
   "Space Grotesk",
+  "Unbounded",
   "Fredoka",
   "Bangers",
+  "Lilita One",
+  "Black Ops One",
+  "Bungee",
+  "Passion One",
+  "Titan One",
+  "Luckiest Guy",
+  "Alfa Slab One",
+  "Abril Fatface",
+  "Chakra Petch",
+  "Exo 2",
+  "Orbitron",
+  "Audiowide",
+  "Michroma",
   "Rubik",
   "DM Sans",
   "Outfit",
@@ -85,12 +99,17 @@ export const SCRIPT_FONTS: string[] = [
   "Yellowtail",
   "Caveat",
   "Permanent Marker",
+  "Rock Salt",
+  "Sedgwick Ave Display",
+  "Kaushan Script",
   "Lobster",
+  "Lobster Two",
   "Dancing Script",
   "Satisfy",
   "Shadows Into Light",
   "Indie Flower",
   "Architects Daughter",
+  "Patrick Hand",
   "Kalam",
   "Pinyon Script",
   "Great Vibes",
@@ -99,10 +118,15 @@ export const SCRIPT_FONTS: string[] = [
 
 export const SERIF_FONTS: string[] = [
   "Playfair Display",
-  "Cinzel",
-  "Cormorant Garamond",
   "Instrument Serif",
+  "DM Serif Display",
+  "Bodoni Moda",
+  "Cinzel",
+  "Cinzel Decorative",
+  "Cormorant Garamond",
   "Fraunces",
+  "Libre Baskerville",
+  "Rozha One",
   "Lora",
   "Merriweather",
   "PT Serif",
@@ -177,18 +201,50 @@ export function loadGoogleFont(fontFamily: string): void {
     fontFamily === "Archivo Black" ||
     fontFamily === "Bebas Neue" ||
     fontFamily === "Permanent Marker" ||
+    fontFamily === "Rock Salt" ||
     fontFamily === "Pacifico" ||
-    fontFamily === "Yellowtail";
-  const isInstrumentSerif = fontFamily === "Instrument Serif";
-  const weights = isInstrumentSerif
+    fontFamily === "Yellowtail" ||
+    fontFamily === "Black Ops One" ||
+    fontFamily === "Bungee" ||
+    fontFamily === "Titan One" ||
+    fontFamily === "Luckiest Guy" ||
+    fontFamily === "Alfa Slab One" ||
+    fontFamily === "Abril Fatface" ||
+    fontFamily === "Lilita One" ||
+    fontFamily === "Staatliches" ||
+    fontFamily === "Russo One" ||
+    fontFamily === "Fjalla One" ||
+    fontFamily === "Righteous" ||
+    fontFamily === "Sedgwick Ave Display" ||
+    fontFamily === "Bangers" ||
+    fontFamily === "Rozha One" ||
+    fontFamily === "Kaushan Script" ||
+    fontFamily === "Lobster" ||
+    fontFamily === "Satisfy" ||
+    fontFamily === "Great Vibes" ||
+    fontFamily === "Alex Brush" ||
+    fontFamily === "Pinyon Script" ||
+    fontFamily === "Shadows Into Light" ||
+    fontFamily === "Indie Flower" ||
+    fontFamily === "Architects Daughter" ||
+    fontFamily === "Patrick Hand";
+  const isItalicOnlySerif = fontFamily === "Instrument Serif" || fontFamily === "DM Serif Display";
+  const weights = isItalicOnlySerif
     ? "ital,wght@0,400;1,400"
     : isSingleWeightDisplay
       ? "wght@400"
-      : "ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,700;1,800;1,900";
+      : "ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;0,900;1,400;1,600;1,700;1,800;1,900";
   const href = `https://fonts.googleapis.com/css2?family=${encoded}:${weights}&display=swap`;
   const link = document.createElement("link");
   link.rel = "stylesheet";
   link.href = href;
+  link.onerror = () => {
+    // Fallback without italic axis if a font lacks italic faces
+    const fb = document.createElement("link");
+    fb.rel = "stylesheet";
+    fb.href = `https://fonts.googleapis.com/css2?family=${encoded}&display=swap`;
+    document.head.appendChild(fb);
+  };
   document.head.appendChild(link);
 }
 
@@ -202,10 +258,17 @@ const STUDIO_REQUIRED_FONTS = [
   "Plus Jakarta Sans",
   "Playfair Display",
   "Instrument Serif",
+  "DM Serif Display",
   "Pacifico",
   "Yellowtail",
   "Permanent Marker",
+  "Rock Salt",
   "Caveat",
+  "Barlow Condensed",
+  "Teko",
+  "Staatliches",
+  "Unbounded",
+  "Lilita One",
 ];
 
 let studioFontsPreloaded = false;

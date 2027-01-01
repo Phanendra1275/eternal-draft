@@ -1541,7 +1541,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                       "appear"
                     }
                     animationScope={project.styleConfig.animationScope || "word"}
-                    animationStyle={project.styleConfig.animationStyle || "smooth"}
+                    animationStyle={project.styleConfig.animationStyle || "impact"}
                     animationSpeed={project.styleConfig.animationSpeed ?? 1}
                     onSelectAnimation={handleSelectAnimation}
                     onAddSfxClip={handleAddSfxClip}

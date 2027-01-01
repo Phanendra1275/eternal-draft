@@ -12,6 +12,19 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
+function easePopOvershoot(p: number): number {
+  const t = clamp(p, 0, 1);
+  if (t >= 1) return 1;
+  const c1 = 2.4;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
+
+function easeGlideOut(p: number): number {
+  const t = clamp(p, 0, 1);
+  return 1 - Math.pow(1 - t, 3.8);
+}
+
 function hexToRgba(hex: string | undefined, alpha: number): string {
   if (!hex) return `rgba(255,255,255,${alpha})`;
   if (hex.startsWith("rgba(") || hex.startsWith("rgb(")) return hex;
@@ -52,10 +65,17 @@ function resolveCanvasFont(family: string, isTelugu: boolean): string {
     }
     return `"Ramabhadra", "Anek Telugu", "Noto Sans Telugu", sans-serif`;
   }
-  if (family === "Instrument Serif" || family === "Playfair Display") {
+  if (family === "Instrument Serif" || family === "Playfair Display" || family === "DM Serif Display") {
     return `"${family}", Georgia, serif`;
   }
-  if (family === "Pacifico" || family === "Yellowtail" || family === "Permanent Marker" || family === "Caveat") {
+  if (
+    family === "Pacifico" ||
+    family === "Yellowtail" ||
+    family === "Permanent Marker" ||
+    family === "Rock Salt" ||
+    family === "Lobster" ||
+    family === "Caveat"
+  ) {
     return `"${family}", cursive`;
   }
   return `"${family}", "Plus Jakarta Sans", "Poppins", sans-serif`;
@@ -80,10 +100,14 @@ function makeCanvasGradient(
 }
 
 /**
- * Unified 2D Canvas MP4 export renderer for all 46 multi-line creator templates.
- * Matches MultiLineRemotionRenderer 1:1 (gradients, Ink Card, Focus, Glass,
- * Creative, Marker wipe, FrameTags wireframe, Cygle red active pill, Portugal
- * curved swoosh, Gamer cyan 3D bevel extrusion, Shine sweep, Telugu safety).
+ * Unified 2D Canvas MP4 export renderer matching MultiLineRemotionRenderer 1:1:
+ * - Default Two-Tier Hero-Emphasis Physics:
+ *   Hero / Emphasized words POP with fast overshoot bounce (`0.68 -> 1.09 -> 1.0`),
+ *   drawn first so large red/display words layer behind crisp white filler lines!
+ *   Regular filler words reveal word-by-word with quick fade + upward/horizontal slide.
+ * - Samson Shadow & Samson Glow across every word.
+ * - Exact visual parity for all 47 templates (hollow outline, skewed marker, chromatic Focus,
+ *   Frame Pop crosshairs, Portugal flourish, Gamer cyan 3D bevel, Glass pill, Ripple red pill, etc.).
  */
 export function renderSamsaamTemplateOnCanvas(
   ctx: CanvasRenderingContext2D,
@@ -98,25 +122,14 @@ export function renderSamsaamTemplateOnCanvas(
 ): void {
   const scaleFactor = width / 1080;
   const isPremium = (style.fxMode ?? "premium") === "premium";
-  const animStyle = style.animationStyle ?? tpl.defaultAnimationStyle ?? "smooth";
+  // Default to "impact" overshoot pop on hero words + word-by-word reveal/slide on filler words!
+  const animStyle = style.animationStyle ?? tpl.defaultAnimationStyle ?? "impact";
   const speedVal = Math.max(0.25, style.animationSpeed ?? tpl.defaultAnimationSpeed ?? 1);
-  const enterDur = Math.max(0.18, Math.min(0.85, (animStyle === "impact" ? 0.34 : 0.5) / speedVal));
+  const wordEnterDur = Math.max(0.14, Math.min(0.45, (animStyle === "impact" ? 0.24 : 0.34) / speedVal));
 
   const segStart = line[0]?.start ?? 0;
   const elapsed = Math.max(0, currentTime - segStart);
-  const rawP = clamp(elapsed / enterDur, 0, 1);
-  const eased =
-    animStyle === "impact"
-      ? (() => {
-          const c1 = 1.9;
-          const c3 = c1 + 1;
-          return rawP >= 1 ? 1 : 1 + c3 * Math.pow(rawP - 1, 3) + c1 * Math.pow(rawP - 1, 2);
-        })()
-      : 1 - Math.pow(1 - rawP, 4);
-
-  const entryScale = animStyle === "impact" ? 0.8 + 0.2 * eased : 0.96 + 0.04 * eased;
-  const entryTy = (animStyle === "impact" ? 26 : 36) * (1 - eased) * scaleFactor;
-  const entryOpacity = clamp(rawP * 2.2, 0, 1);
+  const rawRowP = clamp(elapsed / wordEnterDur, 0, 1);
 
   const cx = (width * (50 + (style.xPosition ?? tpl.defaultXPosition))) / 100;
   const cy = (height * (style.yPosition ?? tpl.defaultYPosition)) / 100;
@@ -129,10 +142,11 @@ export function renderSamsaamTemplateOnCanvas(
   );
   if (!rows.length) return;
 
-  // Measure each row upfront so cards/frames wrap cleanly around the text block
+  let flatCursor = 0;
   const rowMetas = rows.map((rowWords, rIdx) => {
     const layerKey: LineLayerKey = rIdx === 0 ? "line1" : rIdx === 1 ? "line2" : "line3";
     const ls = getMergedSamsaamSlot(tpl, style, layerKey);
+    const isHeroRow = rIdx === tpl.heroSlot;
     const rawStr = rowWords
       .map((w) =>
         ls.uppercase
@@ -168,23 +182,30 @@ export function renderSamsaamTemplateOnCanvas(
         : style.textTransform === "lowercase"
           ? w.text.toLowerCase()
           : w.text;
-      return { w, txt, mw: ctx.measureText(txt).width };
+      return { w, txt, mw: ctx.measureText(txt).width, flatIdx: flatCursor++ };
     });
     const rowW = wordItems.reduce((sum, it) => sum + it.mw, 0) + spW * Math.max(0, wordItems.length - 1);
-    const lhMult = isTelugu ? Math.max(1.24, ls.lineHeight ?? 1.24) : Math.max(0.84, ls.lineHeight ?? 1.0);
+    const lhMult = isTelugu ? Math.max(1.24, ls.lineHeight ?? 1.24) : Math.max(0.8, ls.lineHeight ?? 0.94);
     const lh = fs * lhMult;
-    return { rowWords, ls, fam, fs, lh, spW, wordItems, rowW, isTelugu, prefix };
+    return { rIdx, isHeroRow, rowWords, ls, fam, fs, lh, spW, wordItems, rowW, isTelugu, prefix };
   });
 
   const totalH = rowMetas.reduce((s, m) => s + m.lh, 0);
   const widestW = Math.max(...rowMetas.map((m) => m.rowW), 80 * scaleFactor);
 
-  ctx.save();
-  ctx.globalAlpha = exitAlpha * entryOpacity;
-  ctx.translate(cx, cy + entryTy);
-  if (entryScale !== 1) ctx.scale(entryScale, entryScale);
+  // Precompute Y center of each row in original vertical order
+  let yAccum = -totalH / 2;
+  const rowY = rowMetas.map((m) => {
+    const y = yAccum + m.lh / 2 + (m.ls.overlapOffsetY ?? 0) * scaleFactor;
+    yAccum += m.lh;
+    return y;
+  });
 
-  // Draw Card / Container Backgrounds behind the text block
+  ctx.save();
+  ctx.globalAlpha = exitAlpha;
+  ctx.translate(cx, cy);
+
+  // Card / Container Backgrounds behind text block
   if (tpl.boxStyle === "ink-card") {
     const px = 38 * scaleFactor;
     const py = 24 * scaleFactor;
@@ -192,34 +213,33 @@ export function renderSamsaamTemplateOnCanvas(
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = 36 * scaleFactor;
     ctx.shadowOffsetY = 14 * scaleFactor;
-    ctx.fillStyle = "#F3F4F6";
-    roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 18 * scaleFactor);
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 14 * scaleFactor);
     ctx.fill();
     ctx.restore();
   } else if (tpl.boxStyle === "focus-blue") {
-    const px = 48 * scaleFactor;
+    const px = 52 * scaleFactor;
     const py = 22 * scaleFactor;
     ctx.save();
     if (isPremium) {
-      ctx.shadowColor = "rgba(37,99,235,0.55)";
+      ctx.shadowColor = "rgba(29,99,237,0.52)";
       ctx.shadowBlur = 42 * scaleFactor;
       ctx.shadowOffsetY = 12 * scaleFactor;
     }
-    ctx.fillStyle = "#2563EB";
-    roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 12 * scaleFactor);
-    ctx.fill();
+    ctx.fillStyle = "#1D63ED";
+    ctx.fillRect(-widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2);
     ctx.restore();
   } else if (tpl.boxStyle === "glass") {
-    const px = 46 * scaleFactor;
+    const px = 52 * scaleFactor;
     const py = 24 * scaleFactor;
     ctx.save();
     if (isPremium) {
-      ctx.shadowColor = "rgba(0,0,0,0.45)";
-      ctx.shadowBlur = 40 * scaleFactor;
+      ctx.shadowColor = "rgba(0,0,0,0.48)";
+      ctx.shadowBlur = 42 * scaleFactor;
       ctx.shadowOffsetY = 14 * scaleFactor;
     }
-    ctx.fillStyle = "rgba(255,255,255,0.14)";
-    roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 28 * scaleFactor);
+    ctx.fillStyle = "rgba(20,24,34,0.62)";
+    roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 999);
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
@@ -227,57 +247,66 @@ export function renderSamsaamTemplateOnCanvas(
     ctx.stroke();
     ctx.restore();
   } else if (tpl.boxStyle === "creative-green") {
-    const px = 40 * scaleFactor;
+    const px = 42 * scaleFactor;
     const py = 20 * scaleFactor;
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.45)";
     ctx.shadowBlur = 32 * scaleFactor;
     ctx.shadowOffsetY = 12 * scaleFactor;
-    ctx.fillStyle = "rgba(20,83,45,0.92)";
+    ctx.fillStyle = "#1E3F2C";
     roundRect(ctx, -widestW / 2 - px, -totalH / 2 - py, widestW + px * 2, totalH + py * 2, 22 * scaleFactor);
     ctx.fill();
     ctx.shadowColor = "transparent";
     ctx.lineWidth = Math.max(1.5, 3 * scaleFactor);
-    ctx.strokeStyle = "rgba(74,222,128,0.58)";
+    ctx.strokeStyle = "rgba(209,250,229,0.85)";
     ctx.stroke();
     ctx.restore();
   } else if (tpl.boxStyle === "frame-tags") {
-    const px = 32 * scaleFactor;
+    const px = 30 * scaleFactor;
     const py = 18 * scaleFactor;
     const bx = -widestW / 2 - px;
     const by = -totalH / 2 - py;
     const bw = widestW + px * 2;
     const bh = totalH + py * 2;
-    const col = isPremium ? "#A3E635" : "#CA8A04";
+    const col = isPremium ? "#C6F836" : "#CA8A04";
     const sq = Math.max(6, 10 * scaleFactor);
     ctx.save();
+    // Extended crosshair guide lines
+    ctx.strokeStyle = hexToRgba(col, 0.25);
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.45, by);
+    ctx.lineTo(width * 0.45, by);
+    ctx.moveTo(-width * 0.45, by + bh);
+    ctx.lineTo(width * 0.45, by + bh);
+    ctx.moveTo(bx, -totalH * 0.9);
+    ctx.lineTo(bx, totalH * 0.9);
+    ctx.moveTo(bx + bw, -totalH * 0.9);
+    ctx.lineTo(bx + bw, totalH * 0.9);
+    ctx.stroke();
+    // Box + vertex squares
     ctx.strokeStyle = col;
     ctx.lineWidth = Math.max(1.5, 2 * scaleFactor);
-    if (isPremium) {
-      ctx.shadowColor = "rgba(163,230,53,0.3)";
-      ctx.shadowBlur = 18 * scaleFactor;
-    }
     ctx.strokeRect(bx, by, bw, bh);
-    ctx.shadowColor = "transparent";
     ctx.fillStyle = col;
-    [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]].forEach(([vx, vy]) => {
+    [
+      [bx, by],
+      [bx + bw, by],
+      [bx, by + bh],
+      [bx + bw, by + bh],
+      [0, by],
+      [0, by + bh],
+    ].forEach(([vx, vy]) => {
       ctx.fillRect(vx - sq / 2, vy - sq / 2, sq, sq);
     });
-    // Outer vertical guide ticks
-    ctx.beginPath();
-    ctx.moveTo(0, by - 12 * scaleFactor);
-    ctx.lineTo(0, by);
-    ctx.moveTo(0, by + bh);
-    ctx.lineTo(0, by + bh + 12 * scaleFactor);
-    ctx.stroke();
     ctx.restore();
   }
 
-  let cursorY = -totalH / 2;
-  let flatIdx = 0;
+  // Layering & Depth: draw Hero row FIRST so oversized red/display text overlaps slightly BEHIND white filler lines!
+  const drawOrder = [...rowMetas].sort((a, b) => (a.isHeroRow === b.isHeroRow ? a.rIdx - b.rIdx : a.isHeroRow ? -1 : 1));
 
-  rowMetas.forEach((m, rIdx) => {
-    const y = cursorY + m.lh / 2 + (m.ls.overlapOffsetY ?? 0) * scaleFactor;
+  drawOrder.forEach((m) => {
+    const y = rowY[m.rIdx];
     ctx.save();
     if (m.ls.rotateDeg) {
       ctx.translate(0, y);
@@ -285,14 +314,16 @@ export function renderSamsaamTemplateOnCanvas(
       ctx.translate(0, -y);
     }
 
-    // Marker left-to-right royal-blue highlighter stroke behind row
+    // Skewed royal-blue highlighter stroke for Marker
     if (tpl.boxStyle === "marker-stroke") {
-      const wipe = clamp(rawP * 1.15, 0, 1);
-      const px = 18 * scaleFactor;
+      const wipe = clamp(rawRowP * 1.15, 0, 1);
+      const px = 20 * scaleFactor;
       const py = 6 * scaleFactor;
       ctx.save();
+      ctx.translate(0, y);
+      ctx.rotate(((m.rIdx % 2 === 0 ? -1.4 : 1.0) * Math.PI) / 180);
       ctx.fillStyle = "#2563EB";
-      roundRect(ctx, -m.rowW / 2 - px, y - m.fs * 0.58 - py, (m.rowW + px * 2) * wipe, m.fs * 1.16 + py * 2, 8 * scaleFactor);
+      roundRect(ctx, -m.rowW / 2 - px, -m.fs * 0.58 - py, (m.rowW + px * 2) * wipe, m.fs * 1.16 + py * 2, 5 * scaleFactor);
       ctx.fill();
       ctx.restore();
     }
@@ -307,8 +338,17 @@ export function renderSamsaamTemplateOnCanvas(
         m.isTelugu ? "0px" : `${((m.ls.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`;
     }
 
-    const startX =
-      m.ls.align === "left"
+    const isSpread =
+      ((tpl.specialFx === "spread-bottom" && m.rIdx === 1) ||
+        (tpl.specialFx === "spread-top" && m.rIdx === 0)) &&
+      m.wordItems.length > 1;
+    const spreadBoxW = Math.max(m.rowW, widestW * 0.9);
+    const totalWordsOnlyW = m.wordItems.reduce((s, it) => s + it.mw, 0);
+    const spreadGap = isSpread ? Math.max(m.spW, (spreadBoxW - totalWordsOnlyW) / (m.wordItems.length - 1)) : m.spW;
+
+    const startX = isSpread
+      ? -spreadBoxW / 2
+      : m.ls.align === "left"
         ? -widestW / 2
         : m.ls.align === "right"
           ? widestW / 2 - m.rowW
@@ -316,98 +356,142 @@ export function renderSamsaamTemplateOnCanvas(
     let x = startX;
 
     m.wordItems.forEach((it) => {
-      const wIdx = flatIdx++;
+      const wIdx = it.flatIdx;
       const isAct = wIdx === activeIdx;
       const isSpoken = wIdx <= activeIdx;
       const isEmph = Boolean(it.w.emphasized);
+      const isHeroWord = m.isHeroRow || isEmph;
       const midX = x + it.mw / 2;
 
+      // Word-by-word reveal & slide / hero pop overshoot bounce
+      const wStart = it.w.start ?? segStart + wIdx * 0.08;
+      const wElapsed = Math.max(0, currentTime - wStart);
+      const wRawP = currentTime < wStart ? 0 : clamp(wElapsed / wordEnterDur, 0, 1);
+      if (tpl.wordMode !== "ink-fill" && tpl.wordMode !== "dim-unspoken" && wRawP <= 0.01) {
+        x += it.mw + spreadGap;
+        return;
+      }
+
+      let wx = midX;
+      let wy = y;
+      let ws = 1;
+      let wAlpha = tpl.wordMode === "dim-unspoken" ? (isSpoken ? 1 : 0.35) : tpl.wordMode === "ink-fill" ? 1 : clamp(wRawP * 2.4, 0, 1);
+
+      if (wRawP < 1 && tpl.wordMode !== "ink-fill") {
+        if (isHeroWord && animStyle === "impact") {
+          const popE = easePopOvershoot(wRawP);
+          ws = 0.68 + 0.32 * popE;
+        } else {
+          const slE = easeGlideOut(wRawP);
+          wx += (1 - slE) * -10 * scaleFactor;
+          wy += (1 - slE) * 16 * scaleFactor;
+        }
+      } else if (isAct && isHeroWord && animStyle === "impact" && tpl.wordMode !== "active-pill") {
+        ws = 1.03;
+      }
+
       ctx.save();
-      // Active crimson pill for Cygle
+      ctx.globalAlpha *= wAlpha;
+      ctx.translate(wx, wy);
+      if (ws !== 1) ctx.scale(ws, ws);
+
+      if (tpl.wordMode === "hollow-emphasis" && (isAct || isEmph)) {
+        ctx.lineWidth = Math.max(1.5, 3.2 * scaleFactor);
+        ctx.strokeStyle = m.ls.highlightColor || "#FACC15";
+        if (isPremium) {
+          ctx.shadowColor = hexToRgba(m.ls.highlightColor || "#FACC15", 0.45);
+          ctx.shadowBlur = 18 * scaleFactor;
+        }
+        ctx.strokeText(it.txt, 0, 0);
+        ctx.restore();
+        x += it.mw + spreadGap;
+        return;
+      }
+
       if (tpl.wordMode === "active-pill" && isAct) {
         const px = 14 * scaleFactor;
         const py = 6 * scaleFactor;
-        ctx.fillStyle = m.ls.highlightColor || "#EF4444";
+        ctx.fillStyle = m.ls.highlightColor || "#EF0000";
         if (isPremium) {
-          ctx.shadowColor = hexToRgba(m.ls.highlightColor || "#EF4444", 0.65);
+          ctx.shadowColor = hexToRgba(m.ls.highlightColor || "#EF0000", 0.6);
           ctx.shadowBlur = 20 * scaleFactor;
         }
-        roundRect(ctx, x - px, y - m.fs * 0.55 - py, it.mw + px * 2, m.fs * 1.1 + py * 2, 10 * scaleFactor);
+        roundRect(ctx, -it.mw / 2 - px, -m.fs * 0.55 - py, it.mw + px * 2, m.fs * 1.1 + py * 2, 8 * scaleFactor);
         ctx.fill();
         ctx.shadowColor = "transparent";
         ctx.fillStyle = "#FFFFFF";
-        ctx.fillText(it.txt, midX, y);
+        ctx.fillText(it.txt, 0, 0);
         ctx.restore();
-        x += it.mw + m.spW;
+        x += it.mw + spreadGap;
         return;
       }
 
       if (tpl.wordMode === "ink-fill") {
-        ctx.fillStyle = isSpoken ? "#111827" : "#9CA3AF";
-        ctx.fillText(it.txt, midX, y);
+        ctx.fillStyle = isSpoken ? "#111827" : "#B0B7C3";
+        ctx.fillText(it.txt, 0, 0);
         ctx.restore();
-        x += it.mw + m.spW;
+        x += it.mw + spreadGap;
         return;
-      }
-
-      if (tpl.wordMode === "dim-unspoken") {
-        ctx.globalAlpha *= isSpoken ? 1 : 0.35;
       }
 
       const highlightNow = tpl.wordMode === "highlight-active" ? isAct || isEmph : isEmph;
       const baseFill = highlightNow ? m.ls.highlightColor : m.ls.textColor;
 
-      // Gamer cyan 3D bevel extrusion
-      if (tpl.specialFx === "extrude-cyan") {
-        const steps = isPremium ? 6 : 3;
-        ctx.fillStyle = "#0E7490";
-        for (let s = steps; s >= 1; s--) {
-          ctx.fillText(it.txt, midX + s * 1.4 * scaleFactor, y + s * 1.5 * scaleFactor);
-        }
-      } else if ((m.ls.shadowOpacity ?? 0.78) > 0.02) {
-        ctx.shadowColor = hexToRgba(m.ls.shadowColor || "#000000", m.ls.shadowOpacity ?? 0.78);
-        ctx.shadowBlur = (m.ls.shadowSoftness ?? 12) * scaleFactor;
-        ctx.shadowOffsetX = 0;
-        ctx.shadowOffsetY = (m.ls.shadowLength ?? 4) * scaleFactor;
-        ctx.fillStyle = baseFill;
-        ctx.fillText(it.txt, midX, y);
+      if (tpl.specialFx === "chromatic-focus") {
+        ctx.fillStyle = "rgba(56,189,248,0.82)";
+        ctx.fillText(it.txt, -2.2 * scaleFactor, 0);
+        ctx.fillStyle = "rgba(244,63,94,0.72)";
+        ctx.fillText(it.txt, 2.2 * scaleFactor, 0);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillText(it.txt, 0, 0);
+        ctx.restore();
+        x += it.mw + spreadGap;
+        return;
       }
 
-      // Outer glow bloom (Premium Mode)
+      if (tpl.specialFx === "extrude-cyan") {
+        const steps = isPremium ? 6 : 3;
+        ctx.fillStyle = "#0A5C66";
+        for (let s = steps; s >= 1; s--) {
+          ctx.fillText(it.txt, s * 1.4 * scaleFactor, s * 1.5 * scaleFactor);
+        }
+      } else if ((m.ls.shadowOpacity ?? 0.9) > 0.02) {
+        ctx.shadowColor = hexToRgba(m.ls.shadowColor || "#000000", m.ls.shadowOpacity ?? 0.9);
+        ctx.shadowBlur = (m.ls.shadowSoftness ?? 16) * scaleFactor;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = (m.ls.shadowLength ?? 6) * scaleFactor;
+        ctx.fillStyle = baseFill;
+        ctx.fillText(it.txt, 0, 0);
+      }
+
       if (isPremium && (m.ls.glowSpread ?? 0) > 1 && m.ls.glowColor) {
         ctx.shadowOffsetX = 0;
         ctx.shadowOffsetY = 0;
         ctx.shadowColor = hexToRgba(
           highlightNow && tpl.wordMode === "highlight-active" ? m.ls.highlightColor : m.ls.glowColor,
-          m.ls.glowOpacity ?? 0.45
+          m.ls.glowOpacity ?? 0.48
         );
-        ctx.shadowBlur = (m.ls.glowSpread ?? 18) * scaleFactor;
+        ctx.shadowBlur = (m.ls.glowSpread ?? 20) * scaleFactor;
         ctx.fillStyle = baseFill;
-        ctx.fillText(it.txt, midX, y);
+        ctx.fillText(it.txt, 0, 0);
       }
 
       ctx.shadowColor = "transparent";
       ctx.shadowBlur = 0;
       ctx.shadowOffsetY = 0;
 
-      // Stroke glass or outline
-      if (tpl.specialFx === "stroke-glass") {
-        ctx.lineWidth = Math.max(1.5, 2.5 * scaleFactor);
-        ctx.strokeStyle = "rgba(255,255,255,0.9)";
-        ctx.strokeText(it.txt, midX, y);
-      } else if (m.ls.strokeWidth) {
+      if (m.ls.strokeWidth) {
         ctx.lineWidth = Math.max(1, m.ls.strokeWidth * scaleFactor);
         ctx.strokeStyle = m.ls.strokeColor || "#000000";
-        ctx.strokeText(it.txt, midX, y);
+        ctx.strokeText(it.txt, 0, 0);
       }
 
-      // Gradient fill or metallic Shine light sweep (Premium Mode)
       if (isPremium && m.ls.gradient) {
-        ctx.fillStyle = makeCanvasGradient(ctx, m.ls.gradient, midX, y, it.mw, m.fs);
+        ctx.fillStyle = makeCanvasGradient(ctx, m.ls.gradient, 0, 0, it.mw, m.fs);
       } else if (isPremium && m.ls.shineEnabled && !m.isTelugu) {
         const sp = (elapsed * 0.85) % 1;
-        const bc = midX + (sp - 0.5) * it.mw * 1.6;
-        const grad = ctx.createLinearGradient(bc - m.fs * 0.5, y - m.fs * 0.5, bc + m.fs * 0.5, y + m.fs * 0.5);
+        const bc = (sp - 0.5) * it.mw * 1.6;
+        const grad = ctx.createLinearGradient(bc - m.fs * 0.5, -m.fs * 0.5, bc + m.fs * 0.5, m.fs * 0.5);
         grad.addColorStop(0, baseFill);
         grad.addColorStop(0.5, "#FFFFFF");
         grad.addColorStop(1, baseFill);
@@ -415,29 +499,31 @@ export function renderSamsaamTemplateOnCanvas(
       } else {
         ctx.fillStyle = baseFill;
       }
-      ctx.fillText(it.txt, midX, y);
+      ctx.fillText(it.txt, 0, 0);
       ctx.restore();
 
-      x += it.mw + m.spW;
+      x += it.mw + spreadGap;
     });
 
-    // Portugal hand-drawn red curved swoosh underline
-    if (tpl.specialFx === "swoosh-red" && rIdx === 1) {
-      const sw = Math.max(120 * scaleFactor, m.rowW * 0.9);
-      const sy = y + m.fs * 0.48;
+    // Portugal delicate white flourish underline
+    if (tpl.specialFx === "swoosh-white" && m.rIdx === rowMetas.length - 1) {
+      const sy = y + m.fs * 0.52;
+      const hw = Math.max(85 * scaleFactor, m.rowW * 0.48);
       ctx.save();
-      ctx.strokeStyle = "#EF4444";
-      ctx.lineWidth = Math.max(3, 5 * scaleFactor);
+      ctx.strokeStyle = "rgba(255,255,255,0.85)";
+      ctx.lineWidth = Math.max(1.5, 2.2 * scaleFactor);
       ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(-sw / 2, sy + 6 * scaleFactor);
-      ctx.quadraticCurveTo(0, sy - 10 * scaleFactor, sw / 2, sy + 8 * scaleFactor);
+      ctx.moveTo(-hw * 0.8, sy);
+      ctx.lineTo(hw * 0.85, sy - 3 * scaleFactor);
+      ctx.lineTo(-hw * 0.45, sy + 7 * scaleFactor);
+      ctx.lineTo(hw * 0.9, sy + 10 * scaleFactor);
       ctx.stroke();
       ctx.restore();
     }
 
     ctx.restore();
-    cursorY += m.lh;
   });
 
   ctx.restore();

@@ -77,7 +77,7 @@ const TemplateCardItem: React.FC<TemplateCardItemProps> = ({
   const [animOpen, setAnimOpen] = useState(true);
   const [fxOpen, setFxOpen] = useState(true);
 
-  const animStyle = styleConfig.animationStyle ?? tpl.defaultAnimationStyle ?? "smooth";
+  const animStyle = styleConfig.animationStyle ?? tpl.defaultAnimationStyle ?? "impact";
   const closeGapOn = styleConfig.closeGap !== false;
   const fxMode = styleConfig.fxMode ?? "premium";
   const speedUi = multiplierToSpeedUi(styleConfig.animationSpeed ?? tpl.defaultAnimationSpeed);
@@ -97,19 +97,32 @@ const TemplateCardItem: React.FC<TemplateCardItemProps> = ({
         <div className="flex items-center justify-between gap-2">
           <span className="text-[13.5px] font-semibold text-white truncate">{tpl.name}</span>
           <div className="flex items-center gap-1.5 shrink-0">
-            {tpl.isNew ? (
+            {!tpl.isProFx && !tpl.isCreatorFx && !(tpl.isNew && tpl.usageLabel === "NEW") && (
+              <span className="bg-[#2A1810] border border-[#EA580C]/35 text-[#FB923C] text-[11px] font-medium px-2 py-0.5 rounded-full inline-flex items-center gap-1 tabular-nums">
+                <Flame className="w-3 h-3" strokeWidth={2} />
+                {tpl.usageLabel}
+              </span>
+            )}
+            {tpl.isBeta && (
+              <span className="border border-[#3B82F6]/60 bg-[#1E3A8A]/35 text-[#93C5FD] text-[9.5px] font-bold px-2 py-0.5 rounded-full">
+                BETA
+              </span>
+            )}
+            {tpl.isNew && (
               <span className="bg-[#1D4ED8] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
                 NEW
               </span>
-            ) : tpl.isProFx ? (
+            )}
+            {tpl.isProFx && (
               <span className="bg-[#2A1F0D] border border-[#F59E0B]/40 text-[#FBBF24] text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
                 <Crown className="w-2.5 h-2.5" strokeWidth={2} />
                 Pro FX
               </span>
-            ) : (
-              <span className="bg-[#2A1810] border border-[#EA580C]/35 text-[#FB923C] text-[11px] font-medium px-2 py-0.5 rounded-full inline-flex items-center gap-1 tabular-nums">
-                <Flame className="w-3 h-3" strokeWidth={2} />
-                {tpl.usageLabel}
+            )}
+            {tpl.isCreatorFx && (
+              <span className="bg-white/[0.06] border border-white/20 text-zinc-200 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+                <Crown className="w-2.5 h-2.5" strokeWidth={2} />
+                Creator
               </span>
             )}
             {selected && (
