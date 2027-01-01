@@ -1,10 +1,21 @@
 import {
+  buildCaptionSegments,
+  resolveTemplateForTime,
+  splitSegmentIntoLines,
+} from "./captionUtils";
+import { isRegisteredCustomFont } from "./customFonts";
+import {
   CRIMSON_HERO_META,
   deriveCrimsonHeroGradient,
   splitCrimsonHeroSlots,
 } from "@/templates/CrimsonHeroTemplate";
+import {
+  getStudioTemplate,
+  isStudioTemplate,
+  mergeLayerStyle,
+} from "@/templates/studio/types";
 import { hasTeluguScript, isTeluguFont } from "./fonts";
-import { StyleConfig, WordItem } from "./types";
+import { LineLayerKey, StyleConfig, WordItem } from "./types";
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -476,11 +487,14 @@ export function drawTemplateCaptionOverlay(
   const activeWords = words.filter((w) => !w.isCut);
   if (!activeWords.length) return;
 
-  const perLine = Math.max(1, Math.min(5, style.wordsPerLine || 3));
-  const lines: WordItem[][] = [];
-  for (let i = 0; i < activeWords.length; i += perLine) {
-    lines.push(activeWords.slice(i, i + perLine));
-  }
+  const hiddenSet = new Set(style.hiddenLineKeys ?? []);
+  const segments = buildCaptionSegments(activeWords, {
+    captionSettings: style.captionSettings,
+    fallbackWordsPerLine: style.wordsPerLine || 3,
+    includeCut: false,
+  }).filter((s) => !hiddenSet.has(s.key));
+  const lines = segments.map((s) => s.words);
+  if (!lines.length) return;
 
   // Strict monotonic line lookup aligned with CaptionComposition.tsx (exact [lineStart, windowEnd))
   if (currentTime < lines[0][0].start) return;
@@ -546,10 +560,130 @@ export function drawTemplateCaptionOverlay(
   const minPx = Math.round(24 * scaleFactor);
   const gapScale = isTelugu ? 1.25 : 1.0;
 
-  const tpl = (style.templateId || "txt1").toLowerCase();
+  const tpl = resolveTemplateForTime(style, currentTime).toLowerCase();
 
   ctx.save();
   ctx.globalAlpha = exitAlpha;
+
+  // =========================================================================
+  // STUDIO MULTI-LINE TEMPLATES (Afterglow, Pure Art, Blueberry, Real Estate, Trendy 2, Transparent)
+  // Full per-line LAYERS overrides, manual line breaks, emphasized words, custom FontFace fonts
+  // =========================================================================
+  if (isStudioTemplate(tpl)) {
+    const stMeta = getStudioTemplate(tpl)!;
+    const rows = splitSegmentIntoLines(line, {
+      maxCharsPerLine: style.captionSettings?.maxCharsPerLine ?? 18,
+      maxLines: style.captionSettings?.maxLines ?? 2,
+    }).filter((r) => r.length > 0);
+    const enterDur = (style.animationStyle === "impact" ? 0.22 : 0.34) / Math.max(0.25, speed);
+    const enterP = easeAEOut(clamp((currentTime - lineStart) / enterDur, 0, 1));
+    const slideOffset = (1 - enterP) * 14 * scaleFactor;
+    ctx.globalAlpha = exitAlpha * Math.max(0.08, enterP);
+
+    const rowMetas = rows.map((rowWords, rIdx) => {
+      const layerKey: LineLayerKey = rIdx === 0 ? "line1" : rIdx === 1 ? "line2" : "line3";
+      const ls = mergeLayerStyle(stMeta, style, layerKey);
+      const rowStr = rowWords.map((w) => (ls.uppercase ? w.text.toUpperCase() : style.textTransform === "lowercase" ? w.text.toLowerCase() : w.text)).join(" ");
+      const rowIsTe = hasTeluguScript(rowStr);
+      const fam = isRegisteredCustomFont(ls.fontFamily)
+        ? `"${ls.fontFamily}", "Noto Sans Telugu", sans-serif`
+        : rowIsTe
+          ? isTeluguFont(ls.fontFamily)
+            ? `"${ls.fontFamily}", "Noto Sans Telugu", sans-serif`
+            : `"Ramabhadra", "Noto Sans Telugu", sans-serif`
+          : `"${ls.fontFamily}", "Plus Jakarta Sans", "Poppins", sans-serif`;
+      const desired = Math.max(18 * scaleFactor, ls.fontSize * scaleFactor * (rowIsTe ? 0.86 : 1));
+      const fs = fitTextSize(
+        ctx,
+        rowStr,
+        desired,
+        width * 0.88,
+        String(ls.fontWeight || 800),
+        Boolean(ls.italic),
+        fam,
+        Math.round(18 * scaleFactor)
+      );
+      const lh = fs * (rowIsTe ? Math.max(1.24, ls.lineHeight ?? 1.24) : ls.lineHeight ?? 1.06);
+      return { rowWords, ls, fam, fs, lh };
+    });
+
+    const totalBlockH = rowMetas.reduce((sum, m) => sum + m.lh, 0);
+    let cursorY = cy + slideOffset - totalBlockH / 2;
+
+    rowMetas.forEach((m) => {
+      const y = cursorY + m.lh / 2;
+      const prefix = m.ls.italic ? "italic " : "";
+      ctx.font = `${prefix}${m.ls.fontWeight || 800} ${m.fs}px ${m.fam}`;
+      if ("letterSpacing" in ctx) {
+        (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing =
+          `${((m.ls.letterSpacing ?? 0) * scaleFactor).toFixed(1)}px`;
+      }
+      const spW = m.fs * 0.24 + (m.ls.wordSpacing ?? 0) * scaleFactor;
+      const items = m.rowWords.map((w) => {
+        const txt = m.ls.uppercase
+          ? w.text.toUpperCase()
+          : style.textTransform === "lowercase"
+            ? w.text.toLowerCase()
+            : w.text;
+        return { w, txt, mw: ctx.measureText(txt).width };
+      });
+      const rowW = items.reduce((sum, it) => sum + it.mw, 0) + spW * Math.max(0, items.length - 1);
+      let x =
+        m.ls.align === "left"
+          ? width * 0.06
+          : m.ls.align === "right"
+            ? width * 0.94 - rowW
+            : cx - rowW / 2;
+
+      items.forEach((it) => {
+        const midX = x + it.mw / 2;
+        const fill = it.w.emphasized ? m.ls.highlightColor : m.ls.textColor;
+        const hasPill =
+          Boolean(m.ls.bgColor && m.ls.bgColor !== "transparent" && (m.ls.bgOpacity ?? 0) > 0.04);
+        if (hasPill) {
+          ctx.save();
+          ctx.globalAlpha *= m.ls.bgOpacity ?? 0.65;
+          ctx.fillStyle = m.ls.bgColor!;
+          drawRoundedRectPath(ctx, x - 10 * scaleFactor, y - m.fs * 0.66, it.mw + 20 * scaleFactor, m.fs * 1.32, 10 * scaleFactor);
+          ctx.fill();
+          ctx.restore();
+        }
+        drawStyledText(ctx, it.txt, midX, y, {
+          font: m.fam,
+          sizePx: m.fs,
+          weight: String(m.ls.fontWeight || 800),
+          italic: Boolean(m.ls.italic),
+          fill,
+          glowColor: m.ls.glowColor,
+          glowBlur: (m.ls.glowSpread ?? 0) * scaleFactor,
+          glowAlpha: m.ls.glowOpacity ?? 0.35,
+          shadowOffsetY: (m.ls.shadowLength ?? 4) * scaleFactor,
+          shadowBlur: (m.ls.shadowSoftness ?? 12) * scaleFactor,
+          shadowAlpha: m.ls.shadowOpacity ?? 0.78,
+          letterSpacingPx: (m.ls.letterSpacing ?? 0) * scaleFactor,
+          shinePhase: m.ls.shineEnabled ? shinePhase : undefined,
+          shineColor: m.ls.shineEnabled ? "#FFFFFF" : undefined,
+          strokeColor: style.strokeWidth > 0 ? style.strokeColor || "#000000" : undefined,
+          strokeWidth: style.strokeWidth > 0 ? style.strokeWidth * 0.9 * scaleFactor : 0,
+        });
+        if (m.ls.underline) {
+          ctx.save();
+          ctx.strokeStyle = fill;
+          ctx.lineWidth = Math.max(2, m.fs * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(x, y + m.fs * 0.44);
+          ctx.lineTo(x + it.mw, y + m.fs * 0.44);
+          ctx.stroke();
+          ctx.restore();
+        }
+        x += it.mw + spW;
+      });
+      cursorY += m.lh;
+    });
+
+    ctx.restore();
+    return;
+  }
 
   // =========================================================================
   // CRIMSON HERO LOCKUP (Sculpted 3D Bevel + Controlled Glow + Slow Smooth Glide)

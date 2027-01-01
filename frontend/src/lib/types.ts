@@ -7,6 +7,9 @@ export interface WordItem {
   isFiller: boolean;
   isCut: boolean;
   cutReason: "filler" | "repeat" | "manual" | string | null;
+  emphasized?: boolean;
+  lineIndex?: number;
+  segmentIndex?: number;
 }
 
 export interface SilenceItem {
@@ -19,6 +22,90 @@ export interface SilenceItem {
 export type AspectRatio = "9:16" | "4:5" | "1:1" | "16:9" | "original";
 export type ExportResolution = "1080p" | "2k" | "4k";
 export type ScriptMode = "original" | "romanized" | "translated";
+export type CaptionLayerKey = "all" | "line1" | "line2" | "line3";
+export type LineLayerKey = "line1" | "line2" | "line3";
+export type AnimationStyleMode = "smooth" | "impact";
+export type TextAlignMode = "left" | "center" | "right";
+
+export interface LayerStyleOverride {
+  fontFamily?: string;
+  fontWeight?: number;
+  fontSize?: number;
+  textColor?: string;
+  highlightColor?: string;
+  bgColor?: string;
+  bgOpacity?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  uppercase?: boolean;
+  align?: TextAlignMode;
+  lineHeight?: number;
+  wordSpacing?: number;
+  letterSpacing?: number;
+  glowColor?: string;
+  glowOpacity?: number;
+  glowSpread?: number;
+  shadowColor?: string;
+  shadowLength?: number;
+  shadowSoftness?: number;
+  shadowOpacity?: number;
+  shineEnabled?: boolean;
+  shineIntensity?: number;
+}
+
+export interface TemplateRangeItem {
+  id: string;
+  templateId: string;
+  start: number;
+  end: number;
+}
+
+export interface CaptionSettingsConfig {
+  wordsPerCaption: number;
+  maxCharsPerLine: number;
+  maxLines: number;
+  autoEmphasize: boolean;
+  closeGaps: boolean;
+}
+
+export const DEFAULT_CAPTION_SETTINGS: CaptionSettingsConfig = {
+  wordsPerCaption: 8,
+  maxCharsPerLine: 18,
+  maxLines: 2,
+  autoEmphasize: true,
+  closeGaps: true,
+};
+
+export interface SfxClipItem {
+  id: string;
+  track: 1 | 2;
+  soundId: string;
+  name: string;
+  category: string;
+  start: number;
+  duration: number;
+  volume: number;
+  color: string;
+}
+
+export interface AudioEffectsConfig {
+  faceLock?: boolean;
+  audioClean?: boolean;
+  denoise?: boolean;
+  dereverb?: boolean;
+  enhanceSpeech?: boolean;
+  deesser?: boolean;
+  dehum?: boolean;
+  loudness?: boolean;
+}
+
+export interface SavedStylePreset {
+  id: string;
+  name: string;
+  createdAt: number;
+  styleConfig: Partial<StyleConfig>;
+}
 
 export interface MediaTransform {
   scale: number;
@@ -71,6 +158,35 @@ export interface StyleConfig {
   intensity?: number;
   glowIntensity?: number;
   mediaTransform?: MediaTransform;
+  // Phase 1 Pro Studio extensions (all optional for full backward compatibility)
+  layers?: Partial<Record<LineLayerKey, LayerStyleOverride>>;
+  animationStyle?: AnimationStyleMode;
+  lineAnimationId?: string;
+  wordAnimationId?: string;
+  fontWeight?: number;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  align?: TextAlignMode;
+  lineHeight?: number;
+  wordSpacing?: number;
+  letterSpacing?: number;
+  glowColor?: string;
+  glowOpacity?: number;
+  glowSpread?: number;
+  shadowColor?: string;
+  shadowLength?: number;
+  shadowSoftness?: number;
+  shadowOpacity?: number;
+  shineEnabled?: boolean;
+  shineIntensity?: number;
+  wordMotion?: number;
+  templateRanges?: TemplateRangeItem[];
+  captionSettings?: CaptionSettingsConfig;
+  hiddenLineKeys?: string[];
+  importantLineKeys?: string[];
+  sfxClips?: SfxClipItem[];
+  audioEffects?: AudioEffectsConfig;
 }
 
 export interface ProjectData {

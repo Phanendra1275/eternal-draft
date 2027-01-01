@@ -1,18 +1,23 @@
 import { ArrayBufferTarget, Muxer } from "mp4-muxer";
+import { hydrateCustomFonts } from "./customFonts";
+import { isNativeApp, nativeSaveAndShareText } from "./native";
 import { drawTemplateCaptionOverlay } from "./templateCanvasRenderer";
 import { AspectRatio, ExportResolution, SilenceItem, StyleConfig, WordItem } from "./types";
 
 async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
   if (typeof document === "undefined" || !document.fonts) return;
+  await hydrateCustomFonts().catch(() => {});
   const families = new Set<string>([
     "Anton",
     "Archivo Black",
+    "Baloo 2",
     "Bebas Neue",
     "Caveat",
     "Fredoka",
     "Great Vibes",
     "Alex Brush",
     "Inter",
+    "Kanit",
     "Lato",
     "Montserrat",
     "Oswald",
@@ -22,6 +27,7 @@ async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
     "Plus Jakarta Sans",
     "Poppins",
     "Syne",
+    "Urbanist",
     "Yellowtail",
     "Noto Sans Telugu",
     "Anek Telugu",
@@ -29,6 +35,9 @@ async function preloadTemplateFonts(style: StyleConfig): Promise<void> {
     "Tiro Telugu",
   ]);
   if (style.fontFamily) families.add(style.fontFamily);
+  if (style.layers?.line1?.fontFamily) families.add(style.layers.line1.fontFamily);
+  if (style.layers?.line2?.fontFamily) families.add(style.layers.line2.fontFamily);
+  if (style.layers?.line3?.fontFamily) families.add(style.layers.line3.fontFamily);
   await Promise.allSettled(
     Array.from(families).map((f) =>
       Promise.race([
@@ -238,6 +247,12 @@ export function downloadTextFile(
   filename: string,
   mime = "text/plain;charset=utf-8"
 ): void {
+  if (isNativeApp()) {
+    nativeSaveAndShareText(content, filename).catch((err) => {
+      console.error("[downloadTextFile] native share failed:", err);
+    });
+    return;
+  }
   const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

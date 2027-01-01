@@ -2,6 +2,7 @@
 
 import React, { useMemo } from "react";
 import { AbsoluteFill, Audio, OffthreadVideo, useCurrentFrame, useVideoConfig } from "remotion";
+import { buildCaptionSegments, resolveTemplateForTime } from "@/lib/captionUtils";
 import { hasTeluguScript } from "@/lib/fonts";
 import { StyleConfig, WordItem } from "@/lib/types";
 import {
@@ -16,6 +17,8 @@ import { FluxoRenderer } from "@/templates/fluxo/FluxoRenderer";
 import { isFluxoTemplate } from "@/templates/fluxo/types";
 import { PromoRenderer } from "@/templates/promo/PromoRenderer";
 import { isPromoTemplate } from "@/templates/promo/types";
+import { StudioMultiLineTemplate } from "@/templates/studio/StudioMultiLineTemplate";
+import { isStudioTemplate } from "@/templates/studio/types";
 import { TxtfxRenderer } from "@/templates/txtfx/TxtfxRenderer";
 import { isTxtfxTemplate } from "@/templates/txtfx/types";
 
@@ -66,15 +69,16 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
 
   const activeWords = useMemo(() => words.filter((w) => !w.isCut), [words]);
 
-  // Group words into lines of `wordsPerLine`
+  // Group words into caption segments respecting explicit segmentIndex, captionSettings, and hiddenLineKeys
   const lines = useMemo(() => {
-    const n = Math.max(1, Math.min(5, styleConfig.wordsPerLine || 3));
-    const grouped: WordItem[][] = [];
-    for (let i = 0; i < activeWords.length; i += n) {
-      grouped.push(activeWords.slice(i, i + n));
-    }
-    return grouped;
-  }, [activeWords, styleConfig.wordsPerLine]);
+    const hiddenSet = new Set(styleConfig.hiddenLineKeys ?? []);
+    const segments = buildCaptionSegments(activeWords, {
+      captionSettings: styleConfig.captionSettings,
+      fallbackWordsPerLine: styleConfig.wordsPerLine || 3,
+      includeCut: false,
+    });
+    return segments.filter((s) => !hiddenSet.has(s.key)).map((s) => s.words);
+  }, [activeWords, styleConfig.captionSettings, styleConfig.wordsPerLine, styleConfig.hiddenLineKeys]);
 
   // Strict monotonic line lookup aligned with speech timestamps:
   // - Hide captions during silent intros (except static frame 0 preview in editor)
@@ -119,8 +123,9 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
     [currentLine, currentTime]
   );
 
-  const activeTemplateId = isTxtfxTemplate(styleConfig.templateId)
-    ? styleConfig.templateId
+  const resolvedTemplateId = resolveTemplateForTime(styleConfig, currentTime);
+  const activeTemplateId = isTxtfxTemplate(resolvedTemplateId)
+    ? resolvedTemplateId
     : "txt1";
   const scaleFactor = width / 1080;
   const scaledFontSize = Math.round((styleConfig.fontSize || 48) * scaleFactor);
@@ -147,7 +152,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
         overflow: "hidden",
       }}
     >
-      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Alex+Brush&family=Anton&family=Archivo+Black&family=Baloo+2:wght@500;600;700;800&family=Bebas+Neue&family=Caveat:wght@600;700&family=Cinzel:wght@600;700;800;900&family=Fredoka:wght@600;700&family=Great+Vibes&family=Hind:wght@600;700&family=Inter:ital,wght@0,500;0,700;0,800;0,900;1,700;1,800;1,900&family=Kanit:wght@600;700;800;900&family=Lato:ital,wght@0,700;0,900;1,700;1,900&family=Montserrat:ital,wght@0,800;0,900;1,900&family=Oswald:wght@500;600;700&family=Pacifico&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,700;0,900;1,700;1,900&family=Plus+Jakarta+Sans:ital,wght@0,500;0,600;0,700;0,800;1,500;1,600;1,700;1,800&family=Poppins:wght@500;600;700;800;900&family=Space+Grotesk:wght@500;600;700&family=Syne:wght@600;700;800&family=Urbanist:wght@500;600;700;800;900&family=Yellowtail&family=Noto+Sans+Telugu:wght@400;500;600;700;800;900&family=Anek+Telugu:wght@400;600;700;800&family=Mandali&family=Ramabhadra&family=NTR&family=Tenali+Ramakrishna&family=Hind+Guntur:wght@400;600;700&family=Chathura:wght@400;700;800&family=Noto+Serif+Telugu:wght@400;600;700;900&family=Tiro+Telugu&family=Suranna&family=Peddana&family=Gidugu&family=Ramaraja&family=Timmana&family=Sree+Krushnadevaraya&family=Gurajada&family=Lakki+Reddy&family=Mallanna&family=Dhurjati&family=Ravi+Prakash&family=Suravaram&family=Ponnala&family=Akaya+Telivigala&family=Sirivennela&display=swap');`}</style>
       {!exportOverlayOnly && !videoHidden && mediaType === "video" && mediaUrl ? (
         <div
           style={{
@@ -201,7 +206,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
         </>
       ) : null}
 
-      {/* Word-timed animated caption overlay — 10 Pro Hook + 20 Signature + 22 TXTFX templates */}
+      {/* Word-timed animated caption overlay — 6 Studio Multi-Line + Crimson Hero + Motion Orbit + 10 Pro Hook + 20 Signature + 22 TXTFX templates */}
       {currentLine ? (
         <div
           style={{
@@ -212,7 +217,17 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             paddingBottom: hasTeluguScript(currentLine.map((w) => w.text).join(" ")) ? Math.round(10 * scaleFactor) : 0,
           }}
         >
-        {isCrimsonHeroTemplate(styleConfig.templateId) ? (
+        {isStudioTemplate(resolvedTemplateId) ? (
+          <StudioMultiLineTemplate
+            templateId={resolvedTemplateId}
+            line={currentLine}
+            styleConfig={styleConfig}
+            scaledFontSize={scaledFontSize}
+            activeWordIndex={activeWordIndex}
+            windowEnd={currentWindowEnd}
+            isStaticPreview={isStaticPreview}
+          />
+        ) : isCrimsonHeroTemplate(resolvedTemplateId) ? (
           <CrimsonHeroTemplate
             line={currentLine}
             styleConfig={styleConfig}
@@ -220,7 +235,7 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             windowEnd={currentWindowEnd}
             isStaticPreview={isStaticPreview}
           />
-        ) : isMotionOrbitTemplate(styleConfig.templateId) ? (
+        ) : isMotionOrbitTemplate(resolvedTemplateId) ? (
           <MotionOrbitTemplate
             line={currentLine}
             groupIndex={currentGroupIndex}
@@ -229,9 +244,9 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             windowEnd={currentWindowEnd}
             isStaticPreview={isStaticPreview}
           />
-        ) : isPromoTemplate(styleConfig.templateId) ? (
+        ) : isPromoTemplate(resolvedTemplateId) ? (
           <PromoRenderer
-            templateId={styleConfig.templateId}
+            templateId={resolvedTemplateId}
             line={currentLine}
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}
@@ -239,9 +254,9 @@ export const CaptionComposition: React.FC<CaptionCompositionProps> = ({
             windowEnd={currentWindowEnd}
             isStaticPreview={isStaticPreview}
           />
-        ) : isFluxoTemplate(styleConfig.templateId) ? (
+        ) : isFluxoTemplate(resolvedTemplateId) ? (
           <FluxoRenderer
-            templateId={styleConfig.templateId}
+            templateId={resolvedTemplateId}
             line={currentLine}
             styleConfig={styleConfig}
             scaledFontSize={scaledFontSize}

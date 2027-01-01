@@ -45,6 +45,8 @@ import {
 import { StudioInspector } from "@/components/editor/StudioInspector";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { CAPTION_LANGUAGE_OPTIONS, TARGET_TRANSLATION_LANGUAGES } from "@/lib/languages";
+import { isNativeApp, triggerHaptic } from "@/lib/native";
+import { registerBackHandler } from "@/lib/backHandler";
 import {
   AspectRatio,
   ExportResolution,
@@ -86,6 +88,7 @@ interface MobileStudioWorkspaceProps {
   canUndo: boolean;
   canRedo: boolean;
   exportResolution: ExportResolution;
+  saveStatus?: "idle" | "saving" | "saved" | "offline";
   mediaTransform: MediaTransform;
   totalSavedSec: number;
   scriptDraft: ScriptMode;
@@ -134,6 +137,10 @@ function fmtTC(sec: number): string {
 }
 
 function haptic(ms = 8) {
+  if (isNativeApp()) {
+    void triggerHaptic(ms >= 10 ? "medium" : "light");
+    return;
+  }
   try {
     if (
       typeof navigator !== "undefined" &&
@@ -171,6 +178,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
   canUndo,
   canRedo,
   exportResolution,
+  saveStatus = "idle",
   mediaTransform,
   totalSavedSec,
   scriptDraft,
@@ -234,6 +242,29 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
   const [selectedVideoClip, setSelectedVideoClip] = useState(false);
   const [inlineEditWord, setInlineEditWord] = useState<WordItem | null>(null);
   const [inlineDraft, setInlineDraft] = useState("");
+  const [confirmNewMedia, setConfirmNewMedia] = useState(false);
+
+  // Android back button closes inline edit -> confirmation -> bottom sheet first
+  useEffect(() => {
+    if (inlineEditWord) {
+      return registerBackHandler(() => {
+        setInlineEditWord(null);
+        return true;
+      });
+    }
+    if (confirmNewMedia) {
+      return registerBackHandler(() => {
+        setConfirmNewMedia(false);
+        return true;
+      });
+    }
+    if (activeSheet) {
+      return registerBackHandler(() => {
+        setActiveSheet(null);
+        return true;
+      });
+    }
+  }, [inlineEditWord, confirmNewMedia, activeSheet]);
   const [filmstripFrames, setFilmstripFrames] = useState<string[]>([]);
   const [filmstripLoading, setFilmstripLoading] = useState(false);
   const [audioPeaks, setAudioPeaks] = useState<number[] | null>(null);
@@ -600,9 +631,37 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
           >
             <ChevronLeft className="w-5 h-5" />
           </Link>
-          <span className="text-[13px] font-semibold text-slate-900 dark:text-white truncate max-w-[96px] sm:max-w-[140px]">
-            {project.title}
-          </span>
+          <div className="flex flex-col min-w-0">
+            <span className="text-[13px] font-semibold text-slate-900 dark:text-white truncate max-w-[96px] sm:max-w-[140px] leading-tight">
+              {project.title}
+            </span>
+            {saveStatus !== "idle" && (
+              <span
+                className={`text-[9px] font-mono leading-none flex items-center gap-1 mt-0.5 ${
+                  saveStatus === "saving"
+                    ? "text-[#0369A1] dark:text-[#87D2FA]"
+                    : saveStatus === "offline"
+                      ? "text-amber-700 dark:text-amber-300"
+                      : "text-emerald-700 dark:text-emerald-300"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    saveStatus === "saving"
+                      ? "bg-[#0284C7] dark:bg-[#49B0EA] animate-pulse"
+                      : saveStatus === "offline"
+                        ? "bg-amber-500 dark:bg-amber-400"
+                        : "bg-emerald-500 dark:bg-emerald-400"
+                  }`}
+                />
+                {saveStatus === "saving"
+                  ? "Saving"
+                  : saveStatus === "offline"
+                    ? "On device"
+                    : "Saved"}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -1392,12 +1451,14 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                           key={w.id}
                           type="button"
                           onClick={() => {
-                            onSeek(w.start);
-                            onSelectWords([w.id]);
-                          }}
-                          onDoubleClick={() => {
-                            setInlineEditWord(w);
-                            setInlineDraft(w.text);
+                            if (selectedWordIds.includes(w.id)) {
+                              setInlineEditWord(w);
+                              setInlineDraft(w.text);
+                              haptic(6);
+                            } else {
+                              onSeek(w.start);
+                              onSelectWords([w.id]);
+                            }
                           }}
                           className={`px-2 py-1 rounded-lg text-xs ${
                             w.isCut
@@ -1521,7 +1582,7 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
                     </div>
                     <button
                       type="button"
-                      onClick={onOpenUpload}
+                      onClick={() => setConfirmNewMedia(true)}
                       className="rounded-xl border border-dashed border-slate-300 dark:border-white/20 bg-slate-50 dark:bg-[#10141B] flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-zinc-400"
                     >
                       <Plus className="w-4 h-4" />
@@ -1616,6 +1677,44 @@ export const MobileStudioWorkspace: React.FC<MobileStudioWorkspaceProps> = ({
       </nav>
 
       {/* Inline Caption Typo Editor Sheet */}
+      {confirmNewMedia && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setConfirmNewMedia(false)}
+        >
+          <div
+            className="w-full max-w-sm rounded-[26px] border border-slate-200 dark:border-white/15 bg-white dark:bg-[#11151C] p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Start a new project?</h3>
+              <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed">
+                Your current edits are saved on this device. Continue to pick a new video or audio?
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmNewMedia(false)}
+                className="h-10 rounded-full border border-slate-300 dark:border-white/15 text-xs font-semibold text-slate-700 dark:text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmNewMedia(false);
+                  onOpenUpload();
+                }}
+                className="h-10 rounded-full bg-[#0369A1] text-white dark:bg-[#49B0EA] dark:text-[#05080F] text-xs font-bold"
+              >
+                New Project
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {inlineEditWord && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/75 backdrop-blur-sm flex items-end p-3 pb-[calc(12px+env(safe-area-inset-bottom))]"
