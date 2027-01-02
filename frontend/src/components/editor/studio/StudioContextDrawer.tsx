@@ -343,10 +343,10 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
           </div>
         </div>
 
-        {/* Folder Grid (Authentic macOS Folder-Tab Silhouette) or Drill-Down List */}
-        <div className="flex-1 min-h-0 overflow-y-auto p-2.5">
+        {/* Folder Grid (3D macOS Hover Pop-Up with 3 Fanned Sound-Wave Cards) or Drill-Down List */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-4 pb-3">
           {!showList ? (
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-4">
               {SFX_FOLDERS.map((folder) => {
                 const count =
                   folder.id === "favourites"
@@ -357,35 +357,89 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                     key={folder.id}
                     type="button"
                     onClick={() => setOpenFolderId(folder.id)}
-                    className="group flex flex-col items-start text-left transition-all hover:brightness-110 active:scale-[0.98]"
+                    className="group relative z-0 hover:z-30 focus-visible:z-30 flex flex-col items-start text-left pt-2.5 transition-transform duration-200 active:scale-[0.97] overflow-visible focus:outline-none"
+                    style={{ perspective: "520px" }}
                   >
-                    {/* Raised Top-Left 3D macOS Folder Tab Lip */}
+                    {/* Raised Top-Left 3D Tab Lip (Darker Back Shell) */}
                     <div
                       style={{
-                        backgroundColor: folder.tabColor,
-                        boxShadow: "inset 0 1px 0 rgba(255,255,255,0.45)",
+                        background: folder.gradient,
+                        filter: "brightness(0.76) saturate(1.12)",
                       }}
-                      className="w-[46%] h-2.5 rounded-t-lg relative z-0"
+                      className="absolute top-0 left-2 w-[40%] h-4 rounded-t-lg transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5"
                     />
-                    {/* Glossy 3D Folder Body with Inner Specular Sheen & Depth */}
+
+                    {/* Folder Inner Back Shell (visible inside cavity when front flap opens) */}
+                    <div
+                      style={{
+                        background: folder.gradient,
+                        filter: "brightness(0.72) saturate(1.15)",
+                      }}
+                      className="absolute inset-x-0 top-2.5 bottom-0 rounded-2xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:top-2 shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
+                    />
+
+                    {/* 3 Fanned Mini Sound-Wave Cards Popping Out On Hover */}
+                    <div className="pointer-events-none absolute inset-x-0 top-2.5 flex items-end justify-center h-[58px] overflow-visible z-10">
+                      {/* Left Card (Dark Obsidian Slate) */}
+                      <div
+                        className="absolute bottom-1 left-[7%] w-[39%] h-[50px] rounded-md border border-white/75 bg-[#121624] shadow-[0_6px_14px_rgba(0,0,0,0.5)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-4 scale-90 rotate-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100 group-hover:-rotate-[12deg]"
+                      >
+                        {[24, 48, 30, 56, 40, 32, 22].map((h, i) => (
+                          <span
+                            key={i}
+                            style={{ height: `${h}%` }}
+                            className="w-[2px] rounded-full bg-white/85"
+                          />
+                        ))}
+                      </div>
+
+                      {/* Right Card (Deep Vivid Purple) */}
+                      <div
+                        className="absolute bottom-1 right-[7%] w-[39%] h-[50px] rounded-md border border-white/75 bg-[#4C1D95] shadow-[0_6px_14px_rgba(0,0,0,0.5)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-4 scale-90 rotate-0 transition-all duration-300 delay-[40ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100 group-hover:rotate-[13deg]"
+                      >
+                        {[22, 68, 42, 78, 30, 46, 20].map((h, i) => (
+                          <span
+                            key={i}
+                            style={{ height: `${h}%` }}
+                            className="w-[2px] rounded-full bg-white/90"
+                          />
+                        ))}
+                      </div>
+
+                      {/* Center Card (Royal Blue) */}
+                      <div
+                        className="relative z-10 w-[41%] h-[52px] mb-1 rounded-md border border-white/85 bg-[#1E3A8A] shadow-[0_8px_18px_rgba(0,0,0,0.55)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-5 scale-90 transition-all duration-300 delay-[20ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100"
+                      >
+                        {[72, 86, 22, 42, 26, 30, 26, 22].map((h, i) => (
+                          <span
+                            key={i}
+                            style={{ height: `${h}%` }}
+                            className="w-[2px] rounded-full bg-white/95"
+                          />
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Glossy 3D Front Folder Flap (Tilts Open Forward on Hover!) */}
                     <div
                       style={{
                         background: folder.gradient,
                         color: folder.textColor,
+                        transformOrigin: "bottom center",
                         boxShadow:
-                          "inset 0 1px 0 rgba(255,255,255,0.38), inset 0 -6px 14px rgba(0,0,0,0.18), 0 8px 18px rgba(0,0,0,0.42)",
+                          "inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -6px 14px rgba(0,0,0,0.16), 0 8px 18px rgba(0,0,0,0.38)",
                       }}
-                      className="w-full h-[78px] rounded-xl rounded-tl-none p-3 flex flex-col justify-end relative overflow-hidden"
+                      className="relative z-20 w-full h-[76px] rounded-2xl p-3 flex flex-col justify-end overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-hover:[transform:rotateX(-24deg)_translateY(3px)]"
                     >
                       {/* Subtle curved top glass highlight */}
                       <div
-                        className="absolute inset-x-0 top-0 h-8 pointer-events-none"
+                        className="absolute inset-x-0 top-0 h-9 pointer-events-none"
                         style={{
                           background:
-                            "linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 100%)",
+                            "linear-gradient(155deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 62%)",
                         }}
                       />
-                      <div className="relative z-10 text-[12px] font-bold leading-tight truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]">
+                      <div className="relative z-10 text-[12px] font-bold leading-tight truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.16)]">
                         {folder.name}
                       </div>
                       <div className="relative z-10 text-[9.5px] opacity-85 font-medium mt-0.5">
