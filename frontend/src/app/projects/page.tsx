@@ -108,7 +108,7 @@ const UsageRing: React.FC<{
             cy="15"
             r={r}
             fill="none"
-            stroke="rgba(255,255,255,0.1)"
+            className="stroke-slate-200/90 dark:stroke-white/10"
             strokeWidth="2.2"
           />
           <circle
@@ -355,9 +355,9 @@ export default function ProjectsPage() {
   const storagePct = Math.min(100, (totalSec / 3600) * 100);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#0B0C10] text-slate-900 dark:text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-[#F5F7FB] dark:bg-[#0B0C10] text-slate-900 dark:text-zinc-100 flex flex-col">
       {/* Top Floating Pill Navigation Bar (Exact Reference Geometry) */}
-      <header className="sticky top-0 z-40 h-16 bg-[#F4F6F9]/85 dark:bg-[#0B0C10]/88 backdrop-blur-xl px-4 sm:px-7 flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 h-16 bg-[#F5F7FB]/88 dark:bg-[#0B0C10]/88 backdrop-blur-xl px-4 sm:px-7 flex items-center justify-between gap-4">
         {/* Left Brand */}
         <Link href="/" className="flex items-center gap-2 shrink-0">
           <img
@@ -370,10 +370,10 @@ export default function ProjectsPage() {
           </span>
         </Link>
 
-        {/* Center Floating Capsule Nav */}
+        {/* Center Floating Capsule Nav (soft icy blue tint in light mode matching reference) */}
         <nav
           aria-label="Workspace navigation"
-          className="hidden lg:flex items-center gap-0.5 rounded-full border border-slate-200 dark:border-white/[0.08] bg-white/90 dark:bg-[#12141C]/92 px-1.5 py-1.5 shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+          className="hidden lg:flex items-center gap-0.5 rounded-full border border-blue-200/65 dark:border-white/[0.08] bg-[#E8F0FE]/92 dark:bg-[#12141C]/92 px-1.5 py-1.5 shadow-[0_6px_22px_rgba(37,99,235,0.08)] dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
         >
           <Link
             href="/projects"
@@ -507,7 +507,7 @@ export default function ProjectsPage() {
       {/* Left-Edge Docked Vertical USAGE Rail (Exact Reference Element) */}
       <aside
         aria-label="Usage metrics"
-        className="hidden xl:flex fixed left-0 top-[44%] -translate-y-1/2 z-30 flex-col items-center gap-3.5 rounded-r-2xl border border-l-0 border-slate-200 dark:border-white/[0.08] bg-white/92 dark:bg-[#11131A]/95 backdrop-blur-md py-3.5 px-2 shadow-sm dark:shadow-[4px_0_24px_rgba(0,0,0,0.45)]"
+        className="hidden xl:flex fixed left-0 top-[44%] -translate-y-1/2 z-30 flex-col items-center gap-3.5 rounded-r-2xl border border-l-0 border-slate-200/90 dark:border-white/[0.08] bg-white/95 dark:bg-[#11131A]/95 backdrop-blur-md py-3.5 px-2 shadow-[4px_0_24px_rgba(15,23,42,0.06)] dark:shadow-[4px_0_24px_rgba(0,0,0,0.45)]"
       >
         <span className="text-[8.5px] font-semibold tracking-[0.14em] text-slate-500 dark:text-zinc-400 uppercase">
           USAGE
@@ -643,10 +643,10 @@ export default function ProjectsPage() {
           className={`w-full h-[218px] rounded-[16px] border border-dashed flex flex-col items-center justify-center text-center gap-2 px-6 cursor-pointer transition ${
             dragOver
               ? "border-[#3B82F6] bg-[#2563EB]/10"
-              : "border-slate-300 dark:border-white/[0.15] hover:border-[#3B82F6]/65 bg-white dark:bg-[#101218] hover:bg-slate-50 dark:hover:bg-[#131722]"
+              : "border-slate-300/90 dark:border-white/[0.15] hover:border-[#3B82F6]/65 bg-white/70 dark:bg-[#101218] hover:bg-white dark:hover:bg-[#131722]"
           }`}
         >
-          <div className="w-10 h-10 rounded-full bg-blue-500/12 dark:bg-[#162749] border border-blue-500/25 dark:border-[#3B82F6]/30 text-[#2563EB] dark:text-[#3B82F6] flex items-center justify-center mb-1">
+          <div className="w-10 h-10 rounded-full bg-blue-100/80 dark:bg-[#162749] border border-blue-200/90 dark:border-[#3B82F6]/30 text-[#2563EB] dark:text-[#3B82F6] flex items-center justify-center mb-1">
             <Upload className="w-[18px] h-[18px]" strokeWidth={1.85} />
           </div>
           <h1 className="text-[14.5px] font-semibold text-slate-900 dark:text-white tracking-[-0.01em]">
@@ -663,55 +663,51 @@ export default function ProjectsPage() {
           </p>
         </div>
 
-        {/* 2-Column Gradient Shortcut Cards (Tutorial + Creator Program) */}
+        {/* 2-Column Gradient Shortcut Cards (Pastel in Light Mode, Rich Obsidian Glow in Dark Mode) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             type="button"
             onClick={() => setTutorialOpen(true)}
-            style={{
-              background:
-                "linear-gradient(108deg, rgba(16,185,129,0.22) 0%, rgba(16,185,129,0.06) 48%, rgba(17,19,25,0.96) 100%)",
-            }}
-            className="w-full rounded-[14px] border border-emerald-500/25 hover:border-emerald-400/45 px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group"
+            className="w-full rounded-[14px] border border-emerald-200/85 hover:border-emerald-300 dark:border-emerald-500/25 dark:hover:border-emerald-400/45 bg-[linear-gradient(108deg,rgba(16,185,129,0.20)_0%,rgba(209,250,229,0.48)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(16,185,129,0.22)_0%,rgba(16,185,129,0.06)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group shadow-[0_2px_10px_rgba(16,185,129,0.06)] dark:shadow-none"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.4)]">
+              <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.35)]">
                 <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.85} />
               </span>
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-white truncate">Tutorial</div>
-                <div className="text-[11.5px] text-emerald-100/65 truncate">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+                  Tutorial
+                </div>
+                <div className="text-[11.5px] text-emerald-900/65 dark:text-emerald-100/65 truncate">
                   How to use Eternal Draft
                 </div>
               </div>
             </div>
             <ChevronRight
-              className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
+              className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:text-zinc-400 dark:group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
               strokeWidth={1.85}
             />
           </button>
 
           <Link
             href="/creators"
-            style={{
-              background:
-                "linear-gradient(108deg, rgba(139,92,246,0.24) 0%, rgba(139,92,246,0.06) 48%, rgba(17,19,25,0.96) 100%)",
-            }}
-            className="w-full rounded-[14px] border border-violet-500/25 hover:border-violet-400/45 px-4 py-3.5 flex items-center justify-between gap-3 text-left transition group"
+            className="w-full rounded-[14px] border border-violet-200/85 hover:border-violet-300 dark:border-violet-500/25 dark:hover:border-violet-400/45 bg-[linear-gradient(108deg,rgba(139,92,246,0.18)_0%,rgba(237,233,254,0.52)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(139,92,246,0.24)_0%,rgba(139,92,246,0.06)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition group shadow-[0_2px_10px_rgba(139,92,246,0.06)] dark:shadow-none"
           >
             <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.4)]">
+              <span className="w-9 h-9 rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.35)]">
                 <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.85} />
               </span>
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-white truncate">Creator Program</div>
-                <div className="text-[11.5px] text-violet-100/65 truncate">
+                <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
+                  Creator Program
+                </div>
+                <div className="text-[11.5px] text-violet-900/65 dark:text-violet-100/65 truncate">
                   47 Pro templates &amp; Telugu caption workflows
                 </div>
               </div>
             </div>
             <ChevronRight
-              className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
+              className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:text-zinc-400 dark:group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
               strokeWidth={1.85}
             />
           </Link>
@@ -934,7 +930,7 @@ export default function ProjectsPage() {
               <button
                 type="button"
                 onClick={() => setTutorialOpen(false)}
-                className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 flex items-center justify-center cursor-pointer"
+                className="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5 flex items-center justify-center cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
