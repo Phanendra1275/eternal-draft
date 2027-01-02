@@ -113,18 +113,24 @@ const ContinuousWaveformSvg: React.FC<{ bars: number[] }> = ({ bars }) => {
   const w = 1000;
   const h = 100;
   const mid = 50;
-  let d = `M 0 ${mid} `;
+  let dOuter = `M 0 ${mid} `;
+  let dCore = `M 0 ${mid} `;
   for (let i = 0; i < n; i++) {
     const x = (i / (n - 1)) * w;
-    const amp = Math.max(4, Math.min(48, (bars[i] / 100) * 46));
-    d += `L ${x.toFixed(1)} ${(mid - amp).toFixed(1)} `;
+    const amp = Math.max(5, Math.min(48, (bars[i] / 100) * 46));
+    const core = Math.max(2.5, amp * 0.56);
+    dOuter += `L ${x.toFixed(1)} ${(mid - amp).toFixed(1)} `;
+    dCore += `L ${x.toFixed(1)} ${(mid - core).toFixed(1)} `;
   }
   for (let i = n - 1; i >= 0; i--) {
     const x = (i / (n - 1)) * w;
-    const amp = Math.max(4, Math.min(48, (bars[i] / 100) * 46));
-    d += `L ${x.toFixed(1)} ${(mid + amp).toFixed(1)} `;
+    const amp = Math.max(5, Math.min(48, (bars[i] / 100) * 46));
+    const core = Math.max(2.5, amp * 0.56);
+    dOuter += `L ${x.toFixed(1)} ${(mid + amp).toFixed(1)} `;
+    dCore += `L ${x.toFixed(1)} ${(mid + core).toFixed(1)} `;
   }
-  d += "Z";
+  dOuter += "Z";
+  dCore += "Z";
   return (
     <svg
       viewBox={`0 0 ${w} ${h}`}
@@ -132,8 +138,8 @@ const ContinuousWaveformSvg: React.FC<{ bars: number[] }> = ({ bars }) => {
       className="w-full h-full block pointer-events-none"
       aria-hidden="true"
     >
-      <path d={d} fill="#D8F3DC" fillOpacity="0.92" />
-      <path d={d} fill="none" stroke="#FFFFFF" strokeOpacity="0.35" strokeWidth="0.8" />
+      <path d={dOuter} fill="#4ADE80" fillOpacity="0.88" />
+      <path d={dCore} fill="#FFFFFF" fillOpacity="0.94" />
     </svg>
   );
 };
@@ -909,8 +915,8 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
               </div>
             </div>
 
-            {/* Track 4: Audio 1 (Continuous Solid Mirrored Waveform Silhouette matching reference 1:1) */}
-            <div onPointerDown={startScrub} className="h-[30px] relative rounded-[4px] bg-[#3DA370]/90 border border-[#52C088]/50 cursor-pointer overflow-hidden">
+            {/* Track 4: Audio 1 (Deep Forest Emerald + Dual-Layer Mint & Crisp White Mirrored Waveform) */}
+            <div onPointerDown={startScrub} className="h-[30px] relative rounded-[4px] bg-[#0B3527] border border-[#22C55E]/35 cursor-pointer overflow-hidden">
               <ContinuousWaveformSvg bars={waveformBars} />
               <span className="absolute left-1.5 top-1/2 -translate-y-1/2 z-20 px-1.5 py-[2px] rounded bg-black/55 text-[9.5px] font-semibold text-white pointer-events-none inline-flex items-center gap-1">
                 <Link2 className="w-2.5 h-2.5 opacity-85" strokeWidth={1.8} />
@@ -998,12 +1004,12 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
               );
             })}
 
-            {/* Red Vertical Playhead Needle with Rectangular Flat Cap */}
+            {/* Red Vertical Playhead Needle with Diamond/Pill Pin Cap */}
             <div
               style={{ left: `${playheadPct}%` }}
-              className="absolute top-0 bottom-0 w-[1.5px] bg-[#DC2626] pointer-events-none z-30"
+              className="absolute top-0 bottom-0 w-[1.5px] bg-[#EF4444] pointer-events-none z-30"
             >
-              <div className="w-2.5 h-2 rounded-[2px] bg-[#DC2626] -translate-x-[4px]" />
+              <div className="w-2.5 h-2.5 rounded-t-[3px] rounded-b-[1px] bg-[#EF4444] -translate-x-[4px] -translate-y-[1px] shadow-[0_0_8px_rgba(239,68,68,0.65)]" />
             </div>
           </div>
         </div>

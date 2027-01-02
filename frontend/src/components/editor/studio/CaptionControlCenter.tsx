@@ -478,7 +478,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
                     <div
                       key={seg.key}
                       onClick={() => onSelectSegment(seg.key, seg.start)}
-                      className={`group relative px-3 py-2 flex items-center gap-2.5 cursor-pointer transition ${
+                      className={`group relative px-3 py-1.5 flex items-center gap-2.5 cursor-pointer transition ${
                         isActive
                           ? "bg-[#111A2E]"
                           : "bg-transparent hover:bg-white/[0.03]"

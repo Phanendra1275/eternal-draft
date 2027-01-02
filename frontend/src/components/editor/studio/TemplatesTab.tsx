@@ -74,8 +74,9 @@ const TemplateCardItem: React.FC<TemplateCardItemProps> = ({
   onCustomize,
 }) => {
   const [hovered, setHovered] = useState(false);
-  const [animOpen, setAnimOpen] = useState(true);
-  const [fxOpen, setFxOpen] = useState(true);
+  // Start collapsed to match the compact reference card (1-click expands ANIMATION & EFFECTS)
+  const [animOpen, setAnimOpen] = useState(false);
+  const [fxOpen, setFxOpen] = useState(false);
 
   const animStyle = styleConfig.animationStyle ?? tpl.defaultAnimationStyle ?? "impact";
   const closeGapOn = styleConfig.closeGap !== false;
