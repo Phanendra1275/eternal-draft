@@ -6,27 +6,11 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
-  ChevronRight,
-  Clapperboard,
-  Clock,
-  CreditCard,
-  Film,
-  Gauge,
-  GraduationCap,
-  HardDrive,
-  HelpCircle,
-  Home,
-  Languages,
   Loader2,
   LogOut,
-  MessageSquare,
   Search,
-  Sparkles,
   Trash2,
-  Upload,
-  Users,
   X,
-  Zap,
 } from "lucide-react";
 import { ApiError, deleteProject, fetchUsage, listProjects } from "@/lib/api";
 import { clearInMemoryMedia, idbDeleteMedia } from "@/lib/mediaStore";
@@ -85,6 +69,136 @@ function formatLanguageLabel(lang?: string | null): string {
   if (lower === "auto") return "Auto detect";
   return lower.charAt(0).toUpperCase() + lower.slice(1);
 }
+
+/* ── Custom geometric studio icons (replaces generic AI-slop glyphs) ── */
+const IconPadlock: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <rect x="3" y="7" width="10" height="7" rx="2" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M5.25 7V5a2.75 2.75 0 0 1 5.5 0v2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="8" cy="10.5" r="0.9" fill="currentColor" />
+  </svg>
+);
+
+const IconReelDeck: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <rect x="2" y="4.5" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M4.2 2.5h7.6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M6.8 7.5 10 9l-3.2 1.5V7.5Z" fill="currentColor" />
+  </svg>
+);
+
+const IconSplitFrame: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <rect x="2" y="3" width="12" height="10" rx="2" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M8 1.5v13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M4.5 6.5h1.5M10 9.5h1.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const IconPassCard: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <rect x="2" y="3.5" width="12" height="9" rx="2" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M2 6.8h12" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M5 10h2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const IconReleasePulse: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <path d="M2 8.5h2.7l1.8-4 2.6 7 1.9-3h3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const IconStudioCreator: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <circle cx="8" cy="5.5" r="2.4" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M3.2 13.2a4.8 4.8 0 0 1 9.6 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+  </svg>
+);
+
+const IconHelpRing: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M6.4 6.3a1.7 1.7 0 0 1 3.3.5c0 1.1-1.7 1.3-1.7 2.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="8" cy="11.4" r="0.85" fill="currentColor" />
+  </svg>
+);
+
+const IconMeterArc: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <path d="M3.1 11.4a5.6 5.6 0 1 1 9.8 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M8 9.2 10.7 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    <circle cx="8" cy="9.6" r="1.05" fill="currentColor" />
+  </svg>
+);
+
+const IconHouseMinimal: React.FC<{ className?: string }> = ({ className = "w-3.5 h-3.5" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <path d="M2.5 7.4 8 2.8l5.5 4.6v5.1a1.3 1.3 0 0 1-1.3 1.3H3.8a1.3 1.3 0 0 1-1.3-1.3V7.4Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    <path d="M6.5 13.8V9.6h3v4.2" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+  </svg>
+);
+
+const IconUploadTray: React.FC<{ className?: string }> = ({ className = "w-[18px] h-[18px]" }) => (
+  <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <path d="M10 13V4.5m0 0L6.6 7.9M10 4.5l3.4 3.4" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M3.5 12.8v1.9a2.1 2.1 0 0 0 2.1 2.1h8.8a2.1 2.1 0 0 0 2.1-2.1v-1.9" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+  </svg>
+);
+
+const IconPlayManual: React.FC<{ className?: string }> = ({ className = "w-[18px] h-[18px]" }) => (
+  <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <rect x="3" y="3.5" width="14" height="13" rx="2.6" stroke="currentColor" strokeWidth="1.65" />
+    <path d="M3.5 6.8h13" stroke="currentColor" strokeWidth="1.4" strokeOpacity="0.6" />
+    <path d="M8.6 9.5 12.8 11.7l-4.2 2.2V9.5Z" fill="currentColor" />
+  </svg>
+);
+
+const IconPartnerRibbon: React.FC<{ className?: string }> = ({ className = "w-[18px] h-[18px]" }) => (
+  <svg viewBox="0 0 20 20" fill="none" className={className} aria-hidden="true">
+    <circle cx="10" cy="8" r="4.2" stroke="currentColor" strokeWidth="1.65" />
+    <path d="M7.4 11.7 6.2 17l3.8-2 3.8 2-1.2-5.3" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+    <circle cx="10" cy="8" r="1.4" fill="currentColor" />
+  </svg>
+);
+
+const IconWaveGlyph: React.FC<{ className?: string }> = ({ className = "w-3 h-3" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.5" />
+    <path d="M8 5v3l2 1.2" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+const IconCutBlade: React.FC<{ className?: string }> = ({ className = "w-3 h-3" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <circle cx="4.5" cy="11.5" r="1.8" stroke="currentColor" strokeWidth="1.4" />
+    <circle cx="11.5" cy="11.5" r="1.8" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M5.8 10.2 11.5 3.2M10.2 10.2 4.5 3.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+  </svg>
+);
+
+const IconDualScript: React.FC<{ className?: string }> = ({ className = "w-3 h-3" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <text
+      x="8"
+      y="11"
+      textAnchor="middle"
+      fontSize="9.5"
+      fontWeight="700"
+      fill="currentColor"
+      fontFamily="sans-serif"
+    >
+      అ
+    </text>
+  </svg>
+);
+
+const IconDiskPlatter: React.FC<{ className?: string }> = ({ className = "w-3 h-3" }) => (
+  <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
+    <ellipse cx="8" cy="5.2" rx="4.8" ry="2.1" stroke="currentColor" strokeWidth="1.4" />
+    <path d="M3.2 5.2v5.6c0 1.2 2.1 2.1 4.8 2.1s4.8-.9 4.8-2.1V5.2" stroke="currentColor" strokeWidth="1.4" />
+  </svg>
+);
 
 const UsageRing: React.FC<{
   pct: number;
@@ -164,7 +278,6 @@ export default function ProjectsPage() {
 
   // Modals & drag state
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
@@ -241,7 +354,6 @@ export default function ProjectsPage() {
           setBatchDeleteConfirm(false);
           setDeleteError(null);
         }
-        setTutorialOpen(false);
       }
     };
     window.addEventListener("mousedown", onPointerDown);
@@ -379,7 +491,7 @@ export default function ProjectsPage() {
             href="/projects"
             className="h-8 px-3.5 rounded-full bg-[#2563EB] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_0_18px_rgba(37,99,235,0.45)] transition"
           >
-            <Clapperboard className="w-3.5 h-3.5" strokeWidth={2} />
+            <IconReelDeck className="w-3.5 h-3.5" />
             <span>Projects</span>
           </Link>
 
@@ -388,7 +500,7 @@ export default function ProjectsPage() {
               href={editorHref(latestReady.projectId)}
               className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
             >
-              <Film className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <IconSplitFrame className="w-3.5 h-3.5" />
               <span>Editor</span>
             </Link>
           ) : (
@@ -397,7 +509,7 @@ export default function ProjectsPage() {
               onClick={() => setUploadOpen(true)}
               className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Film className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <IconSplitFrame className="w-3.5 h-3.5" />
               <span>Editor</span>
             </button>
           )}
@@ -406,7 +518,7 @@ export default function ProjectsPage() {
             href="/pricing"
             className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
           >
-            <CreditCard className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <IconPassCard className="w-3.5 h-3.5" />
             <span>Plans</span>
           </Link>
 
@@ -414,24 +526,28 @@ export default function ProjectsPage() {
             href="/changelog"
             className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
           >
-            <Sparkles className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <IconReleasePulse className="w-3.5 h-3.5" />
             <span>Updates</span>
           </Link>
 
-          <Link
-            href="/creators"
-            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
+          <button
+            type="button"
+            onClick={() => notifyLocked("Creators")}
+            aria-disabled="true"
+            title="Creators is locked during Public Beta"
+            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-500/80 dark:text-zinc-400/80 hover:text-slate-700 dark:hover:text-zinc-200 hover:bg-slate-100/80 dark:hover:bg-white/[0.04] inline-flex items-center gap-1.5 transition cursor-pointer"
           >
-            <Users className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <IconStudioCreator className="w-3.5 h-3.5 opacity-80" />
             <span>Creators</span>
-          </Link>
+            <IconPadlock className="w-3 h-3 opacity-65" />
+          </button>
 
           <button
             type="button"
             onClick={() => setFeedbackOpen(true)}
             className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
           >
-            <HelpCircle className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <IconHelpRing className="w-3.5 h-3.5" />
             <span>Help</span>
           </button>
 
@@ -444,7 +560,7 @@ export default function ProjectsPage() {
               onClick={() => setUsageOpen((o) => !o)}
               className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
             >
-              <Gauge className="w-3.5 h-3.5 text-[#38BDF8]" strokeWidth={1.8} />
+              <IconMeterArc className="w-3.5 h-3.5 text-[#0284C7] dark:text-[#38BDF8]" />
               <span>Usage</span>
               <ChevronDown className="w-3 h-3 opacity-75" strokeWidth={2} />
             </button>
@@ -487,7 +603,7 @@ export default function ProjectsPage() {
             href="/"
             className="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition"
           >
-            <Home className="w-3.5 h-3.5" strokeWidth={1.85} />
+            <IconHouseMinimal className="w-3.5 h-3.5" />
             <span>Home</span>
           </Link>
           <ThemeToggle />
@@ -516,25 +632,25 @@ export default function ProjectsPage() {
           pct={captionPct}
           color="#38BDF8"
           title={`Caption time: ${(usage.minutesUsed || 0).toFixed(1)} / ${usage.minutesLimit} min (${Math.round(captionPct)}%)`}
-          icon={<Clock className="w-3 h-3" strokeWidth={2} />}
+          icon={<IconWaveGlyph className="w-3 h-3" />}
         />
         <UsageRing
           pct={autoTrimPct}
           color="#F59E0B"
           title={`Auto Trim used: ${usage.autoTrimUsed || 0} / ${autoTrimLimit} (${Math.round(autoTrimPct)}%)`}
-          icon={<Zap className="w-3 h-3" strokeWidth={2} />}
+          icon={<IconCutBlade className="w-3 h-3" />}
         />
         <UsageRing
           pct={projectsPct}
           color="#A855F7"
           title={`Projects on device: ${projects.length}`}
-          icon={<Languages className="w-3 h-3" strokeWidth={2} />}
+          icon={<IconDualScript className="w-3 h-3" />}
         />
         <UsageRing
           pct={storagePct}
           color="#F43F5E"
           title={`Footage stored: ${formatDuration(totalSec)}`}
-          icon={<HardDrive className="w-3 h-3" strokeWidth={2} />}
+          icon={<IconDiskPlatter className="w-3 h-3" />}
         />
       </aside>
 
@@ -647,7 +763,7 @@ export default function ProjectsPage() {
           }`}
         >
           <div className="w-10 h-10 rounded-full bg-blue-100/80 dark:bg-[#162749] border border-blue-200/90 dark:border-[#3B82F6]/30 text-[#2563EB] dark:text-[#3B82F6] flex items-center justify-center mb-1">
-            <Upload className="w-[18px] h-[18px]" strokeWidth={1.85} />
+            <IconUploadTray className="w-[18px] h-[18px]" />
           </div>
           <h1 className="text-[14.5px] font-semibold text-slate-900 dark:text-white tracking-[-0.01em]">
             Upload a video
@@ -663,16 +779,18 @@ export default function ProjectsPage() {
           </p>
         </div>
 
-        {/* 2-Column Gradient Shortcut Cards (Pastel in Light Mode, Rich Obsidian Glow in Dark Mode) */}
+        {/* 2-Column Locked Feature Cards (Bespoke Studio Icons + Public Beta Lock Pills) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <button
             type="button"
-            onClick={() => setTutorialOpen(true)}
-            className="w-full rounded-[14px] border border-emerald-200/85 hover:border-emerald-300 dark:border-emerald-500/25 dark:hover:border-emerald-400/45 bg-[linear-gradient(108deg,rgba(16,185,129,0.20)_0%,rgba(209,250,229,0.48)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(16,185,129,0.22)_0%,rgba(16,185,129,0.06)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group shadow-[0_2px_10px_rgba(16,185,129,0.06)] dark:shadow-none"
+            onClick={() => notifyLocked("Tutorial")}
+            aria-disabled="true"
+            title="Tutorial is locked during Public Beta"
+            className="w-full rounded-[14px] border border-emerald-200/80 hover:border-emerald-300 dark:border-emerald-500/20 dark:hover:border-emerald-400/35 bg-[linear-gradient(108deg,rgba(16,185,129,0.16)_0%,rgba(209,250,229,0.42)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(16,185,129,0.18)_0%,rgba(16,185,129,0.05)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group shadow-[0_2px_10px_rgba(16,185,129,0.05)] dark:shadow-none"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.35)]">
-                <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.85} />
+            <div className="flex items-center gap-3 min-w-0 opacity-90">
+              <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.3)]">
+                <IconPlayManual className="w-[18px] h-[18px]" />
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
@@ -683,19 +801,22 @@ export default function ProjectsPage() {
                 </div>
               </div>
             </div>
-            <ChevronRight
-              className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:text-zinc-400 dark:group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
-              strokeWidth={1.85}
-            />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-emerald-600/20 bg-white/80 dark:border-emerald-400/25 dark:bg-emerald-500/10 text-[10px] font-semibold text-emerald-800 dark:text-emerald-300 shrink-0">
+              <IconPadlock className="w-3 h-3" />
+              <span>Locked</span>
+            </span>
           </button>
 
-          <Link
-            href="/creators"
-            className="w-full rounded-[14px] border border-violet-200/85 hover:border-violet-300 dark:border-violet-500/25 dark:hover:border-violet-400/45 bg-[linear-gradient(108deg,rgba(139,92,246,0.18)_0%,rgba(237,233,254,0.52)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(139,92,246,0.24)_0%,rgba(139,92,246,0.06)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition group shadow-[0_2px_10px_rgba(139,92,246,0.06)] dark:shadow-none"
+          <button
+            type="button"
+            onClick={() => notifyLocked("Creator Program")}
+            aria-disabled="true"
+            title="Creator Program is locked during Public Beta"
+            className="w-full rounded-[14px] border border-violet-200/80 hover:border-violet-300 dark:border-violet-500/20 dark:hover:border-violet-400/35 bg-[linear-gradient(108deg,rgba(139,92,246,0.16)_0%,rgba(237,233,254,0.46)_44%,#FFFFFF_100%)] dark:bg-[linear-gradient(108deg,rgba(139,92,246,0.20)_0%,rgba(139,92,246,0.05)_48%,rgba(17,19,25,0.96)_100%)] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group shadow-[0_2px_10px_rgba(139,92,246,0.05)] dark:shadow-none"
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="w-9 h-9 rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.35)]">
-                <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.85} />
+            <div className="flex items-center gap-3 min-w-0 opacity-90">
+              <span className="w-9 h-9 rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.3)]">
+                <IconPartnerRibbon className="w-[18px] h-[18px]" />
               </span>
               <div className="min-w-0">
                 <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
@@ -706,11 +827,11 @@ export default function ProjectsPage() {
                 </div>
               </div>
             </div>
-            <ChevronRight
-              className="w-4 h-4 text-slate-400 group-hover:text-slate-700 dark:text-zinc-400 dark:group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
-              strokeWidth={1.85}
-            />
-          </Link>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-violet-600/20 bg-white/80 dark:border-violet-400/25 dark:bg-violet-500/10 text-[10px] font-semibold text-violet-800 dark:text-violet-300 shrink-0">
+              <IconPadlock className="w-3 h-3" />
+              <span>Locked</span>
+            </span>
+          </button>
         </div>
 
         {/* RECENT Projects Section */}
@@ -787,8 +908,24 @@ export default function ProjectsPage() {
                           loading="lazy"
                         />
                       ) : (
-                        <div className="w-full h-full bg-[radial-gradient(circle_at_50%_40%,rgba(59,130,246,0.28),transparent_65%)] flex items-center justify-center">
-                          <Film className="w-6 h-6 text-blue-300/60" strokeWidth={1.6} />
+                        <div className="w-full h-full bg-[radial-gradient(circle_at_50%_38%,rgba(59,130,246,0.32),rgba(15,23,42,0.95)_70%)] flex items-center justify-center">
+                          <svg viewBox="0 0 64 28" fill="none" className="w-16 h-7 text-sky-300/60" aria-hidden="true">
+                            {[4, 12, 20, 28, 36, 44, 52, 60].map((x, idx) => {
+                              const heights = [6, 14, 22, 12, 24, 16, 10, 6];
+                              const h = heights[idx];
+                              return (
+                                <rect
+                                  key={x}
+                                  x={x - 1.5}
+                                  y={(28 - h) / 2}
+                                  width="3"
+                                  height={h}
+                                  rx="1.5"
+                                  fill="currentColor"
+                                />
+                              );
+                            })}
+                          </svg>
                         </div>
                       )}
 
@@ -876,17 +1013,6 @@ export default function ProjectsPage() {
         </section>
       </main>
 
-      {/* Floating Bottom-Right Support Chat Bubble (Opens real Feedback modal) */}
-      <button
-        type="button"
-        onClick={() => setFeedbackOpen(true)}
-        aria-label="Help and feedback"
-        title="Help & Feedback"
-        className="fixed bottom-5 right-5 z-40 w-11 h-11 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-[0_6px_24px_rgba(37,99,235,0.55)] flex items-center justify-center transition cursor-pointer"
-      >
-        <MessageSquare className="w-5 h-5" strokeWidth={1.85} />
-      </button>
-
       {/* Upload Modal */}
       {uploadOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
@@ -899,76 +1025,6 @@ export default function ProjectsPage() {
               <X className="w-4 h-4" />
             </button>
             <UploadDropzone />
-          </div>
-        </div>
-      )}
-
-      {/* Quick Start Tutorial Modal */}
-      {tutorialOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
-          onClick={() => setTutorialOpen(false)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141C] p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center">
-                  <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.85} />
-                </span>
-                <div>
-                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                    Quick Start with Eternal Draft
-                  </h2>
-                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    3 steps from raw clip to captioned MP4
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setTutorialOpen(false)}
-                className="w-7 h-7 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-zinc-400 dark:hover:text-white dark:hover:bg-white/5 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <ol className="space-y-2.5 text-xs text-slate-600 dark:text-zinc-300">
-              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
-                <strong className="text-slate-900 dark:text-white">1. Upload your clip:</strong>{" "}
-                Drop any MP4, MOV, WebM, AVI or audio file (Telugu, Telugish, Hindi, Tamil, English).
-              </li>
-              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
-                <strong className="text-slate-900 dark:text-white">2. Pick a template &amp; SFX:</strong>{" "}
-                Style captions with 47 multi-line templates, word emphasis, animations, and 98 built-in sound effects.
-              </li>
-              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
-                <strong className="text-slate-900 dark:text-white">3. Export free in Beta:</strong>{" "}
-                Render 1080p MP4s directly in your browser with enhanced WebAudio DSP.
-              </li>
-            </ol>
-
-            <div className="flex items-center justify-between pt-1">
-              <Link
-                href="/telugu-captions"
-                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
-              >
-                Telugu workflow guide →
-              </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  setTutorialOpen(false);
-                  setUploadOpen(true);
-                }}
-                className="px-4 py-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
-              >
-                Upload a video
-              </button>
-            </div>
           </div>
         </div>
       )}
