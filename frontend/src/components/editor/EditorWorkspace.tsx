@@ -1481,15 +1481,15 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             ))}
           </div>
 
-          {/* EXACT ASYMMETRIC MAIN BODY BELOW HEADER */}
+          {/* EXACT ASYMMETRIC MAIN BODY: Left Workspace = flex-1, Center Stage = tight aspect-fitted, Right Inspector = 330px */}
           <div className="flex-1 min-h-0 flex gap-2 p-2 bg-[#0A0B0E] overflow-hidden">
-            {/* 1. LEFT WORKSPACE BLOCK: Panels 1 & 2 on top, Timeline DOCKED STRICTLY underneath! */}
-            <div className="flex flex-col flex-1 min-w-0 min-[1200px]:min-w-[660px] min-[1200px]:max-w-[56vw] gap-2 min-h-0">
+            {/* 1. LEFT WORKSPACE BLOCK: Claims all remaining width so Captions & Timeline are spacious! */}
+            <div className="flex flex-col flex-1 min-w-0 min-[1200px]:min-w-[580px] gap-2 min-h-0">
               {/* Top Half: Panel 1 (Captions) + Panel 2 (Animations / Sounds) */}
               <div className="flex-1 min-h-0 flex gap-2">
                 {/* Panel 1 — Caption Control Center */}
                 <div
-                  className={`min-h-0 flex-1 min-w-0 min-[1200px]:min-w-[380px] bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden ${
+                  className={`min-h-0 flex-1 min-w-0 min-[1200px]:min-w-[340px] bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden ${
                     tabletPane === "captions" ? "flex" : "hidden min-[1200px]:flex"
                   }`}
                 >
@@ -1522,13 +1522,13 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                   />
                 </div>
 
-                {/* Panel 2 — Animations / Sounds Drawer (w-[255px]) */}
+                {/* Panel 2 — Animations / Sounds Drawer (w-[260px]) */}
                 <div
                   className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
                     tabletPane === "drawer"
                       ? "flex flex-1 min-w-0"
                       : contextDrawerOpen
-                        ? "hidden min-[1200px]:flex min-[1200px]:w-[238px]"
+                        ? "hidden min-[1200px]:flex min-[1200px]:w-[260px]"
                         : "hidden"
                   }`}
                 >
@@ -1550,18 +1550,10 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                 </div>
 
                 {/* Collapse edge chevron on desktop when needed */}
-                <button
-                  type="button"
-                  onClick={() => setContextDrawerOpen((o) => !o)}
-                  title={contextDrawerOpen ? "Collapse drawer" : "Expand drawer"}
-                  className="hidden min-[1200px]:flex w-2.5 self-center h-16 rounded-full bg-[#171A24] hover:bg-[#2563EB] items-center justify-center text-zinc-500 hover:text-white shrink-0 transition -mx-1 z-10"
-                >
-                  {contextDrawerOpen ? <ChevronLeft className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
-                </button>
               </div>
 
               {/* Bottom Half: 6-Track Timeline (DOCKED STRICTLY under Panels 1 & 2!) */}
-              <div className="h-[252px] shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
+              <div className="h-[248px] shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden">
                 <StudioSixTrackTimeline
                   duration={project.duration}
                   currentTime={currentTime}
@@ -1631,8 +1623,18 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               </div>
             </div>
 
-            {/* 2. CENTER FULL-HEIGHT 9:16 VIDEO STAGE */}
-            <div className="hidden min-[900px]:flex flex-1 min-w-[290px] min-[1200px]:min-w-[310px] min-h-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden">
+            {/* Seam Collapse Handle Between Panel 2 and Center Video Stage */}
+            <button
+              type="button"
+              onClick={() => setContextDrawerOpen((o) => !o)}
+              title={contextDrawerOpen ? "Collapse drawer" : "Expand drawer"}
+              className="hidden min-[1200px]:flex w-3 self-center h-10 rounded-full border border-white/[0.12] bg-[#161922] hover:bg-[#2563EB] hover:border-[#3B82F6] items-center justify-center text-zinc-400 hover:text-white shrink-0 transition -mx-1 z-20"
+            >
+              {contextDrawerOpen ? <ChevronLeft className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
+            </button>
+
+            {/* 2. CENTER FULL-HEIGHT 9:16 VIDEO STAGE (Hugs video aspect ratio with ZERO empty black side gaps!) */}
+            <div className="hidden min-[900px]:flex shrink-0 w-[300px] min-[1200px]:w-[clamp(340px,28vw,480px)] min-h-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden">
               <StudioCenterStage
                 playerRef={playerRef}
                 playerInputProps={playerInputProps}
@@ -1686,8 +1688,8 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             <div
               className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
                 tabletPane === "inspector"
-                  ? "flex w-[320px] min-[1200px]:w-[325px]"
-                  : "hidden min-[1200px]:flex min-[1200px]:w-[325px]"
+                  ? "flex w-[320px] min-[1200px]:w-[330px]"
+                  : "hidden min-[1200px]:flex min-[1200px]:w-[330px]"
               }`}
             >
               <StudioRightInspector

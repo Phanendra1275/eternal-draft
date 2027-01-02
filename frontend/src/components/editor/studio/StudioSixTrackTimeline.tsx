@@ -648,15 +648,15 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             <Layers className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.6} />
             <span>Templates</span>
           </div>
-          <div className="h-[24px] flex items-center gap-2 text-zinc-400">
+          <div className="h-[26px] flex items-center gap-2 text-zinc-400">
             <CaptionsTrackIcon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
             <span>Captions</span>
           </div>
-          <div className="h-[24px] flex items-center gap-2 text-zinc-400">
+          <div className="h-[26px] flex items-center gap-2 text-zinc-400">
             <Film className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.6} />
             <span>Video 1</span>
           </div>
-          <div className="h-[30px] flex items-center gap-2 text-zinc-400">
+          <div className="h-[34px] flex items-center gap-2 text-zinc-400">
             <AudioLines className="w-3.5 h-3.5 text-zinc-400 shrink-0" strokeWidth={1.6} />
             <span>Audio 1</span>
           </div>
@@ -817,7 +817,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             </div>
 
             {/* Track 2: Captions (Warm Amber-Orange #C26A1B) */}
-            <div className="h-[24px] relative">
+            <div className="h-[26px] relative">
               {granularity === "line"
                 ? segments.map((seg) => {
                     const leftPct = (seg.start / safeDur) * 100;
@@ -918,7 +918,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             </div>
 
             {/* Track 3: Video 1 (Steel-Blue Bar with Link2 Badge matching reference 1:1) */}
-            <div onPointerDown={startScrub} className="h-[24px] relative cursor-pointer">
+            <div onPointerDown={startScrub} className="h-[26px] relative cursor-pointer">
               <div className="absolute inset-x-0 top-0.5 bottom-0.5 rounded-[4px] bg-[#5283B8] border border-[#7BA7D4]/45 px-2 flex items-center text-[10.5px] font-semibold text-white gap-1.5 overflow-hidden">
                 <Link2 className="w-3 h-3 shrink-0 opacity-85" strokeWidth={1.8} />
                 <span>Video</span>
@@ -926,7 +926,7 @@ export const StudioSixTrackTimeline: React.FC<StudioSixTrackTimelineProps> = ({
             </div>
 
             {/* Track 4: Audio 1 (Deep Forest Emerald + Dual-Layer Mint & Crisp White Mirrored Waveform) */}
-            <div onPointerDown={startScrub} className="h-[30px] relative rounded-[4px] bg-[#0B3527] border border-[#22C55E]/35 cursor-pointer overflow-hidden">
+            <div onPointerDown={startScrub} className="h-[34px] relative rounded-[4px] bg-[#0B3527] border border-[#22C55E]/35 cursor-pointer overflow-hidden">
               <ContinuousWaveformSvg bars={waveformBars} />
               <span className="absolute left-1.5 top-1/2 -translate-y-1/2 z-20 px-1.5 py-[2px] rounded bg-black/55 text-[9.5px] font-semibold text-white pointer-events-none inline-flex items-center gap-1">
                 <Link2 className="w-2.5 h-2.5 opacity-85" strokeWidth={1.8} />

@@ -135,103 +135,72 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
         className="hidden"
       />
 
-      {/* Top Stage Bar (h-10 docked header — clean left controls, resolution overlaid inside video like reference) */}
-      <div className="h-10 px-3 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-between gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
-        <div className="flex items-center gap-1.5 shrink-0">
+      {/* Top Stage Bar (h-10 — exact 3 pills: Replace video, Safe zone, Choose platform) */}
+      <div className="h-10 px-2.5 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-start gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
+        <button
+          type="button"
+          onClick={() => replaceInputRef.current?.click()}
+          className="h-7 px-2.5 rounded-lg bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
+          title="Swap footage while preserving captions"
+        >
+          <ArrowLeftRight className="w-[13px] h-[13px] text-zinc-400" strokeWidth={1.75} />
+          <span>Replace video</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onToggleSafeZone}
+          className={`h-7 px-2.5 rounded-lg border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
+            safeZone
+              ? "border-[#3B82F6] bg-[#2563EB]/20 text-[#93C5FD]"
+              : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
+          }`}
+        >
+          <LayoutGrid className="w-[13px] h-[13px]" strokeWidth={1.75} />
+          <span>Safe zone</span>
+        </button>
+
+        <div className="relative shrink-0">
           <button
             type="button"
-            onClick={() => replaceInputRef.current?.click()}
-            className="h-7 px-2.5 rounded-md bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
-            title="Swap footage while preserving captions"
+            onClick={() => setPlatformOpen((o) => !o)}
+            className="h-7 px-2.5 rounded-lg border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition"
           >
-            <ArrowLeftRight className="w-[13px] h-[13px] text-zinc-400" strokeWidth={1.75} />
-            <span>Replace video</span>
+            <span>
+              {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
+            </span>
+            <ChevronDown className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
           </button>
-
-          <button
-            type="button"
-            onClick={onToggleSafeZone}
-            className={`h-7 px-2.5 rounded-md border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
-              safeZone
-                ? "border-[#3B82F6] bg-[#2563EB]/20 text-[#93C5FD]"
-                : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
-            }`}
-          >
-            <LayoutGrid className="w-[13px] h-[13px]" strokeWidth={1.75} />
-            <span>Safe zone</span>
-          </button>
-
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => setPlatformOpen((o) => !o)}
-              className="h-7 px-2.5 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition"
-            >
-              <span>
-                {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
-              </span>
-              <ChevronDown className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
-            </button>
-            {platformOpen && (
-              <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
-                {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => {
-                      onSelectPlatform(p);
-                      if (!safeZone) onToggleSafeZone();
-                      setPlatformOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
-                      safeZonePlatform === p
-                        ? "bg-[#2563EB]/30 text-[#93C5FD] font-semibold"
-                        : "text-zinc-300 hover:bg-white/[0.06]"
-                    }`}
-                  >
-                    {SAFE_ZONE_SPECS[p].label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
+          {platformOpen && (
+            <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
+              {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  onClick={() => {
+                    onSelectPlatform(p);
+                    if (!safeZone) onToggleSafeZone();
+                    setPlatformOpen(false);
+                  }}
+                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
+                    safeZonePlatform === p
+                      ? "bg-[#2563EB]/30 text-[#93C5FD] font-semibold"
+                      : "text-zinc-300 hover:bg-white/[0.06]"
+                  }`}
+                >
+                  {SAFE_ZONE_SPECS[p].label}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-
-        {onToggleFitMode && (
-          <button
-            type="button"
-            onClick={onToggleFitMode}
-            title="Toggle video framing between Fill (crop to 9:16 edge-to-edge) and Fit (full frame)"
-            className={`h-7 px-2.5 rounded-md border text-[11px] font-medium transition shrink-0 ${
-              fitMode === "cover"
-                ? "border-[#3B82F6]/60 bg-[#2563EB]/20 text-[#93C5FD]"
-                : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
-            }`}
-          >
-            {fitMode === "cover" ? "Fill" : "Fit"}
-          </button>
-        )}
       </div>
 
-      {/* Center Canvas Viewport */}
-      <div className="flex-1 min-h-0 flex items-center justify-center p-2 bg-[#0B0D13] relative overflow-hidden">
+      {/* Center Canvas Viewport (Video fills stage edge-to-edge cleanly!) */}
+      <div className="flex-1 min-h-0 flex items-center justify-center p-1.5 bg-[#0B0D13] relative overflow-hidden">
         <div
           ref={stageRef}
-          className="relative min-h-0 rounded-2xl overflow-hidden border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.85)] bg-black flex items-center justify-center"
-          style={{
-            aspectRatio:
-              aspectRatio === "16:9"
-                ? "16 / 9"
-                : aspectRatio === "1:1"
-                  ? "1 / 1"
-                  : aspectRatio === "4:5"
-                    ? "4 / 5"
-                    : "9 / 16",
-            height: aspectRatio === "16:9" ? "auto" : "100%",
-            width: aspectRatio === "16:9" ? "100%" : "auto",
-            maxWidth: "100%",
-            maxHeight: "100%",
-          }}
+          className="relative w-full h-full rounded-xl overflow-hidden bg-black flex items-center justify-center"
         >
           <div
             className="w-full h-full"
@@ -259,10 +228,22 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
             />
           </div>
 
-          {/* Translucent Resolution Status Pill Overlaid Top-Right Inside Video (Matches Reference 1:1) */}
-          <div className="absolute top-2.5 right-2.5 z-20 inline-flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white text-[10.5px] font-mono font-semibold px-2.5 py-1 rounded-full border border-white/10 pointer-events-none">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]" />
-            <span className="uppercase">{exportResolution}</span>
+          {/* Translucent Resolution Status Pill + discreet Fill/Fit switch Overlaid Top-Right */}
+          <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+            {onToggleFitMode && (
+              <button
+                type="button"
+                onClick={onToggleFitMode}
+                title="Toggle Fill (cover) / Fit (contain)"
+                className="bg-black/55 hover:bg-black/75 backdrop-blur-md text-zinc-200 hover:text-white text-[9.5px] font-mono px-2 py-0.5 rounded-full border border-white/10 transition"
+              >
+                {fitMode === "cover" ? "FILL" : "FIT"}
+              </button>
+            )}
+            <div className="inline-flex items-center gap-1.5 bg-black/55 backdrop-blur-md text-white text-[10.5px] font-mono font-semibold px-2.5 py-0.5 rounded-full border border-white/10 pointer-events-none">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] shadow-[0_0_8px_#22C55E]" />
+              <span className="uppercase">{exportResolution}</span>
+            </div>
           </div>
 
           {safeZone && (
@@ -343,13 +324,13 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
         </div>
       </div>
 
-      {/* Bottom Transport Bar (h-10) */}
-      <div className="h-10 px-3 border-t border-white/[0.07] bg-[#11131A] flex items-center gap-3 text-xs shrink-0">
+      {/* Bottom Transport Bar (h-11) */}
+      <div className="h-11 px-3 border-t border-white/[0.07] bg-[#11131A] flex items-center gap-3 text-xs shrink-0">
         <button
           type="button"
           onClick={onTogglePlay}
           aria-label={isPlaying ? "Pause" : "Play"}
-          className="w-8 h-8 rounded-full bg-[#242936] hover:bg-[#2563EB] text-white flex items-center justify-center shrink-0 transition"
+          className="w-8 h-8 rounded-full bg-[#2B303E] hover:bg-[#2563EB] text-white flex items-center justify-center shrink-0 transition"
         >
           {isPlaying ? (
             <Pause className="w-3.5 h-3.5 fill-current" strokeWidth={1.75} />

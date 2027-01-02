@@ -675,7 +675,7 @@ export const MultiLinePreviewCard: React.FC<{
   return (
     <div
       style={{ background: stageBg }}
-      className="h-[112px] rounded-xl flex flex-col items-center justify-center px-2 overflow-hidden relative select-none"
+      className="h-[106px] rounded-xl flex flex-col items-center justify-center px-2 overflow-hidden relative select-none"
     >
       {tpl.boxStyle === "ink-card" ? (
         <div className="bg-white rounded-md px-4 py-2 shadow-xl max-w-[94%]">{innerContent}</div>

@@ -344,9 +344,9 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
         </div>
 
         {/* Folder Grid (3D macOS Hover Pop-Up with 3 Fanned Sound-Wave Cards) or Drill-Down List */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-4 pb-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3 pb-3">
           {!showList ? (
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-4">
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
               {SFX_FOLDERS.map((folder) => {
                 const count =
                   folder.id === "favourites"
@@ -429,7 +429,7 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                         boxShadow:
                           "inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -6px 14px rgba(0,0,0,0.16), 0 8px 18px rgba(0,0,0,0.38)",
                       }}
-                      className="relative z-20 w-full h-[76px] rounded-2xl p-3 flex flex-col justify-end overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-hover:[transform:rotateX(-24deg)_translateY(3px)]"
+                      className="relative z-20 w-full h-[82px] rounded-2xl p-3 flex flex-col justify-end overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-hover:[transform:rotateX(-24deg)_translateY(3px)]"
                     >
                       {/* Subtle curved top glass highlight */}
                       <div
