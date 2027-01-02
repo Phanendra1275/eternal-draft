@@ -83,247 +83,256 @@ const TemplateCardItem: React.FC<TemplateCardItemProps> = ({
   const fxMode = styleConfig.fxMode ?? "premium";
   const speedUi = multiplierToSpeedUi(styleConfig.animationSpeed ?? tpl.defaultAnimationSpeed);
 
+  const rimGradient = selected
+    ? "rgba(59,130,246,0.52)"
+    : hovered
+      ? "linear-gradient(155deg, rgba(255,255,255,0.95) 0%, rgba(191,219,254,0.48) 18%, rgba(59,130,246,0.36) 42%, rgba(255,255,255,0.12) 100%)"
+      : "linear-gradient(155deg, rgba(255,255,255,0.88) 0%, rgba(255,255,255,0.28) 14%, rgba(59,130,246,0.2) 34%, rgba(255,255,255,0.08) 65%, rgba(255,255,255,0.06) 100%)";
+
   return (
     <div
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`relative rounded-2xl p-2.5 border transition-all overflow-hidden bg-[#171A21] before:content-[''] before:absolute before:top-0 before:left-5 before:right-5 before:h-[1.5px] before:bg-gradient-to-r before:from-transparent before:via-[#3B82F6]/85 before:to-transparent before:transition-opacity ${
-        selected
-          ? "border-[#3B82F6]/70 shadow-[0_0_24px_rgba(59,130,246,0.2)] before:opacity-100"
-          : "border-white/[0.08] hover:border-white/[0.2] before:opacity-55 hover:before:opacity-100"
-      }`}
+      style={{
+        background: rimGradient,
+        boxShadow: selected ? "0 0 22px rgba(37,99,235,0.16)" : undefined,
+      }}
+      className="relative rounded-[18px] p-[1px] transition-all"
     >
-      <button type="button" onClick={onSelect} className="w-full text-left space-y-2.5">
-        {/* Card Top Header Row */}
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[13.5px] font-semibold text-white truncate">{tpl.name}</span>
-          <div className="flex items-center gap-1.5 shrink-0">
-            {!tpl.isProFx && !tpl.isCreatorFx && !(tpl.isNew && tpl.usageLabel === "NEW") && (
-              <span className="bg-[#2A1810] border border-[#EA580C]/35 text-[#FB923C] text-[11px] font-medium px-2 py-0.5 rounded-full inline-flex items-center gap-1 tabular-nums">
-                <Flame className="w-3 h-3" strokeWidth={2} />
-                {tpl.usageLabel}
-              </span>
-            )}
-            {tpl.isBeta && (
-              <span className="border border-[#3B82F6]/60 bg-[#1E3A8A]/35 text-[#93C5FD] text-[9.5px] font-bold px-2 py-0.5 rounded-full">
-                BETA
-              </span>
-            )}
-            {tpl.isNew && (
-              <span className="bg-[#1D4ED8] text-white text-[10px] font-bold px-2 py-0.5 rounded-full">
-                NEW
-              </span>
-            )}
-            {tpl.isProFx && (
-              <span className="bg-[#2A1F0D] border border-[#F59E0B]/40 text-[#FBBF24] text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                <Crown className="w-2.5 h-2.5" strokeWidth={2} />
-                Pro FX
-              </span>
-            )}
-            {tpl.isCreatorFx && (
-              <span className="bg-white/[0.06] border border-white/20 text-zinc-200 text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1">
-                <Crown className="w-2.5 h-2.5" strokeWidth={2} />
-                Creator
-              </span>
-            )}
-            {selected && (
-              <span className="w-5 h-5 rounded-full bg-zinc-200 text-[#0A0B0E] flex items-center justify-center shrink-0">
-                <Check className="w-3 h-3" strokeWidth={3} />
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Live Dark Stage Preview Box (h-[116px]) */}
-        <MultiLinePreviewCard
-          tpl={tpl}
-          selected={selected}
-          hovered={hovered}
-          animationStyle={selected ? animStyle : tpl.defaultAnimationStyle}
-          speedPct={selected ? speedUi : 50}
-          fxMode={selected ? fxMode : "premium"}
-        />
-      </button>
-
-      {/* Expanded Inline Card Tuner (Active Template) */}
-      {selected && (
-        <div className="mt-3 pt-2.5 border-t border-white/[0.06] space-y-3">
-          {/* 1. ANIMATION Collapsible Section */}
-          <div className="space-y-2.5">
-            <button
-              type="button"
-              onClick={() => setAnimOpen((o) => !o)}
-              className="w-full flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-[0.12em] text-zinc-300 hover:text-white transition"
-            >
-              {animOpen ? (
-                <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.8} />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.8} />
+      <div
+        className={`rounded-[17px] p-3 ${
+          selected ? "bg-[#10131C]" : "bg-[#101218]"
+        }`}
+      >
+        <button type="button" onClick={onSelect} className="w-full text-left space-y-2.5 cursor-pointer">
+          {/* Card Top Header Row */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-white tracking-[-0.01em] truncate">{tpl.name}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!tpl.isProFx && !tpl.isCreatorFx && !(tpl.isNew && tpl.usageLabel === "NEW") && (
+                <span className="bg-[#24160F] border border-[#EA580C]/35 text-[#FB923C] text-[10.5px] font-semibold px-2 py-[2px] rounded-full inline-flex items-center gap-1 tabular-nums">
+                  <Flame className="w-3 h-3" strokeWidth={2} />
+                  {tpl.usageLabel}
+                </span>
               )}
-              <span>ANIMATION</span>
-            </button>
-
-            {animOpen && (
-              <div className="space-y-3">
-                {/* Smooth | Impact Segmented Pill */}
-                <div className="bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
-                  {(["smooth", "impact"] as const).map((m) => (
-                    <button
-                      key={m}
-                      type="button"
-                      onClick={() => onUpdateStyle({ animationStyle: m })}
-                      className={`py-1.5 text-xs rounded-full capitalize transition ${
-                        animStyle === m
-                          ? "bg-[#2563EB] text-white font-semibold"
-                          : "text-zinc-400 hover:text-white font-medium"
-                      }`}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Close Gap On | Off */}
-                <div className="text-center">
-                  <div className="text-[11.5px] text-zinc-400 mb-1.5">Close Gap</div>
-                  <div className="w-[190px] mx-auto bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => onUpdateStyle({ closeGap: true })}
-                      className={`py-1 text-xs rounded-full transition ${
-                        closeGapOn
-                          ? "bg-[#2563EB] text-white font-semibold"
-                          : "text-zinc-400 hover:text-white font-medium"
-                      }`}
-                    >
-                      On
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onUpdateStyle({ closeGap: false })}
-                      className={`py-1 text-xs rounded-full transition ${
-                        !closeGapOn
-                          ? "bg-[#2563EB] text-white font-semibold"
-                          : "text-zinc-400 hover:text-white font-medium"
-                      }`}
-                    >
-                      Off
-                    </button>
-                  </div>
-                </div>
-
-                {/* Speed Split-Track Slider (Blue left fill + vertical blue thumb + white right bar with blue end-dot) */}
-                <div className="flex items-center gap-3">
-                  <span className="text-xs text-zinc-300 w-12 shrink-0">Speed</span>
-                  <div className="relative flex-1 h-6 flex items-center">
-                    <div className="w-full h-2 rounded-full bg-white flex items-center relative">
-                      {/* Blue left filled bar */}
-                      <div
-                        style={{ width: `${speedUi}%` }}
-                        className="h-2 bg-[#3B82F6] rounded-l-full"
-                      />
-                      {/* Blue vertical thumb bar */}
-                      <div
-                        style={{ left: `${speedUi}%` }}
-                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1 h-5 bg-[#3B82F6] rounded-full shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none"
-                      />
-                      {/* Small blue end-dot on right edge of white track */}
-                      <span className="absolute right-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[#3B82F6] pointer-events-none" />
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      value={speedUi}
-                      onChange={(e) => {
-                        const pct = Number(e.target.value);
-                        onUpdateStyle({ animationSpeed: speedUiToMultiplier(pct) });
-                      }}
-                      aria-label="Animation speed"
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
-                  </div>
-                  <div className="w-14 h-8 rounded-full bg-[#0B0D13] border border-white/10 text-white text-xs font-medium flex items-center justify-center tabular-nums shrink-0">
-                    {speedUi}
-                  </div>
-                </div>
-              </div>
-            )}
+              {tpl.isBeta && (
+                <span className="border border-[#3B82F6]/60 bg-[#1E3A8A]/35 text-[#93C5FD] text-[9.5px] font-bold px-2 py-[2px] rounded-full">
+                  BETA
+                </span>
+              )}
+              {tpl.isNew && (
+                <span className="bg-[#1D4ED8] text-white text-[10px] font-bold px-2 py-[2px] rounded-full">
+                  NEW
+                </span>
+              )}
+              {tpl.isProFx && (
+                <span className="bg-[#2A1F0D] border border-[#F59E0B]/40 text-[#FBBF24] text-[10px] font-bold px-2 py-[2px] rounded-full inline-flex items-center gap-1">
+                  <Crown className="w-2.5 h-2.5" strokeWidth={2} />
+                  Pro FX
+                </span>
+              )}
+              {tpl.isCreatorFx && (
+                <span className="bg-white/[0.06] border border-white/20 text-zinc-200 text-[10px] font-bold px-2 py-[2px] rounded-full inline-flex items-center gap-1">
+                  <Crown className="w-2.5 h-2.5" strokeWidth={2} />
+                  Creator
+                </span>
+              )}
+              {selected && (
+                <span className="w-[22px] h-[22px] rounded-full bg-zinc-200 text-[#0B0D12] flex items-center justify-center shrink-0">
+                  <Check className="w-3.5 h-3.5" strokeWidth={2.75} />
+                </span>
+              )}
+            </div>
           </div>
 
-          {/* 2. EFFECTS Collapsible Section + Reset */}
-          <div className="pt-2 border-t border-white/[0.06] space-y-2">
-            <div className="flex items-center justify-between">
+          {/* Live Dark Stage Preview Box (h-[112px]) */}
+          <MultiLinePreviewCard
+            tpl={tpl}
+            selected={selected}
+            hovered={hovered}
+            animationStyle={selected ? animStyle : tpl.defaultAnimationStyle}
+            speedPct={selected ? speedUi : 50}
+            fxMode={selected ? fxMode : "premium"}
+          />
+        </button>
+
+        {/* Expanded Inline Card Tuner (Active Template — Clean Open Spacing matching reference) */}
+        {selected && (
+          <div className="mt-3.5 space-y-3">
+            {/* 1. ANIMATION Collapsible Section */}
+            <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={() => setFxOpen((o) => !o)}
-                className="flex items-center gap-1.5 text-[10.5px] font-mono font-semibold uppercase tracking-[0.12em] text-zinc-300 hover:text-white transition"
+                onClick={() => setAnimOpen((o) => !o)}
+                className="w-full flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-200 hover:text-white transition cursor-pointer"
               >
-                {fxOpen ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.8} />
+                {animOpen ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={2} />
                 ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.8} />
+                  <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={2} />
                 )}
-                <span>EFFECTS</span>
+                <span>ANIMATION</span>
               </button>
-              <button
-                type="button"
-                onClick={onResetTemplate}
-                title="Reset template to defaults"
-                className="w-6 h-6 rounded-md hover:bg-white/[0.07] text-zinc-400 hover:text-white flex items-center justify-center transition"
-              >
-                <RotateCcw className="w-3 h-3" strokeWidth={1.8} />
-              </button>
+
+              {animOpen && (
+                <div className="space-y-3 pt-0.5">
+                  {/* Smooth | Impact Segmented Pill */}
+                  <div className="bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
+                    {(["smooth", "impact"] as const).map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => onUpdateStyle({ animationStyle: m })}
+                        className={`py-1.5 text-xs rounded-full capitalize transition ${
+                          animStyle === m
+                            ? "bg-[#2563EB] text-white font-semibold"
+                            : "text-zinc-400 hover:text-white font-medium"
+                        }`}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Close Gap On | Off */}
+                  <div className="text-center">
+                    <div className="text-[11.5px] text-zinc-400 mb-1.5">Close Gap</div>
+                    <div className="w-[190px] mx-auto bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateStyle({ closeGap: true })}
+                        className={`py-1 text-xs rounded-full transition ${
+                          closeGapOn
+                            ? "bg-[#2563EB] text-white font-semibold"
+                            : "text-zinc-400 hover:text-white font-medium"
+                        }`}
+                      >
+                        On
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onUpdateStyle({ closeGap: false })}
+                        className={`py-1 text-xs rounded-full transition ${
+                          !closeGapOn
+                            ? "bg-[#2563EB] text-white font-semibold"
+                            : "text-zinc-400 hover:text-white font-medium"
+                        }`}
+                      >
+                        Off
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Speed Split-Track Slider (Blue left fill + vertical blue thumb + white right bar with blue end-dot) */}
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-zinc-300 w-12 shrink-0">Speed</span>
+                    <div className="relative flex-1 h-6 flex items-center">
+                      <div className="w-full h-2 rounded-full bg-white flex items-center relative">
+                        <div
+                          style={{ width: `${speedUi}%` }}
+                          className="h-2 bg-[#3B82F6] rounded-l-full"
+                        />
+                        <div
+                          style={{ left: `${speedUi}%` }}
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-1 h-5 bg-[#3B82F6] rounded-full shadow-[0_0_8px_rgba(59,130,246,0.75)] pointer-events-none"
+                        />
+                        <span className="absolute right-0.5 top-1/2 -translate-y-1/2 w-1.5 h-1.5 rounded-full bg-[#3B82F6] pointer-events-none" />
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={speedUi}
+                        onChange={(e) => {
+                          const pct = Number(e.target.value);
+                          onUpdateStyle({ animationSpeed: speedUiToMultiplier(pct) });
+                        }}
+                        aria-label="Animation speed"
+                        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      />
+                    </div>
+                    <div className="w-14 h-8 rounded-full bg-[#0B0D13] border border-white/10 text-white text-xs font-medium flex items-center justify-center tabular-nums shrink-0">
+                      {speedUi}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {fxOpen && (
-              <div>
-                <div className="bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStyle({ fxMode: "light" })}
-                    className={`py-1.5 text-[11.5px] rounded-full transition ${
-                      fxMode === "light"
-                        ? "bg-[#2563EB] text-white font-semibold"
-                        : "text-zinc-400 hover:text-white font-medium"
-                    }`}
-                  >
-                    Light Mode
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onUpdateStyle({ fxMode: "premium" })}
-                    className={`py-1.5 text-[11.5px] rounded-full inline-flex items-center justify-center gap-1 transition ${
-                      fxMode === "premium"
-                        ? "bg-[#2563EB] text-white font-semibold"
-                        : "text-zinc-400 hover:text-white font-medium"
-                    }`}
-                  >
-                    <Crown className="w-3 h-3" strokeWidth={2} />
-                    <span>Premium Mode</span>
-                  </button>
-                </div>
-                <p className="text-[11px] text-zinc-400 leading-relaxed mt-2">
-                  The template exactly as designed. Both Light Mode and Premium Mode FX are unlocked free during Public Beta.
-                </p>
+            {/* 2. EFFECTS Collapsible Section + Reset */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => setFxOpen((o) => !o)}
+                  className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-zinc-200 hover:text-white transition cursor-pointer"
+                >
+                  {fxOpen ? (
+                    <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={2} />
+                  ) : (
+                    <ChevronRight className="w-3.5 h-3.5 text-zinc-400" strokeWidth={2} />
+                  )}
+                  <span>EFFECTS</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onResetTemplate}
+                  title="Reset template to defaults"
+                  className="w-6 h-6 rounded-md hover:bg-white/[0.07] text-zinc-400 hover:text-white flex items-center justify-center transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.85} />
+                </button>
               </div>
-            )}
-          </div>
 
-          {/* 3. Customize > Action Row */}
-          <div className="mt-3 pt-2.5 border-t border-white/[0.07] flex items-center justify-between text-xs">
-            <span className="text-zinc-400">Fonts, colours, effects, position</span>
-            <button
-              type="button"
-              onClick={onCustomize}
-              className="text-[#3B82F6] hover:text-[#60A5FA] font-semibold inline-flex items-center gap-0.5 transition"
-            >
-              <span>Customize</span>
-              <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
-            </button>
+              {fxOpen && (
+                <div>
+                  <div className="bg-[#0B0D13] border border-white/[0.08] rounded-full p-1 grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onUpdateStyle({ fxMode: "light" })}
+                      className={`py-1.5 text-[11.5px] rounded-full transition ${
+                        fxMode === "light"
+                          ? "bg-[#2563EB] text-white font-semibold"
+                          : "text-zinc-400 hover:text-white font-medium"
+                      }`}
+                    >
+                      Light Mode
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onUpdateStyle({ fxMode: "premium" })}
+                      className={`py-1.5 text-[11.5px] rounded-full inline-flex items-center justify-center gap-1 transition ${
+                        fxMode === "premium"
+                          ? "bg-[#2563EB] text-white font-semibold"
+                          : "text-zinc-400 hover:text-white font-medium"
+                      }`}
+                    >
+                      <Crown className="w-3 h-3" strokeWidth={2} />
+                      <span>Premium Mode</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 leading-relaxed mt-2">
+                    The template exactly as designed. Both Light Mode and Premium Mode FX are unlocked free during Public Beta.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Customize > Action Row */}
+            <div className="pt-1.5 flex items-center justify-between text-[11.5px]">
+              <span className="text-zinc-400">Fonts, colours, effects, position</span>
+              <button
+                type="button"
+                onClick={onCustomize}
+                className="text-[#3B82F6] hover:text-[#60A5FA] font-semibold inline-flex items-center gap-0.5 transition cursor-pointer"
+              >
+                <span>Customize</span>
+                <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

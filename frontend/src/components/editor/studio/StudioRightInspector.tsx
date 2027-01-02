@@ -102,7 +102,35 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
 }) => {
   const fontUploadRef = useRef<HTMLInputElement | null>(null);
   const inspectorBodyRef = useRef<HTMLDivElement | null>(null);
+  const tabRowRef = useRef<HTMLDivElement | null>(null);
+  const tabBtnRefs = useRef<Record<InspectorTabId, HTMLButtonElement | null>>({
+    templates: null,
+    settings: null,
+    face: null,
+    fonts: null,
+    effects: null,
+  });
   const [activeTab, setActiveTab] = useState<InspectorTabId>("templates");
+  const [orbLeftPx, setOrbLeftPx] = useState<number>(42);
+
+  useEffect(() => {
+    const syncOrb = () => {
+      const btn = tabBtnRefs.current[activeTab];
+      const row = tabRowRef.current;
+      if (!btn || !row) return;
+      const rRect = row.getBoundingClientRect();
+      const bRect = btn.getBoundingClientRect();
+      setOrbLeftPx(bRect.left - rRect.left + bRect.width / 2);
+    };
+    syncOrb();
+    window.addEventListener("resize", syncOrb);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncOrb) : null;
+    if (ro && tabRowRef.current) ro.observe(tabRowRef.current);
+    return () => {
+      window.removeEventListener("resize", syncOrb);
+      ro?.disconnect();
+    };
+  }, [activeTab]);
 
   // Settings tab state
   const [selectedLayer, setSelectedLayer] = useState<CaptionLayerKey>("all");
@@ -327,14 +355,14 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
   };
 
   return (
-    <aside className="w-full h-full bg-[#0F1218] flex flex-col overflow-hidden">
-      {/* Arched Pill Mode Header with Overlapping Glowing Royal-Blue Circle Badge */}
-      <div className="px-2.5 pt-5 pb-2 border-b border-white/[0.06] bg-[#0F1218] shrink-0 relative">
-        <div className="relative rounded-2xl border border-white/[0.09] bg-[#141721] pt-5 pb-2 px-1">
+    <aside className="w-full h-full bg-[#0E1016] flex flex-col overflow-hidden">
+      {/* Arched Pill Mode Header with Overlapping Glowing Royal-Blue Circle Badge (No Bottom Divider) */}
+      <div className="px-3 pt-[24px] pb-2.5 bg-[#0E1016] shrink-0 relative">
+        <div
+          ref={tabRowRef}
+          className="relative rounded-[28px] border border-white/[0.11] bg-[#141720] pt-[24px] pb-[10px] px-3.5"
+        >
           {(() => {
-            const tabOrder: InspectorTabId[] = ["templates", "settings", "face", "fonts", "effects"];
-            const activeIdx = Math.max(0, tabOrder.indexOf(activeTab));
-            const leftPct = (activeIdx + 0.5) * 20;
             const icons = {
               templates: LayoutTemplate,
               settings: SlidersHorizontal,
@@ -345,14 +373,14 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
             const ActiveIcon = icons[activeTab];
             return (
               <span
-                style={{ left: `${leftPct}%` }}
-                className="absolute -top-5 -translate-x-1/2 w-10 h-10 rounded-full bg-gradient-to-b from-[#60A5FA] via-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shadow-[0_0_24px_rgba(59,130,246,0.7)] ring-4 ring-[#0F1218] transition-all duration-200"
+                style={{ left: `${orbLeftPx}px` }}
+                className="absolute -top-[19px] -translate-x-1/2 w-[38px] h-[38px] rounded-full bg-gradient-to-b from-[#60A5FA] via-[#2563EB] to-[#1D4ED8] text-white flex items-center justify-center shadow-[0_4px_24px_rgba(59,130,246,0.85)] ring-[3px] ring-[#0E1016] transition-all duration-200 pointer-events-none"
               >
-                <ActiveIcon className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                <ActiveIcon className="w-[17px] h-[17px]" strokeWidth={1.85} />
               </span>
             );
           })()}
-          <div className="grid grid-cols-5 gap-0.5 text-center">
+          <div className="flex items-center justify-between gap-1">
             {(
               [
                 { id: "templates" as const, label: "Templates" },
@@ -366,12 +394,15 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabBtnRefs.current[tab.id] = el;
+                  }}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`text-[9.5px] py-0.5 transition truncate ${
+                  className={`text-[10.5px] leading-none py-0.5 whitespace-nowrap shrink-0 transition cursor-pointer ${
                     active
                       ? "text-[#60A5FA] font-semibold"
-                      : "text-zinc-400 hover:text-zinc-100"
+                      : "text-zinc-300/80 hover:text-white font-medium"
                   }`}
                 >
                   {tab.label}
@@ -383,7 +414,7 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
       </div>
 
       {/* Scrollable Inspector Body */}
-      <div ref={inspectorBodyRef} className="flex-1 min-h-0 overflow-y-auto p-3 space-y-3">
+      <div ref={inspectorBodyRef} className="flex-1 min-h-0 overflow-y-auto px-3 pt-1 pb-3 space-y-3">
         {/* TAB 1: TEMPLATES (46 Multi-Line Creator Templates + Inline Tuner + Legacy Packs) */}
         {activeTab === "templates" && (
           <TemplatesTab
@@ -1127,13 +1158,13 @@ export const StudioRightInspector: React.FC<StudioRightInspectorProps> = ({
       </div>
 
       {/* Docked Bottom Export Bar */}
-      <div className="p-2.5 border-t border-white/[0.07] bg-[#11131A] shrink-0">
+      <div className="px-3 py-2.5 border-t border-white/[0.07] bg-[#0E1016] shrink-0">
         <button
           type="button"
           onClick={onOpenExport}
-          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold h-10 rounded-lg w-full flex items-center justify-center gap-2 transition cursor-pointer shadow-[0_4px_20px_rgba(37,99,235,0.4)]"
+          className="bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[13px] font-semibold h-[42px] rounded-[14px] w-full flex items-center justify-center gap-2 transition cursor-pointer shadow-[0_4px_20px_rgba(37,99,235,0.42)]"
         >
-          <Download className="w-[15px] h-[15px]" strokeWidth={1.75} />
+          <Download className="w-[15px] h-[15px]" strokeWidth={1.85} />
           <span>Export</span>
         </button>
       </div>
