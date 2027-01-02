@@ -244,15 +244,48 @@ export const MultiLinePreviewCard: React.FC<{
   const subTy = secSlide.translateY;
   const subTx = secSlide.translateX;
   const opacity = Math.min(1, phase * 2.2);
-  // Larger edge-to-edge scale matching the exact reference strip density
-  const s = 0.295;
+  // Crisp bold edge-to-edge preview scale across all 47 template cards
+  const s = 0.34;
 
   // Bespoke 1:1 miniature renders for templates with iconic asymmetric lockups
   const renderBespoke = (): React.ReactNode | null => {
+    if (tpl.id === "sm-blueberry") {
+      return (
+        <div className="flex flex-col items-center justify-center leading-none w-full" style={{ opacity }}>
+          <span
+            style={{
+              fontFamily: `"Poppins", sans-serif`,
+              textShadow: "0 4px 12px rgba(0,0,0,0.95)",
+              transform: `translate3d(${subTx.toFixed(1)}px, ${subTy.toFixed(1)}px, 0)`,
+            }}
+            className="text-[19px] font-extrabold text-white tracking-[-0.03em] z-10 -mb-2.5"
+          >
+            save this for your
+          </span>
+          <span
+            style={{
+              fontFamily: `"Oswald", sans-serif`,
+              background: "linear-gradient(180deg, #86BAFF 0%, #4D8DF8 100%)",
+              WebkitBackgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              filter: isPremium ? "drop-shadow(0 0 12px rgba(59,130,246,0.55)) drop-shadow(0 4px 10px rgba(0,0,0,0.92))" : "drop-shadow(0 4px 10px rgba(0,0,0,0.92))",
+              transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)`,
+            }}
+            className="text-[44px] font-bold uppercase tracking-[-0.02em] leading-[0.88]"
+          >
+            NEXT EDIT
+          </span>
+        </div>
+      );
+    }
+
     if (tpl.id === "sm-real-estate") {
       return (
-        <div className="flex flex-col items-start leading-[0.82]" style={{ transform: `scale(${heroScale.toFixed(3)})`, opacity }}>
-          <span style={{ fontFamily: `"Poppins", sans-serif` }} className="text-[12px] font-extrabold text-white ml-0.5 mb-[-3px] z-10">
+        <div className="flex flex-col items-start leading-none" style={{ transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)`, opacity }}>
+          <span
+            style={{ fontFamily: `"Poppins", sans-serif`, textShadow: "0 2px 8px rgba(0,0,0,0.9)" }}
+            className="text-[14px] font-extrabold text-white ml-0.5 -mb-2 z-10"
+          >
             your
           </span>
           <span
@@ -261,12 +294,16 @@ export const MultiLinePreviewCard: React.FC<{
               background: "linear-gradient(125deg, #1D4ED8 0%, #0284C7 55%, #38BDF8 100%)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
+              filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.85))",
             }}
-            className="text-[28px] font-black tracking-[-0.045em]"
+            className="text-[36px] font-black tracking-[-0.045em] leading-[0.95]"
           >
             dream
           </span>
-          <span style={{ fontFamily: `"Poppins", sans-serif` }} className="text-[12px] font-extrabold text-white ml-2 mt-1 mb-[-3px] z-10">
+          <span
+            style={{ fontFamily: `"Poppins", sans-serif`, textShadow: "0 2px 8px rgba(0,0,0,0.9)" }}
+            className="text-[14px] font-extrabold text-white ml-3 mt-0.5 -mb-2.5 z-10"
+          >
             new
           </span>
           <span
@@ -275,8 +312,9 @@ export const MultiLinePreviewCard: React.FC<{
               background: "linear-gradient(180deg, #FB923C 0%, #EA580C 100%)",
               WebkitBackgroundClip: "text",
               WebkitTextFillColor: "transparent",
+              filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.85))",
             }}
-            className="text-[28px] font-black tracking-[-0.045em] ml-1"
+            className="text-[36px] font-black tracking-[-0.045em] leading-[0.95] ml-1"
           >
             home
           </span>
@@ -325,17 +363,17 @@ export const MultiLinePreviewCard: React.FC<{
 
     if (tpl.id === "sm-blue-card") {
       return (
-        <div className="w-full flex flex-col items-center justify-center px-3" style={{ opacity, transform: `scale(${heroScale.toFixed(3)})` }}>
+        <div className="w-full flex flex-col items-center justify-center px-2" style={{ opacity, transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)` }}>
           <div
             style={{
               fontFamily: `"Playfair Display", Georgia, serif`,
               textShadow: isPremium ? "0 0 22px rgba(37,99,235,0.65), 0 4px 14px rgba(0,0,0,0.9)" : "0 4px 12px rgba(0,0,0,0.9)",
             }}
-            className="text-[40px] italic font-black text-[#2563EB] tracking-[-0.04em] leading-[0.86]"
+            className="text-[48px] italic font-black text-[#2563EB] tracking-[-0.04em] leading-[0.86]"
           >
             Samsaam
           </div>
-          <div className="w-[82%] flex justify-between text-[10px] font-extrabold text-white -mt-1.5 tracking-tight">
+          <div className="w-[88%] flex justify-between text-[11px] font-extrabold text-white -mt-2 tracking-tight z-10">
             <span>new</span>
             <span>release</span>
             <span>today</span>
@@ -420,13 +458,13 @@ export const MultiLinePreviewCard: React.FC<{
 
     if (tpl.id === "sm-fire") {
       return (
-        <div className="flex flex-col items-center justify-center leading-[0.95] text-center" style={{ opacity, transform: `scale(${heroScale.toFixed(3)})` }}>
+        <div className="flex flex-col items-center justify-center leading-[0.94] text-center w-full" style={{ opacity, transform: `scale3d(${heroScale.toFixed(3)}, ${heroScale.toFixed(3)}, 1)` }}>
           <span
             style={{
               fontFamily: `"Montserrat", sans-serif`,
               textShadow: isPremium ? "0 0 18px rgba(249,115,22,0.9), 0 2px 8px rgba(0,0,0,0.95)" : "0 2px 8px rgba(0,0,0,0.95)",
             }}
-            className="text-[12px] font-black italic uppercase tracking-wider text-[#FACC15]"
+            className="text-[14px] font-black italic uppercase tracking-wider text-[#FACC15]"
           >
             BUT THEN SOMEBODY
           </span>
@@ -438,7 +476,7 @@ export const MultiLinePreviewCard: React.FC<{
               WebkitTextFillColor: "transparent",
               filter: isPremium ? "drop-shadow(0 0 14px rgba(249,115,22,0.9))" : undefined,
             }}
-            className="text-[26px] uppercase tracking-tight mt-0.5"
+            className="text-[32px] uppercase tracking-tight mt-0.5 whitespace-nowrap"
           >
             AT YOUR POSITION
           </span>

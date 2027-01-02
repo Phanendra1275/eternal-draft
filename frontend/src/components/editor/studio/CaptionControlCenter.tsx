@@ -273,8 +273,8 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
 
   return (
     <aside className="w-full h-full bg-[#0F1218] flex flex-col overflow-hidden">
-      {/* Top 5-Tab Bar: crisp white text labels matching screenshot 1:1 */}
-      <div className="h-[46px] px-3 border-b border-white/[0.06] flex items-center gap-3 text-[12px] shrink-0 overflow-x-auto ed-no-scrollbar">
+      {/* Top 5-Tab Bar: compact spacing so ALL 4 tabs + divider + full Search icon stay visible */}
+      <div className="h-[46px] px-2.5 border-b border-white/[0.06] flex items-center gap-2 text-[11px] shrink-0 overflow-hidden">
         {(
           [
             { id: "captions", label: "Captions" },
@@ -289,7 +289,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`py-1.5 text-[12px] whitespace-nowrap transition shrink-0 ${
+              className={`py-1 text-[11px] whitespace-nowrap transition shrink-0 ${
                 active
                   ? "text-white font-semibold"
                   : "text-zinc-300/80 hover:text-white font-medium"
@@ -313,7 +313,7 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
               : "text-[#3B82F6] hover:bg-white/[0.06]"
           }`}
         >
-          <Search className="w-[15px] h-[15px]" strokeWidth={2} />
+          <Search className="w-[14px] h-[14px]" strokeWidth={2} />
         </button>
       </div>
 

@@ -60,6 +60,8 @@ interface StudioCenterStageProps {
   fontSize: number;
   faceLock?: boolean;
   faceTrackKeyframes?: FaceTrackKeyframe[];
+  fitMode?: "contain" | "cover";
+  onToggleFitMode?: () => void;
   onTogglePlay: () => void;
   onSeek: (sec: number) => void;
   onCyclePlaybackRate: () => void;
@@ -93,6 +95,8 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
   fontSize,
   faceLock = false,
   faceTrackKeyframes,
+  fitMode = "contain",
+  onToggleFitMode,
   onTogglePlay,
   onSeek,
   onCyclePlaybackRate,
@@ -132,71 +136,88 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
       />
 
       {/* Top Stage Bar (h-10 docked header — clean left controls, resolution overlaid inside video like reference) */}
-      <div className="h-10 px-3 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-start gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
-        <button
-          type="button"
-          onClick={() => replaceInputRef.current?.click()}
-          className="h-7 px-2.5 rounded-md bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
-          title="Swap footage while preserving captions"
-        >
-          <ArrowLeftRight className="w-[13px] h-[13px] text-zinc-400" strokeWidth={1.75} />
-          <span>Replace video</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onToggleSafeZone}
-          className={`h-7 px-2.5 rounded-md border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
-            safeZone
-              ? "border-[#3B82F6] bg-[#2563EB]/20 text-[#93C5FD]"
-              : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
-          }`}
-        >
-          <LayoutGrid className="w-[13px] h-[13px]" strokeWidth={1.75} />
-          <span>Safe zone</span>
-        </button>
-
-        <div className="relative shrink-0">
+      <div className="h-10 px-3 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-between gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
-            onClick={() => setPlatformOpen((o) => !o)}
-            className="h-7 px-2.5 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition"
+            onClick={() => replaceInputRef.current?.click()}
+            className="h-7 px-2.5 rounded-md bg-[#171A24] hover:bg-[#1E2230] border border-white/[0.06] text-[11px] font-medium text-zinc-200 flex items-center gap-1.5 transition shrink-0"
+            title="Swap footage while preserving captions"
           >
-            <span>
-              {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
-            </span>
-            <ChevronDown className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
+            <ArrowLeftRight className="w-[13px] h-[13px] text-zinc-400" strokeWidth={1.75} />
+            <span>Replace video</span>
           </button>
-          {platformOpen && (
-            <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
-              {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => {
-                    onSelectPlatform(p);
-                    if (!safeZone) onToggleSafeZone();
-                    setPlatformOpen(false);
-                  }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
-                    safeZonePlatform === p
-                      ? "bg-[#2563EB]/30 text-[#93C5FD] font-semibold"
-                      : "text-zinc-300 hover:bg-white/[0.06]"
-                  }`}
-                >
-                  {SAFE_ZONE_SPECS[p].label}
-                </button>
-              ))}
-            </div>
-          )}
+
+          <button
+            type="button"
+            onClick={onToggleSafeZone}
+            className={`h-7 px-2.5 rounded-md border text-[11px] font-medium flex items-center gap-1.5 transition shrink-0 ${
+              safeZone
+                ? "border-[#3B82F6] bg-[#2563EB]/20 text-[#93C5FD]"
+                : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
+            }`}
+          >
+            <LayoutGrid className="w-[13px] h-[13px]" strokeWidth={1.75} />
+            <span>Safe zone</span>
+          </button>
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setPlatformOpen((o) => !o)}
+              className="h-7 px-2.5 rounded-md border border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 transition"
+            >
+              <span>
+                {safeZone ? SAFE_ZONE_SPECS[safeZonePlatform].shortLabel : "Choose platform"}
+              </span>
+              <ChevronDown className="w-3 h-3 text-zinc-400" strokeWidth={1.75} />
+            </button>
+            {platformOpen && (
+              <div className="absolute left-0 top-8 z-40 w-40 rounded-xl border border-white/[0.12] bg-[#171A24] shadow-2xl p-1 space-y-0.5">
+                {(["instagram", "youtube", "facebook"] as SafeZonePlatform[]).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => {
+                      onSelectPlatform(p);
+                      if (!safeZone) onToggleSafeZone();
+                      setPlatformOpen(false);
+                    }}
+                    className={`w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] transition ${
+                      safeZonePlatform === p
+                        ? "bg-[#2563EB]/30 text-[#93C5FD] font-semibold"
+                        : "text-zinc-300 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    {SAFE_ZONE_SPECS[p].label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
+
+        {onToggleFitMode && (
+          <button
+            type="button"
+            onClick={onToggleFitMode}
+            title="Toggle video framing between Fill (crop to 9:16 edge-to-edge) and Fit (full frame)"
+            className={`h-7 px-2.5 rounded-md border text-[11px] font-medium transition shrink-0 ${
+              fitMode === "cover"
+                ? "border-[#3B82F6]/60 bg-[#2563EB]/20 text-[#93C5FD]"
+                : "border-white/[0.06] bg-[#171A24] hover:bg-[#1E2230] text-zinc-300"
+            }`}
+          >
+            {fitMode === "cover" ? "Fill" : "Fit"}
+          </button>
+        )}
       </div>
 
       {/* Center Canvas Viewport */}
       <div className="flex-1 min-h-0 flex items-center justify-center p-2 bg-[#0B0D13] relative overflow-hidden">
         <div
           ref={stageRef}
-          className="relative flex-1 min-h-0 max-h-full rounded-2xl overflow-hidden border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.85)] bg-black flex items-center justify-center"
+          className="relative min-h-0 rounded-2xl overflow-hidden border border-white/[0.1] shadow-[0_24px_64px_rgba(0,0,0,0.85)] bg-black flex items-center justify-center"
           style={{
             aspectRatio:
               aspectRatio === "16:9"
@@ -206,8 +227,8 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
                   : aspectRatio === "4:5"
                     ? "4 / 5"
                     : "9 / 16",
-            width: aspectRatio === "16:9" ? "100%" : "auto",
             height: aspectRatio === "16:9" ? "auto" : "100%",
+            width: aspectRatio === "16:9" ? "100%" : "auto",
             maxWidth: "100%",
             maxHeight: "100%",
           }}

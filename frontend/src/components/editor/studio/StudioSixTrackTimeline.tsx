@@ -109,37 +109,47 @@ const SplitLinesSwapIcon: React.FC<{ className?: string }> = ({ className = "w-3
 );
 
 const ContinuousWaveformSvg: React.FC<{ bars: number[] }> = ({ bars }) => {
-  const n = Math.max(2, bars.length);
-  const w = 1000;
-  const h = 100;
-  const mid = 50;
-  let dOuter = `M 0 ${mid} `;
-  let dCore = `M 0 ${mid} `;
-  for (let i = 0; i < n; i++) {
-    const x = (i / (n - 1)) * w;
-    const amp = Math.max(5, Math.min(48, (bars[i] / 100) * 46));
-    const core = Math.max(2.5, amp * 0.56);
-    dOuter += `L ${x.toFixed(1)} ${(mid - amp).toFixed(1)} `;
-    dCore += `L ${x.toFixed(1)} ${(mid - core).toFixed(1)} `;
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    const x = (i / (n - 1)) * w;
-    const amp = Math.max(5, Math.min(48, (bars[i] / 100) * 46));
-    const core = Math.max(2.5, amp * 0.56);
-    dOuter += `L ${x.toFixed(1)} ${(mid + amp).toFixed(1)} `;
-    dCore += `L ${x.toFixed(1)} ${(mid + core).toFixed(1)} `;
-  }
-  dOuter += "Z";
-  dCore += "Z";
+  const count = Math.min(260, Math.max(120, bars.length));
+  const step = 1000 / count;
+  const barW = Math.max(1.4, step * 0.56);
   return (
     <svg
-      viewBox={`0 0 ${w} ${h}`}
+      viewBox="0 0 1000 100"
       preserveAspectRatio="none"
       className="w-full h-full block pointer-events-none"
       aria-hidden="true"
     >
-      <path d={dOuter} fill="#4ADE80" fillOpacity="0.88" />
-      <path d={dCore} fill="#FFFFFF" fillOpacity="0.94" />
+      {Array.from({ length: count }).map((_, i) => {
+        const srcIdx = Math.min(bars.length - 1, Math.floor((i / count) * bars.length));
+        const raw = bars[srcIdx] ?? 24;
+        // Authentic sharp vocal-burst peak envelope variation
+        const spike = 0.45 + 0.55 * Math.abs(Math.sin(i * 1.37 + srcIdx * 0.41));
+        const h = Math.max(8, Math.min(92, raw * spike));
+        const core = Math.max(4, h * 0.52);
+        const x = i * step;
+        return (
+          <g key={i}>
+            <rect
+              x={x}
+              y={(100 - h) / 2}
+              width={barW}
+              height={h}
+              rx={barW / 2}
+              fill="#4ADE80"
+              fillOpacity="0.9"
+            />
+            <rect
+              x={x}
+              y={(100 - core) / 2}
+              width={barW}
+              height={core}
+              rx={barW / 2}
+              fill="#FFFFFF"
+              fillOpacity="0.95"
+            />
+          </g>
+        );
+      })}
     </svg>
   );
 };

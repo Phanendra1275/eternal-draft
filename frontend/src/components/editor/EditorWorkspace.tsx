@@ -1484,12 +1484,12 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
           {/* EXACT ASYMMETRIC MAIN BODY BELOW HEADER */}
           <div className="flex-1 min-h-0 flex gap-2 p-2 bg-[#0A0B0E] overflow-hidden">
             {/* 1. LEFT WORKSPACE BLOCK: Panels 1 & 2 on top, Timeline DOCKED STRICTLY underneath! */}
-            <div className="flex flex-col flex-1 min-w-0 min-[1200px]:min-w-[600px] min-[1200px]:max-w-[54vw] gap-2 min-h-0">
+            <div className="flex flex-col flex-1 min-w-0 min-[1200px]:min-w-[660px] min-[1200px]:max-w-[56vw] gap-2 min-h-0">
               {/* Top Half: Panel 1 (Captions) + Panel 2 (Animations / Sounds) */}
               <div className="flex-1 min-h-0 flex gap-2">
                 {/* Panel 1 — Caption Control Center */}
                 <div
-                  className={`min-h-0 flex-1 min-w-0 min-[1200px]:min-w-[330px] bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden ${
+                  className={`min-h-0 flex-1 min-w-0 min-[1200px]:min-w-[380px] bg-[#11131A] border border-white/[0.08] rounded-xl flex flex-col overflow-hidden ${
                     tabletPane === "captions" ? "flex" : "hidden min-[1200px]:flex"
                   }`}
                 >
@@ -1528,7 +1528,7 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                     tabletPane === "drawer"
                       ? "flex flex-1 min-w-0"
                       : contextDrawerOpen
-                        ? "hidden min-[1200px]:flex min-[1200px]:w-[255px]"
+                        ? "hidden min-[1200px]:flex min-[1200px]:w-[238px]"
                         : "hidden"
                   }`}
                 >
@@ -1655,6 +1655,17 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                 fontSize={project.styleConfig.fontSize}
                 faceLock={Boolean(project.styleConfig.audioEffects?.faceLock)}
                 faceTrackKeyframes={project.styleConfig.faceTrackKeyframes}
+                fitMode={project.styleConfig.mediaTransform?.fitMode === "cover" ? "cover" : "contain"}
+                onToggleFitMode={() => {
+                  const cur = project.styleConfig.mediaTransform;
+                  const nextFit = cur?.fitMode === "cover" ? "contain" : "cover";
+                  updateStyle({
+                    mediaTransform: {
+                      ...(cur ?? DEFAULT_MEDIA_TRANSFORM),
+                      fitMode: nextFit,
+                    },
+                  });
+                }}
                 onTogglePlay={togglePlay}
                 onSeek={handleSeek}
                 onCyclePlaybackRate={() =>
