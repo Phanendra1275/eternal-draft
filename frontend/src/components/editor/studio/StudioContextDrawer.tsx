@@ -53,43 +53,42 @@ const SfxFolderCard: React.FC<{
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       aria-label={`${folder.name}, ${count} ${count === 1 ? "sound" : "sounds"}`}
-      className="relative w-full h-[96px] text-left focus:outline-none overflow-visible transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+      className="relative w-full aspect-[1.16/1] text-left focus:outline-none overflow-visible transition-transform duration-150 active:scale-[0.97] cursor-pointer"
       style={{ zIndex: hovered ? 30 : 1 }}
     >
-      {/* Unified SVG Folder Back Shell (seamless macOS tab lip + pocket rim) */}
-      <svg
-        viewBox="0 0 112 96"
-        preserveAspectRatio="none"
+      {/* Inset Rounded Top-Left Tab Lip + Inner Pocket Back Plate (Matches Reference 1:1) */}
+      <div
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full pointer-events-none"
+        className="pointer-events-none absolute top-0 left-[6%] w-[39%] h-[18px] rounded-t-[9px]"
         style={{
-          filter: hovered
-            ? "drop-shadow(0 12px 22px rgba(0,0,0,0.52))"
-            : "drop-shadow(0 8px 16px rgba(0,0,0,0.38))",
-          transition: `transform 260ms ${flapEase}, filter 260ms ease`,
+          background: folder.backColor,
+          transition: `transform 260ms ${flapEase}`,
           transform: hovered ? "translate3d(0, -1px, 0)" : "translate3d(0, 0, 0)",
         }}
-      >
-        <path
-          d="M 0,13 Q 0,1 12,1 L 36,1 C 43,1 45,12 52,12 L 99,12 Q 112,12 112,25 L 112,83 Q 112,96 99,96 L 13,96 Q 0,96 0,83 Z"
-          fill={folder.backColor}
-        />
-        {/* Subtle inner pocket shadow along the top rim of the tab */}
-        <path
-          d="M 0,13 Q 0,1 12,1 L 36,1 C 43,1 45,12 52,12 L 99,12 Q 112,12 112,25 L 112,30 L 0,30 Z"
-          fill={isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.08)"}
-        />
-      </svg>
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-[9px] bottom-0 rounded-[14px]"
+        style={{
+          background: folder.backColor,
+          filter: isLight ? "brightness(0.95)" : "brightness(0.84)",
+          boxShadow: hovered
+            ? "0 12px 24px rgba(0,0,0,0.52)"
+            : "0 8px 16px rgba(0,0,0,0.38)",
+          transition: `box-shadow 260ms ease, transform 260ms ${flapEase}`,
+          transform: hovered ? "translate3d(0, -1px, 0)" : "translate3d(0, 0, 0)",
+        }}
+      />
 
       {/* 3 Fanned Audio-Waveform Mini Cards (seated tightly inside the pocket!) */}
-      <div className="pointer-events-none absolute inset-x-0 top-[14px] h-[54px] overflow-visible z-10">
+      <div className="pointer-events-none absolute inset-x-0 top-[12px] h-[56px] overflow-visible z-10">
         {/* Left Card — Obsidian Slate */}
         <div
-          className="absolute bottom-[4px] left-[7%] w-[38%] h-[48px] rounded-[7px] border border-white/85 bg-[#0B101D] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
+          className="absolute bottom-[6px] left-[7%] w-[38%] h-[46px] rounded-[7px] border border-white/85 bg-[#0B101D] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
           style={{
             opacity: hovered ? 1 : 0,
             transform: hovered
-              ? "translate3d(-2px, -24px, 0) scale(1) rotate(-13deg)"
+              ? "translate3d(-2px, -21px, 0) scale(1) rotate(-13deg)"
               : "translate3d(6px, 14px, 0) scale(0.82) rotate(0deg)",
             transition: `transform 300ms ${springEase} 0ms, opacity 200ms ease`,
             willChange: "transform, opacity",
@@ -106,11 +105,11 @@ const SfxFolderCard: React.FC<{
 
         {/* Right Card — Deep Royal Violet */}
         <div
-          className="absolute bottom-[4px] right-[7%] w-[38%] h-[48px] rounded-[7px] border border-white/85 bg-[#4C1D95] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
+          className="absolute bottom-[6px] right-[7%] w-[38%] h-[46px] rounded-[7px] border border-white/85 bg-[#4C1D95] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
           style={{
             opacity: hovered ? 1 : 0,
             transform: hovered
-              ? "translate3d(2px, -24px, 0) scale(1) rotate(13deg)"
+              ? "translate3d(2px, -21px, 0) scale(1) rotate(13deg)"
               : "translate3d(-6px, 14px, 0) scale(0.82) rotate(0deg)",
             transition: `transform 310ms ${springEase} 40ms, opacity 200ms ease`,
             willChange: "transform, opacity",
@@ -127,11 +126,11 @@ const SfxFolderCard: React.FC<{
 
         {/* Center Card — Deep Royal Blue (Twin Tall Waveform Spikes!) */}
         <div
-          className="absolute bottom-[6px] left-[29%] z-10 w-[42%] h-[52px] rounded-[7px] border border-white/95 bg-[#16347A] shadow-[0_8px_18px_rgba(0,0,0,0.58)] flex items-center justify-center gap-[2px] px-1.5"
+          className="absolute bottom-[8px] left-[29%] z-10 w-[42%] h-[50px] rounded-[7px] border border-white/95 bg-[#16347A] shadow-[0_8px_18px_rgba(0,0,0,0.58)] flex items-center justify-center gap-[2px] px-1.5"
           style={{
             opacity: hovered ? 1 : 0,
             transform: hovered
-              ? "translate3d(0, -26px, 0) scale(1) rotate(0deg)"
+              ? "translate3d(0, -23px, 0) scale(1) rotate(0deg)"
               : "translate3d(0, 16px, 0) scale(0.82) rotate(0deg)",
             transition: `transform 320ms ${springEase} 20ms, opacity 200ms ease`,
             willChange: "transform, opacity",
@@ -149,11 +148,11 @@ const SfxFolderCard: React.FC<{
 
       {/* 3D Perspective Wrapper (inner div avoids Chromium button 3D flattening) */}
       <div
-        className="absolute inset-x-0 top-[12px] bottom-0 z-20 pointer-events-none"
+        className="absolute inset-x-0 top-[9px] bottom-0 z-20 pointer-events-none"
         style={{ perspective: "460px" }}
       >
         <div
-          className="relative w-full h-full rounded-[14px] rounded-tl-[11px] px-3 pb-2.5 pt-2 flex flex-col justify-end overflow-hidden"
+          className="relative w-full h-full rounded-[14px] px-3 pb-2.5 pt-2 flex flex-col justify-end overflow-hidden"
           style={{
             background: folder.gradient,
             color: folder.textColor,
@@ -164,8 +163,8 @@ const SfxFolderCard: React.FC<{
             transition: `transform 290ms ${flapEase}`,
             willChange: "transform",
             boxShadow: isLight
-              ? "inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -6px 14px rgba(0,0,0,0.08)"
-              : "inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -8px 16px rgba(0,0,0,0.16)",
+              ? "inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -6px 14px rgba(0,0,0,0.06)"
+              : "inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -8px 16px rgba(0,0,0,0.14)",
           }}
         >
           {/* Smooth top-right satin glass highlight */}
@@ -173,18 +172,18 @@ const SfxFolderCard: React.FC<{
             className="absolute inset-0 pointer-events-none"
             style={{
               background: isLight
-                ? "linear-gradient(215deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 55%)"
-                : "linear-gradient(215deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 58%)",
+                ? "linear-gradient(215deg, rgba(255,255,255,0.5) 0%, rgba(255,255,255,0) 55%)"
+                : "linear-gradient(215deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0) 58%)",
             }}
           />
           <div
-            className={`relative z-10 text-[12.5px] font-semibold leading-tight tracking-[-0.01em] truncate ${
-              isLight ? "" : "drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]"
+            className={`relative z-10 text-[12.5px] font-bold leading-tight tracking-[-0.01em] truncate ${
+              isLight ? "" : "drop-shadow-[0_1px_1px_rgba(0,0,0,0.18)]"
             }`}
           >
             {folder.name}
           </div>
-          <div className="relative z-10 text-[10px] opacity-85 font-medium mt-0.5">
+          <div className="relative z-10 text-[10.5px] opacity-85 font-medium mt-[2px]">
             {count} {count === 1 ? "sound" : "sounds"}
           </div>
         </div>
@@ -424,10 +423,10 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
 
     return (
       <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
-        <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
+        <div className="h-[44px] px-3.5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[13px] font-semibold text-white">Sounds</span>
-            <span className="text-[11px] font-mono text-zinc-500">
+            <span className="text-[13.5px] font-semibold text-white tracking-[-0.01em]">Sounds</span>
+            <span className="text-[12px] font-medium text-zinc-400 tabular-nums">
               {allSfx.length || BUILTIN_SFX_LIBRARY.length}
             </span>
           </div>
@@ -436,29 +435,29 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
             onClick={onCloseSounds}
             title="Close Sounds and return to Animations"
             aria-label="Close Sounds"
-            className="w-6 h-6 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition"
+            className="w-7 h-7 rounded-md hover:bg-white/10 text-zinc-400 hover:text-white flex items-center justify-center transition"
           >
-            <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="p-2.5 pb-1.5 space-y-2.5 shrink-0">
-          {/* Dashed Audio Preview Card with Dotted Midpoint Line (Matches Reference 1:1) */}
-          <div className="rounded-xl border border-dashed border-white/[0.15] bg-[#131620] p-3 space-y-2.5">
-            <div className="flex items-center gap-2.5">
+        <div className="px-3 pt-3 pb-3 space-y-2.5 border-b border-white/[0.08] shrink-0">
+          {/* Audio Preview Card — solid hairline border, hollow play triangle & dotted bar */}
+          <div className="rounded-[18px] border border-white/[0.10] bg-[#0F1218] px-3.5 py-3.5 space-y-3">
+            <div className="flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => previewSound && void playSfxPreview(previewSound, 0.78)}
-                className="w-9 h-9 rounded-full bg-[#1C2E52] hover:bg-[#2563EB] border border-[#3B82F6]/40 text-[#60A5FA] hover:text-white flex items-center justify-center shrink-0 transition"
+                className="w-10 h-10 rounded-full bg-[#16305E] hover:bg-[#1E40AF] border border-[#3B82F6]/30 text-[#3B82F6] hover:text-white flex items-center justify-center shrink-0 transition"
                 title="Play preview"
               >
-                <Play className="w-4 h-4 fill-current ml-0.5" strokeWidth={1.75} />
+                <Play className="w-4 h-4 ml-0.5" strokeWidth={1.85} />
               </button>
               <div className="min-w-0 flex-1">
-                <div className="text-[12px] font-semibold text-white truncate">
+                <div className="text-[13px] font-bold text-white leading-tight truncate">
                   {previewSound ? previewSound.name : "Pick a sound"}
                 </div>
-                <div className="text-[10px] text-zinc-400 truncate">
+                <div className="text-[11px] text-zinc-400 leading-snug mt-0.5 truncate">
                   {previewSound
                     ? `${previewSound.duration}s · Hover to preview`
                     : "Hover or tap a name to hear it"}
@@ -466,7 +465,7 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
               </div>
             </div>
             {previewSound ? (
-              <div className="flex items-center gap-[2px] h-3.5 px-1">
+              <div className="flex items-center gap-[2px] h-3 px-0.5">
                 {previewBars.map((h, i) => (
                   <span
                     key={i}
@@ -476,26 +475,30 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
                 ))}
               </div>
             ) : (
-              <div className="w-full border-b border-dashed border-white/[0.16]" />
+              <div className="flex items-center justify-between gap-[3px] px-0.5 h-2.5" aria-hidden="true">
+                {Array.from({ length: 30 }).map((_, i) => (
+                  <span key={i} className="w-[3px] h-[2px] rounded-full bg-white/[0.22]" />
+                ))}
+              </div>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             <div className="relative flex-1 min-w-0">
-              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" strokeWidth={1.75} />
               <input
                 value={sfxSearch}
                 onChange={(e) => setSfxSearch(e.target.value)}
                 placeholder="Search"
-                className="w-full h-8 rounded-lg border border-white/[0.08] bg-[#171A24] pl-8 pr-2 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
+                className="w-full h-9 rounded-[11px] border border-white/[0.10] bg-[#0F1218] pl-8 pr-2.5 text-[12px] text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
               />
             </div>
             <button
               type="button"
               onClick={() => sfxUploadRef.current?.click()}
-              className="h-8 px-2.5 rounded-lg border border-white/[0.08] bg-[#171A24] hover:bg-[#1E2230] text-[11px] font-medium text-zinc-200 flex items-center gap-1 shrink-0 transition"
+              className="h-9 px-3 rounded-[11px] border border-white/[0.10] bg-[#13161E] hover:bg-[#1B202C] text-[12px] font-semibold text-white flex items-center gap-1.5 shrink-0 transition"
             >
-              <Upload className="w-3 h-3" strokeWidth={1.75} />
+              <Upload className="w-3.5 h-3.5" strokeWidth={1.85} />
               <span>Import</span>
             </button>
             <input
@@ -508,10 +511,10 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
           </div>
         </div>
 
-        {/* Folder Grid (3D macOS Hover Pop-Up with 3 Fanned Sound-Wave Cards) or Drill-Down List */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-6 pb-4">
+        {/* Folder Grid (Exact 2-col chunky proportions + 3D hover pop-up cards) or Drill-Down List */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-3 pt-4 pb-4">
           {!showList ? (
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5">
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4">
               {SFX_FOLDERS.map((folder) => {
                 const count =
                   folder.id === "favourites"
@@ -610,8 +613,8 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
 
   return (
     <aside className="w-full h-full bg-[#11131A] flex flex-col overflow-hidden">
-      <div className="h-10 px-3 border-b border-white/[0.07] flex items-center justify-between shrink-0">
-        <span className="text-[13px] font-semibold text-white">Animations</span>
+      <div className="h-[44px] px-3.5 border-b border-white/[0.08] flex items-center justify-between shrink-0">
+        <span className="text-[13.5px] font-semibold text-white tracking-[-0.01em]">Animations</span>
         <span className="text-[11px] font-medium text-[#60A5FA] truncate">
           {getAnimationName(animationPreset)}
         </span>

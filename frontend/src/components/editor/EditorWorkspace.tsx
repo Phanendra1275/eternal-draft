@@ -1522,13 +1522,13 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                   />
                 </div>
 
-                {/* Panel 2 — Animations / Sounds Drawer (w-[260px]) */}
+                {/* Panel 2 — Animations / Sounds Drawer (matches reference chunky proportions) */}
                 <div
                   className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
                     tabletPane === "drawer"
                       ? "flex flex-1 min-w-0"
                       : contextDrawerOpen
-                        ? "hidden min-[1200px]:flex min-[1200px]:w-[260px]"
+                        ? "hidden min-[1200px]:flex min-[1200px]:w-[258px] min-[1400px]:w-[280px]"
                         : "hidden"
                   }`}
                 >
