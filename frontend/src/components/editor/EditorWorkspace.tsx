@@ -1522,13 +1522,17 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                   />
                 </div>
 
-                {/* Panel 2 — Animations / Sounds Drawer (matches reference chunky proportions) */}
+                {/* Panel 2 — Animations / Sounds Drawer (fixed crisp desktop width, tablet-only flex-1) */}
                 <div
                   className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
                     tabletPane === "drawer"
-                      ? "flex flex-1 min-w-0"
+                      ? `flex max-[1199px]:flex-1 max-[1199px]:min-w-0 ${
+                          contextDrawerOpen
+                            ? "min-[1200px]:w-[250px] min-[1440px]:w-[264px] min-[1700px]:w-[288px]"
+                            : "min-[1200px]:hidden"
+                        }`
                       : contextDrawerOpen
-                        ? "hidden min-[1200px]:flex min-[1200px]:w-[258px] min-[1400px]:w-[280px]"
+                        ? "hidden min-[1200px]:flex min-[1200px]:w-[250px] min-[1440px]:w-[264px] min-[1700px]:w-[288px]"
                         : "hidden"
                   }`}
                 >
@@ -1616,7 +1620,9 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
                     } else {
                       setContextMode("sounds");
                       setContextDrawerOpen(true);
-                      setTabletPane("drawer");
+                      if (typeof window !== "undefined" && window.innerWidth < 1200) {
+                        setTabletPane("drawer");
+                      }
                     }
                   }}
                 />
@@ -1633,8 +1639,8 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
               {contextDrawerOpen ? <ChevronLeft className="w-2.5 h-2.5" /> : <ChevronRight className="w-2.5 h-2.5" />}
             </button>
 
-            {/* 2. CENTER FULL-HEIGHT 9:16 VIDEO STAGE (Hugs video aspect ratio with ZERO empty black side gaps!) */}
-            <div className="hidden min-[900px]:flex shrink-0 w-[300px] min-[1200px]:w-[clamp(340px,28vw,480px)] min-h-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden">
+            {/* 2. CENTER FULL-HEIGHT 9:16 VIDEO STAGE (Hugs video aspect ratio matching reference ~25.5%) */}
+            <div className="hidden min-[900px]:flex shrink-0 w-[300px] min-[1200px]:w-[clamp(330px,25.5vw,485px)] min-h-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden">
               <StudioCenterStage
                 playerRef={playerRef}
                 playerInputProps={playerInputProps}
@@ -1688,8 +1694,8 @@ export const EditorWorkspace: React.FC<{ projectId: string }> = ({ projectId }) 
             <div
               className={`min-h-0 shrink-0 bg-[#11131A] border border-white/[0.08] rounded-xl flex-col overflow-hidden ${
                 tabletPane === "inspector"
-                  ? "flex w-[320px] min-[1200px]:w-[330px]"
-                  : "hidden min-[1200px]:flex min-[1200px]:w-[330px]"
+                  ? "flex w-[320px] min-[1200px]:w-[330px] min-[1700px]:w-[364px]"
+                  : "hidden min-[1200px]:flex min-[1200px]:w-[330px] min-[1700px]:w-[364px]"
               }`}
             >
               <StudioRightInspector

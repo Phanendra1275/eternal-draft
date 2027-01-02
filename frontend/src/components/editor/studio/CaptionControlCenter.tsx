@@ -273,34 +273,36 @@ export const CaptionControlCenter: React.FC<CaptionControlCenterProps> = ({
 
   return (
     <aside className="w-full h-full bg-[#0F1218] flex flex-col overflow-hidden">
-      {/* Top 5-Tab Bar: compact spacing so ALL 4 tabs + divider + full Search icon stay visible */}
-      <div className="h-[46px] px-2.5 border-b border-white/[0.06] flex items-center gap-2 text-[11px] shrink-0 overflow-hidden">
-        {(
-          [
-            { id: "captions", label: "Captions" },
-            { id: "settings", label: "Caption Settings" },
-            { id: "lines", label: "Words on each line" },
-            { id: "translate", label: "Translate" },
-          ] as const
-        ).map((tab) => {
-          const active = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`py-1 text-[11px] whitespace-nowrap transition shrink-0 ${
-                active
-                  ? "text-white font-semibold"
-                  : "text-zinc-300/80 hover:text-white font-medium"
-              }`}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
+      {/* Top 5-Tab Bar: evenly spaced across row with divider + Search icon */}
+      <div className="h-[44px] px-3.5 border-b border-white/[0.08] flex items-center gap-2 shrink-0 overflow-hidden">
+        <div className="flex-1 min-w-0 flex items-center justify-between gap-2 pr-2">
+          {(
+            [
+              { id: "captions", label: "Captions" },
+              { id: "settings", label: "Caption Settings" },
+              { id: "lines", label: "Words on each line" },
+              { id: "translate", label: "Translate" },
+            ] as const
+          ).map((tab) => {
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`py-1 text-[11px] min-[1500px]:text-[12.5px] whitespace-nowrap transition shrink-0 ${
+                  active
+                    ? "text-white font-semibold"
+                    : "text-zinc-300/80 hover:text-white font-medium"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
 
-        <span className="w-px h-4 bg-white/[0.1] ml-auto shrink-0" aria-hidden="true" />
+        <span className="w-px h-4 bg-white/[0.1] shrink-0" aria-hidden="true" />
 
         <button
           type="button"

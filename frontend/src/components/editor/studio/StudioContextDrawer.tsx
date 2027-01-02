@@ -53,13 +53,13 @@ const SfxFolderCard: React.FC<{
       onFocus={() => setHovered(true)}
       onBlur={() => setHovered(false)}
       aria-label={`${folder.name}, ${count} ${count === 1 ? "sound" : "sounds"}`}
-      className="relative w-full aspect-[1.16/1] text-left focus:outline-none overflow-visible transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+      className="relative w-full aspect-[1.22/1] text-left focus:outline-none overflow-visible transition-transform duration-150 active:scale-[0.97] cursor-pointer"
       style={{ zIndex: hovered ? 30 : 1 }}
     >
       {/* Inset Rounded Top-Left Tab Lip + Inner Pocket Back Plate (Matches Reference 1:1) */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-[6%] w-[39%] h-[18px] rounded-t-[9px]"
+        className="pointer-events-none absolute top-0 left-[5%] w-[40%] h-[18px] rounded-t-[9px]"
         style={{
           background: folder.backColor,
           transition: `transform 260ms ${flapEase}`,

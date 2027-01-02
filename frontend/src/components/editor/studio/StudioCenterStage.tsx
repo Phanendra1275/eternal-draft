@@ -135,8 +135,8 @@ export const StudioCenterStage: React.FC<StudioCenterStageProps> = ({
         className="hidden"
       />
 
-      {/* Top Stage Bar (h-10 — exact 3 pills: Replace video, Safe zone, Choose platform) */}
-      <div className="h-10 px-2.5 border-b border-white/[0.07] bg-[#11131A] flex items-center justify-start gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
+      {/* Top Stage Bar (h-[44px] aligned with Captions & Sounds headers) */}
+      <div className="h-[44px] px-3 border-b border-white/[0.08] bg-[#11131A] flex items-center justify-start gap-1.5 text-xs shrink-0 z-20 overflow-x-auto ed-no-scrollbar">
         <button
           type="button"
           onClick={() => replaceInputRef.current?.click()}
