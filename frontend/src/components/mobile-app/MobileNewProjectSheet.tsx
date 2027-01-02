@@ -221,8 +221,6 @@ export const MobileNewProjectSheet: React.FC<MobileNewProjectSheetProps> = ({
         language: effectiveLanguage,
         scriptMode,
         targetLanguage: scriptMode === "translated" ? targetLanguage : undefined,
-        aspectRatio,
-        canvasBg: backgroundColor,
       });
 
       if (cancelledRef.current) return;
