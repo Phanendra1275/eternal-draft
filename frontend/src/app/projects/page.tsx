@@ -1,10 +1,36 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Clock, Flag, Loader2, Trash2, UploadCloud, X } from "lucide-react";
+import {
+  Check,
+  CheckSquare,
+  ChevronDown,
+  ChevronRight,
+  Clapperboard,
+  Clock,
+  CreditCard,
+  Film,
+  Gauge,
+  GraduationCap,
+  HardDrive,
+  HelpCircle,
+  Home,
+  Languages,
+  Loader2,
+  LogOut,
+  MessageSquare,
+  Search,
+  Sparkles,
+  Trash2,
+  Upload,
+  Users,
+  X,
+  Zap,
+} from "lucide-react";
 import { ApiError, deleteProject, fetchUsage, listProjects } from "@/lib/api";
-import { idbDeleteMedia } from "@/lib/mediaStore";
+import { clearInMemoryMedia, idbDeleteMedia } from "@/lib/mediaStore";
+import { editorHref } from "@/lib/navigation";
 import {
   PROJECT_RETENTION_DAYS,
   deleteProjectSnapshot,
@@ -12,13 +38,23 @@ import {
   listProjectSnapshots,
   mergeProjectSummaries,
 } from "@/lib/projectVault";
-import { ProjectSummary } from "@/lib/types";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useUser } from "@/lib/supabase/useUser";
+import { ProjectSummary } from "@/lib/types";
 import { UploadDropzone } from "@/components/landing/UploadDropzone";
 import { useLockedNotice } from "@/components/LockedBetaToast";
 import { WorkspaceFeedbackModal } from "@/components/WorkspaceFeedbackModal";
 import { WorkspaceAvatarMenu } from "@/components/WorkspaceAvatarMenu";
 import { ThemeToggle } from "@/components/ThemeToggle";
+
+type SortMode = "newest" | "oldest" | "longest" | "name";
+
+const SORT_LABELS: Record<SortMode, string> = {
+  newest: "Newest",
+  oldest: "Oldest",
+  longest: "Longest",
+  name: "Name A–Z",
+};
 
 function formatDuration(sec: number): string {
   const s = Math.max(0, Math.round(sec || 0));
@@ -27,39 +63,119 @@ function formatDuration(sec: number): string {
   return `${m}:${String(rem).padStart(2, "0")}`;
 }
 
-function formatRelativeTime(iso?: string | null): string {
-  if (!iso) return "ready";
-  const parsed = Date.parse(iso);
-  if (Number.isNaN(parsed)) return "ready";
-  const diffSec = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
-  if (diffSec < 60) return "just now";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h ago`;
-  const diffDay = Math.floor(diffHr / 24);
-  if (diffDay < 30) return `${diffDay}d ago`;
-  return new Date(parsed).toLocaleDateString();
+function formatExpiryDate(expiresAt?: string | null, createdAt?: string | null): string | null {
+  let ms = expiresAt ? Date.parse(expiresAt) : NaN;
+  if (Number.isNaN(ms) && createdAt) {
+    const base = Date.parse(createdAt);
+    if (!Number.isNaN(base)) {
+      ms = base + PROJECT_RETENTION_DAYS * 86_400_000;
+    }
+  }
+  if (Number.isNaN(ms)) return null;
+  return new Date(ms).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
+
+function formatLanguageLabel(lang?: string | null): string {
+  if (!lang) return "Auto";
+  const lower = lang.toLowerCase();
+  if (lower === "auto") return "Auto detect";
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+const UsageRing: React.FC<{
+  pct: number;
+  color: string;
+  title: string;
+  icon: React.ReactNode;
+}> = ({ pct, color, title, icon }) => {
+  const clamped = Math.max(0, Math.min(100, Math.round(pct)));
+  const r = 12;
+  const c = 2 * Math.PI * r;
+  const dashOffset = c - (clamped / 100) * c;
+  return (
+    <div
+      className="group relative flex flex-col items-center gap-1 cursor-default"
+      title={title}
+    >
+      <div className="relative w-[30px] h-[30px] flex items-center justify-center">
+        <svg viewBox="0 0 30 30" className="w-[30px] h-[30px] -rotate-90" aria-hidden="true">
+          <circle
+            cx="15"
+            cy="15"
+            r={r}
+            fill="none"
+            stroke="rgba(255,255,255,0.1)"
+            strokeWidth="2.2"
+          />
+          <circle
+            cx="15"
+            cy="15"
+            r={r}
+            fill="none"
+            stroke={color}
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeDasharray={c}
+            strokeDashoffset={dashOffset}
+          />
+        </svg>
+        <span className="absolute inset-0 flex items-center justify-center" style={{ color }}>
+          {icon}
+        </span>
+      </div>
+      <span className="text-[9.5px] font-medium text-slate-500 dark:text-zinc-400 tabular-nums leading-none">
+        {clamped}%
+      </span>
+      <div className="pointer-events-none absolute left-full ml-3 top-1/2 -translate-y-1/2 whitespace-nowrap rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141720] px-2.5 py-1.5 text-[11px] text-slate-800 dark:text-zinc-200 shadow-xl opacity-0 group-hover:opacity-100 transition-opacity z-50">
+        {title}
+      </div>
+    </div>
+  );
+};
 
 export default function ProjectsPage() {
   const user = useUser();
   const activeUserId = user?.id ?? null;
+
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loadingProjects, setLoadingProjects] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [loadingUsage, setLoadingUsage] = useState(true);
-  const [usage, setUsage] = useState<{ minutesUsed: number; minutesLimit: number }>({
+  const [usage, setUsage] = useState<{
+    minutesUsed: number;
+    minutesLimit: number;
+    autoTrimUsed?: number;
+    autoTrimLimit?: number;
+  }>({
     minutesUsed: 0,
     minutesLimit: 2,
   });
+
+  // Search, sort & batch select controls
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sortMode, setSortMode] = useState<SortMode>("newest");
+  const [sortOpen, setSortOpen] = useState(false);
+  const [usageOpen, setUsageOpen] = useState(false);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  // Modals & drag state
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [dragOver, setDragOver] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ProjectSummary | null>(null);
+  const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
   const serverIdsRef = useRef<Set<string>>(new Set());
+  const sortWrapRef = useRef<HTMLDivElement | null>(null);
+  const usageWrapRef = useRef<HTMLDivElement | null>(null);
   const { notifyLocked, toastNode } = useLockedNotice();
 
   useEffect(() => {
@@ -69,12 +185,10 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    // Clear previous account's items immediately on mount/account switch.
     setProjects([]);
     serverIdsRef.current.clear();
     setLoadError(null);
     setLoadingProjects(true);
-    setLoadingUsage(true);
 
     Promise.allSettled([
       listProjects(),
@@ -97,37 +211,49 @@ export default function ProjectsPage() {
       .finally(() => {
         if (!cancelled) setLoadingProjects(false);
       });
+
     fetchUsage()
       .then((u) => {
         if (!cancelled) setUsage(u);
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadingUsage(false);
-      });
+      .catch(() => {});
+
     return () => {
       cancelled = true;
     };
   }, [activeUserId]);
 
   useEffect(() => {
-    if (!deleteTarget) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isDeleting) {
-        setDeleteTarget(null);
-        setDeleteError(null);
+    const onPointerDown = (e: MouseEvent) => {
+      if (sortWrapRef.current && !sortWrapRef.current.contains(e.target as Node)) {
+        setSortOpen(false);
+      }
+      if (usageWrapRef.current && !usageWrapRef.current.contains(e.target as Node)) {
+        setUsageOpen(false);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSortOpen(false);
+        setUsageOpen(false);
+        if (!isDeleting) {
+          setDeleteTarget(null);
+          setBatchDeleteConfirm(false);
+          setDeleteError(null);
+        }
+        setTutorialOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleteTarget, isDeleting]);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [isDeleting]);
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget || isDeleting) return;
-    setIsDeleting(true);
-    setDeleteError(null);
-    const targetId = deleteTarget.projectId;
-    try {
+  const removeProjectsByIds = async (ids: string[]) => {
+    for (const targetId of ids) {
       if (serverIdsRef.current.has(targetId)) {
         try {
           await deleteProject(targetId);
@@ -144,7 +270,22 @@ export default function ProjectsPage() {
         deleteProjectSnapshot(targetId, activeUserId),
         idbDeleteMedia(targetId),
       ]);
-      setProjects((prev) => prev.filter((item) => item.projectId !== targetId));
+    }
+    const idSet = new Set(ids);
+    setProjects((prev) => prev.filter((item) => !idSet.has(item.projectId)));
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      ids.forEach((id) => next.delete(id));
+      return next;
+    });
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await removeProjectsByIds([deleteTarget.projectId]);
       setDeleteTarget(null);
     } catch (err) {
       setDeleteError(err instanceof Error ? err.message : "Failed to delete project");
@@ -153,183 +294,455 @@ export default function ProjectsPage() {
     }
   };
 
+  const handleConfirmBatchDelete = async () => {
+    if (selectedIds.size === 0 || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await removeProjectsByIds(Array.from(selectedIds));
+      setBatchDeleteConfirm(false);
+      setSelectMode(false);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete selected projects");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    clearInMemoryMedia();
+    await getSupabaseBrowserClient()?.auth.signOut({ scope: "local" });
+    window.location.assign("/");
+  };
+
+  const toggleSelect = (projectId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(projectId)) next.delete(projectId);
+      else next.add(projectId);
+      return next;
+    });
+  };
+
+  const filteredProjects = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = projects.filter(
+      (p) =>
+        !q ||
+        p.title.toLowerCase().includes(q) ||
+        (p.language ?? "").toLowerCase().includes(q)
+    );
+    return [...list].sort((a, b) => {
+      if (sortMode === "name") return a.title.localeCompare(b.title);
+      if (sortMode === "longest") return (b.duration || 0) - (a.duration || 0);
+      const aTs = Date.parse(a.updatedAt || a.createdAt || "") || 0;
+      const bTs = Date.parse(b.updatedAt || b.createdAt || "") || 0;
+      return sortMode === "oldest" ? aTs - bTs : bTs - aTs;
+    });
+  }, [projects, searchQuery, sortMode]);
+
+  const latestReady = useMemo(
+    () => projects.find((p) => p.status === "ready") ?? null,
+    [projects]
+  );
+
   const totalSec = projects.reduce((sum, p) => sum + (p.duration || 0), 0);
-  const remainingMin = Math.max(0, Math.round(usage.minutesLimit - usage.minutesUsed));
+  const minutesLimit = Math.max(0.1, usage.minutesLimit || 2);
+  const captionPct = Math.min(100, ((usage.minutesUsed || 0) / minutesLimit) * 100);
+  const autoTrimLimit = Math.max(1, usage.autoTrimLimit || 10);
+  const autoTrimPct = Math.min(100, ((usage.autoTrimUsed || 0) / autoTrimLimit) * 100);
+  const projectsPct = Math.min(100, projects.length * 10);
+  const storagePct = Math.min(100, (totalSec / 3600) * 100);
 
   return (
-    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#08090A] text-slate-900 dark:text-zinc-100 flex flex-col">
-      {/* Top Header Bar (Fixed) */}
-      <header className="fixed top-0 inset-x-0 z-40 h-14 border-b border-slate-200/90 dark:border-white/[0.08] bg-white/90 dark:bg-[#08090A]/90 backdrop-blur-xl px-4 sm:px-6 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2 font-bold text-sm tracking-tight">
-            <img
-              src="/eternal-draft-icon.png"
-              alt="Eternal Draft"
-              className="w-5 h-5 rounded-[5px] object-cover shrink-0 shadow-sm dark:shadow-none"
-            />
-            <span>
-              eternal<span className="text-[#0369A1] dark:text-[#49B0EA]">Draft</span>
-            </span>
-            <span className="font-mono-label text-[9px] font-bold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-md border border-emerald-600/35 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-400 leading-none">
-              BETA
-            </span>
-          </Link>
-          <span className="hidden sm:inline font-mono-label text-[10px] tracking-[0.14em] text-slate-500 dark:text-zinc-500 uppercase pl-2 border-l border-slate-200 dark:border-white/10">
-            PROJECTS
+    <div className="min-h-screen bg-[#F4F6F9] dark:bg-[#0B0C10] text-slate-900 dark:text-zinc-100 flex flex-col">
+      {/* Top Floating Pill Navigation Bar (Exact Reference Geometry) */}
+      <header className="sticky top-0 z-40 h-16 bg-[#F4F6F9]/85 dark:bg-[#0B0C10]/88 backdrop-blur-xl px-4 sm:px-7 flex items-center justify-between gap-4">
+        {/* Left Brand */}
+        <Link href="/" className="flex items-center gap-2 shrink-0">
+          <img
+            src="/eternal-draft-icon.png"
+            alt="Eternal Draft"
+            className="w-6 h-6 rounded-[6px] object-cover shrink-0 shadow-sm"
+          />
+          <span className="text-[17px] font-bold tracking-[-0.025em] text-slate-900 dark:text-white">
+            eternal<span className="text-[#0284C7] dark:text-[#60A5FA]">Draft</span>
           </span>
-        </div>
+        </Link>
 
-        <div className="flex items-center gap-2.5">
-          <ThemeToggle />
-          <button
-            type="button"
-            onClick={() => notifyLocked("Creator Affiliate Program")}
-            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] hover:bg-slate-100 dark:hover:bg-[#16191C] text-xs font-medium text-slate-700 dark:text-zinc-300 transition"
+        {/* Center Floating Capsule Nav */}
+        <nav
+          aria-label="Workspace navigation"
+          className="hidden lg:flex items-center gap-0.5 rounded-full border border-slate-200 dark:border-white/[0.08] bg-white/90 dark:bg-[#12141C]/92 px-1.5 py-1.5 shadow-sm dark:shadow-[0_10px_30px_rgba(0,0,0,0.45)]"
+        >
+          <Link
+            href="/projects"
+            className="h-8 px-3.5 rounded-full bg-[#2563EB] text-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 shadow-[0_0_18px_rgba(37,99,235,0.45)] transition"
           >
-            Affiliate
-          </button>
+            <Clapperboard className="w-3.5 h-3.5" strokeWidth={2} />
+            <span>Projects</span>
+          </Link>
+
+          {latestReady ? (
+            <Link
+              href={editorHref(latestReady.projectId)}
+              className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
+            >
+              <Film className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <span>Editor</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Film className="w-3.5 h-3.5" strokeWidth={1.8} />
+              <span>Editor</span>
+            </button>
+          )}
+
+          <Link
+            href="/pricing"
+            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
+          >
+            <CreditCard className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <span>Plans</span>
+          </Link>
+
+          <Link
+            href="/changelog"
+            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
+          >
+            <Sparkles className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <span>Updates</span>
+          </Link>
+
+          <Link
+            href="/creators"
+            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition"
+          >
+            <Users className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <span>Creators</span>
+          </Link>
+
           <button
             type="button"
             onClick={() => setFeedbackOpen(true)}
-            className="w-8 h-8 rounded-lg border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] hover:bg-slate-100 dark:hover:bg-[#16191C] flex items-center justify-center text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition"
-            title="Feedback"
+            className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
           >
-            <Flag className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5" strokeWidth={1.8} />
+            <span>Help</span>
           </button>
+
+          <span className="w-px h-4 bg-slate-200 dark:bg-white/[0.1] mx-1" aria-hidden="true" />
+
+          {/* Usage Dropdown */}
+          <div ref={usageWrapRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setUsageOpen((o) => !o)}
+              className="h-8 px-3 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.05] inline-flex items-center gap-1.5 transition cursor-pointer"
+            >
+              <Gauge className="w-3.5 h-3.5 text-[#38BDF8]" strokeWidth={1.8} />
+              <span>Usage</span>
+              <ChevronDown className="w-3 h-3 opacity-75" strokeWidth={2} />
+            </button>
+            {usageOpen && (
+              <div className="absolute right-0 top-10 z-50 w-60 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12151E] p-3.5 shadow-2xl space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-900 dark:text-white">Public Beta</span>
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+                    All Pro Free
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-[11px] text-slate-600 dark:text-zinc-400 pt-1 border-t border-slate-200/80 dark:border-white/[0.07]">
+                  <div className="flex justify-between">
+                    <span>Caption minutes</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">
+                      {(usage.minutesUsed || 0).toFixed(1)} / {usage.minutesLimit}m
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Projects stored</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">{projects.length}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Total footage</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">{formatDuration(totalSec)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Media retention</span>
+                    <span className="font-mono text-slate-900 dark:text-zinc-200">{PROJECT_RETENTION_DAYS} days</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </nav>
+
+        {/* Right Utility Controls */}
+        <div className="flex items-center gap-2.5 shrink-0">
+          <Link
+            href="/"
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 h-8 rounded-full text-[12.5px] font-medium text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-white/[0.05] transition"
+          >
+            <Home className="w-3.5 h-3.5" strokeWidth={1.85} />
+            <span>Home</span>
+          </Link>
+          <ThemeToggle />
           <WorkspaceAvatarMenu onLockedClick={notifyLocked} />
+          <button
+            type="button"
+            onClick={handleSignOut}
+            title="Sign out"
+            aria-label="Sign out"
+            className="hidden sm:flex w-8 h-8 rounded-full hover:bg-slate-200/70 dark:hover:bg-white/[0.08] text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white items-center justify-center transition cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" strokeWidth={1.85} />
+          </button>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-6 pt-24 pb-10 space-y-10">
-        {/* Hero Upload + 2x2 Stats Bento Grid */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left Large Upload Card */}
-          <div
-            onClick={() => setUploadOpen(true)}
-            className="projects-upload-card lg:col-span-7 cursor-pointer rounded-2xl border border-dashed border-slate-300 dark:border-white/15 hover:border-[#0284C7] dark:hover:border-[#49B0EA]/60 p-7 sm:p-8 flex flex-col justify-between min-h-[250px] transition shadow-xs dark:shadow-none"
-          >
-            <div className="flex items-start justify-between">
-              <div className="w-11 h-11 rounded-xl bg-sky-600/12 border border-sky-600/25 text-[#0369A1] dark:bg-[#49B0EA]/15 dark:border-[#49B0EA]/30 dark:text-[#49B0EA] flex items-center justify-center">
-                <UploadCloud className="w-5 h-5" />
+      {/* Left-Edge Docked Vertical USAGE Rail (Exact Reference Element) */}
+      <aside
+        aria-label="Usage metrics"
+        className="hidden xl:flex fixed left-0 top-[44%] -translate-y-1/2 z-30 flex-col items-center gap-3.5 rounded-r-2xl border border-l-0 border-slate-200 dark:border-white/[0.08] bg-white/92 dark:bg-[#11131A]/95 backdrop-blur-md py-3.5 px-2 shadow-sm dark:shadow-[4px_0_24px_rgba(0,0,0,0.45)]"
+      >
+        <span className="text-[8.5px] font-semibold tracking-[0.14em] text-slate-500 dark:text-zinc-400 uppercase">
+          USAGE
+        </span>
+        <UsageRing
+          pct={captionPct}
+          color="#38BDF8"
+          title={`Caption time: ${(usage.minutesUsed || 0).toFixed(1)} / ${usage.minutesLimit} min (${Math.round(captionPct)}%)`}
+          icon={<Clock className="w-3 h-3" strokeWidth={2} />}
+        />
+        <UsageRing
+          pct={autoTrimPct}
+          color="#F59E0B"
+          title={`Auto Trim used: ${usage.autoTrimUsed || 0} / ${autoTrimLimit} (${Math.round(autoTrimPct)}%)`}
+          icon={<Zap className="w-3 h-3" strokeWidth={2} />}
+        />
+        <UsageRing
+          pct={projectsPct}
+          color="#A855F7"
+          title={`Projects on device: ${projects.length}`}
+          icon={<Languages className="w-3 h-3" strokeWidth={2} />}
+        />
+        <UsageRing
+          pct={storagePct}
+          color="#F43F5E"
+          title={`Footage stored: ${formatDuration(totalSec)}`}
+          icon={<HardDrive className="w-3 h-3" strokeWidth={2} />}
+        />
+      </aside>
+
+      {/* Main Centered Content Area */}
+      <main className="flex-1 w-full max-w-[1060px] mx-auto px-5 sm:px-6 pt-5 pb-20 space-y-5">
+        {/* Top-Right Search / Sort / Select Row */}
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          {selectMode && selectedIds.size > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                setDeleteError(null);
+                setBatchDeleteConfirm(true);
+              }}
+              className="h-9 px-3.5 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition cursor-pointer mr-auto"
+            >
+              <Trash2 className="w-3.5 h-3.5" strokeWidth={1.85} />
+              <span>Delete ({selectedIds.size})</span>
+            </button>
+          )}
+
+          <div className="relative w-full sm:w-[235px]">
+            <Search
+              className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2"
+              strokeWidth={1.85}
+            />
+            <input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search projects..."
+              className="w-full h-9 rounded-full border border-slate-200 dark:border-white/[0.09] bg-white dark:bg-[#11131A] pl-9 pr-3.5 text-[12px] text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-zinc-500 focus:outline-none focus:border-[#3B82F6]"
+            />
+          </div>
+
+          <div ref={sortWrapRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setSortOpen((o) => !o)}
+              className="h-9 px-3.5 rounded-full border border-slate-200 dark:border-white/[0.09] bg-white dark:bg-[#11131A] hover:bg-slate-50 dark:hover:bg-[#181B25] text-[12px] font-medium text-slate-700 dark:text-zinc-200 inline-flex items-center gap-2 transition cursor-pointer"
+            >
+              <span>{SORT_LABELS[sortMode]}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-zinc-400" strokeWidth={1.85} />
+            </button>
+            {sortOpen && (
+              <div className="absolute right-0 top-10 z-40 w-36 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#141720] py-1 shadow-xl">
+                {(Object.keys(SORT_LABELS) as SortMode[]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => {
+                      setSortMode(mode);
+                      setSortOpen(false);
+                    }}
+                    className={`w-full px-3 py-1.5 text-left text-[12px] flex items-center justify-between transition cursor-pointer ${
+                      sortMode === mode
+                        ? "text-[#2563EB] dark:text-[#60A5FA] font-semibold bg-blue-500/10"
+                        : "text-slate-700 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-white/[0.05]"
+                    }`}
+                  >
+                    <span>{SORT_LABELS[mode]}</span>
+                    {sortMode === mode && <Check className="w-3 h-3" strokeWidth={2.5} />}
+                  </button>
+                ))}
               </div>
-              <Link
-                href="/pricing"
-                onClick={(e) => e.stopPropagation()}
-                className="text-xs text-slate-500 dark:text-zinc-400 hover:text-[#0369A1] dark:hover:text-[#49B0EA] font-medium transition"
-              >
-                Free plan · Explore plans →
-              </Link>
-            </div>
-
-            <div className="mt-8 space-y-2">
-              <h1 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-slate-900 dark:text-white">
-                Drop your media,{" "}
-                <span className="font-serif-italic font-normal text-[#0369A1] dark:text-[#49B0EA]">
-                  start generating.
-                </span>
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-600 dark:text-zinc-400">
-                Video or audio. Captions and Auto Trim inside.
-              </p>
-            </div>
-
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setUploadOpen(true);
-                }}
-                className="px-5 py-2.5 rounded-full bg-[#0369A1] hover:bg-[#075985] text-white dark:bg-[#49B0EA] dark:hover:bg-[#0EA5E9] dark:text-[#05080F] font-bold text-xs transition shadow-sm"
-              >
-                + New project
-              </button>
-            </div>
+            )}
           </div>
 
-          {/* Right 2x2 Stats Grid */}
-          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315] p-5 flex flex-col justify-between shadow-xs dark:shadow-none">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
-                PROJECTS ON DEVICE
-              </span>
-              {loadingProjects ? (
-                <div className="h-7 w-12 mt-6 rounded-md skeleton-shimmer" />
-              ) : (
-                <span className="text-xl font-bold text-slate-900 dark:text-white mt-6">{projects.length}</span>
-              )}
-            </div>
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315] p-5 flex flex-col justify-between shadow-xs dark:shadow-none">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
-                FOOTAGE IN REEL
-              </span>
-              {loadingProjects ? (
-                <div className="h-7 w-16 mt-6 rounded-md skeleton-shimmer" />
-              ) : (
-                <span className="text-xl font-bold text-slate-900 dark:text-white mt-6 font-mono">
-                  {formatDuration(totalSec)}
-                </span>
-              )}
-            </div>
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315] p-5 flex flex-col justify-between shadow-xs dark:shadow-none">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
-                CAPTION TIME LEFT
-              </span>
-              {loadingUsage ? (
-                <div className="h-7 w-20 mt-6 rounded-md skeleton-shimmer" />
-              ) : (
-                <span className="text-xl font-bold text-slate-900 dark:text-white mt-6">{remainingMin} min</span>
-              )}
-            </div>
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315] p-5 flex flex-col justify-between shadow-xs dark:shadow-none">
-              <span className="font-mono-label text-[10px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase">
-                YOUR PLAN
-              </span>
-              <span className="text-xl font-bold text-slate-700 dark:text-zinc-300 mt-6">Free</span>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectMode((m) => !m);
+              setSelectedIds(new Set());
+            }}
+            className={`h-9 px-3.5 rounded-full border text-[12px] font-medium inline-flex items-center gap-1.5 transition cursor-pointer ${
+              selectMode
+                ? "border-[#3B82F6] bg-[#2563EB] text-white"
+                : "border-slate-200 dark:border-white/[0.09] bg-white dark:bg-[#11131A] hover:bg-slate-50 dark:hover:bg-[#181B25] text-slate-700 dark:text-zinc-200"
+            }`}
+          >
+            <CheckSquare className="w-3.5 h-3.5" strokeWidth={1.85} />
+            <span>{selectMode ? "Done" : "Select"}</span>
+          </button>
         </div>
 
-        {/* YOUR PROJECTS Grid */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-slate-200 dark:border-white/[0.06]">
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono-label text-[11px] tracking-[0.14em] text-slate-600 dark:text-zinc-400 uppercase">
-                YOUR PROJECTS
+        {/* Full-Width Dashed Hero Upload Dropzone */}
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() => setUploadOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              setUploadOpen(true);
+            }
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            setUploadOpen(true);
+          }}
+          className={`w-full h-[218px] rounded-[16px] border border-dashed flex flex-col items-center justify-center text-center gap-2 px-6 cursor-pointer transition ${
+            dragOver
+              ? "border-[#3B82F6] bg-[#2563EB]/10"
+              : "border-slate-300 dark:border-white/[0.15] hover:border-[#3B82F6]/65 bg-white dark:bg-[#101218] hover:bg-slate-50 dark:hover:bg-[#131722]"
+          }`}
+        >
+          <div className="w-10 h-10 rounded-full bg-blue-500/12 dark:bg-[#162749] border border-blue-500/25 dark:border-[#3B82F6]/30 text-[#2563EB] dark:text-[#3B82F6] flex items-center justify-center mb-1">
+            <Upload className="w-[18px] h-[18px]" strokeWidth={1.85} />
+          </div>
+          <h1 className="text-[14.5px] font-semibold text-slate-900 dark:text-white tracking-[-0.01em]">
+            Upload a video
+          </h1>
+          <p className="text-[11.5px] text-slate-500 dark:text-zinc-400">
+            Drag &amp; drop, or click anywhere{" "}
+            <span className="text-slate-300 dark:text-zinc-600 mx-1">|</span>
+            MP4, MOV, WebM, AVI or Audio · up to 2 GB
+          </p>
+          <p className="text-[11px] text-slate-500 dark:text-zinc-500">
+            Public Beta · All Pro templates, 98 SFX &amp; exports free · {projects.length}{" "}
+            {projects.length === 1 ? "project" : "projects"} on device
+          </p>
+        </div>
+
+        {/* 2-Column Gradient Shortcut Cards (Tutorial + Creator Program) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <button
+            type="button"
+            onClick={() => setTutorialOpen(true)}
+            style={{
+              background:
+                "linear-gradient(108deg, rgba(16,185,129,0.22) 0%, rgba(16,185,129,0.06) 48%, rgba(17,19,25,0.96) 100%)",
+            }}
+            className="w-full rounded-[14px] border border-emerald-500/25 hover:border-emerald-400/45 px-4 py-3.5 flex items-center justify-between gap-3 text-left transition cursor-pointer group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.4)]">
+                <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.85} />
               </span>
-              <span className="hidden sm:inline font-mono-label text-[9px] tracking-[0.12em] text-slate-500 dark:text-zinc-500 uppercase px-2 py-0.5 rounded-full border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315]">
-                RECENTLY OPENED
-              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-white truncate">Tutorial</div>
+                <div className="text-[11.5px] text-emerald-100/65 truncate">
+                  How to use Eternal Draft
+                </div>
+              </div>
             </div>
-            <span className="font-mono-label text-[11px] tracking-[0.14em] text-slate-500 dark:text-zinc-500 uppercase">
-              {loadingProjects ? (
-                <span className="inline-block h-3.5 w-20 rounded skeleton-shimmer align-middle" />
-              ) : (
-                `${projects.length} ${projects.length === 1 ? "PROJECT" : "PROJECTS"}`
-              )}
-            </span>
+            <ChevronRight
+              className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
+              strokeWidth={1.85}
+            />
+          </button>
+
+          <Link
+            href="/creators"
+            style={{
+              background:
+                "linear-gradient(108deg, rgba(139,92,246,0.24) 0%, rgba(139,92,246,0.06) 48%, rgba(17,19,25,0.96) 100%)",
+            }}
+            className="w-full rounded-[14px] border border-violet-500/25 hover:border-violet-400/45 px-4 py-3.5 flex items-center justify-between gap-3 text-left transition group"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="w-9 h-9 rounded-xl bg-violet-500 text-white flex items-center justify-center shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.4)]">
+                <Sparkles className="w-[18px] h-[18px]" strokeWidth={1.85} />
+              </span>
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-white truncate">Creator Program</div>
+                <div className="text-[11.5px] text-violet-100/65 truncate">
+                  47 Pro templates &amp; Telugu caption workflows
+                </div>
+              </div>
+            </div>
+            <ChevronRight
+              className="w-4 h-4 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition shrink-0"
+              strokeWidth={1.85}
+            />
+          </Link>
+        </div>
+
+        {/* RECENT Projects Section */}
+        <section className="space-y-3 pt-1">
+          <div className="flex items-center justify-between">
+            <h2 className="text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500 dark:text-zinc-400">
+              RECENT
+            </h2>
+            {!loadingProjects && searchQuery.trim() && (
+              <span className="text-[11px] text-slate-500 dark:text-zinc-500">
+                {filteredProjects.length} match{filteredProjects.length === 1 ? "" : "es"}
+              </span>
+            )}
           </div>
 
           {loadingProjects ? (
             <div
-              className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4"
+              className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"
               aria-busy="true"
               aria-label="Loading projects"
             >
-              {Array.from({ length: 5 }).map((_, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-[9/14] rounded-2xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#111315] overflow-hidden p-3.5 flex flex-col justify-between"
-                >
-                  <div className="absolute inset-0 skeleton-shimmer opacity-70" />
-                  <div className="relative z-10 h-4 w-14 rounded bg-slate-200/80 dark:bg-white/[0.08]" />
-                  <div className="relative z-10 space-y-2">
-                    <div className="h-3.5 w-3/4 rounded bg-slate-200 dark:bg-white/[0.1]" />
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="h-3 w-10 rounded bg-slate-200/80 dark:bg-white/[0.07]" />
-                      <div className="h-3 w-8 rounded bg-slate-200/80 dark:bg-white/[0.07]" />
-                      <div className="h-3 w-10 rounded bg-slate-200/80 dark:bg-white/[0.07]" />
+              {Array.from({ length: 4 }).map((_, idx) => (
+                <div key={idx} className="space-y-2">
+                  <div className="rounded-[12px] border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#12141B] overflow-hidden">
+                    <div className="aspect-[16/10] skeleton-shimmer" />
+                    <div className="p-3 space-y-1.5">
+                      <div className="h-3.5 w-3/4 rounded skeleton-shimmer" />
+                      <div className="h-3 w-1/3 rounded skeleton-shimmer" />
                     </div>
                   </div>
                 </div>
@@ -338,94 +751,128 @@ export default function ProjectsPage() {
           ) : loadError ? (
             <div
               role="alert"
-              className="rounded-2xl border border-red-600/30 bg-red-500/10 py-14 px-6 text-center text-xs text-red-700 dark:border-red-500/30 dark:text-red-300"
+              className="rounded-2xl border border-red-600/30 bg-red-500/10 py-12 px-6 text-center text-xs text-red-700 dark:border-red-500/30 dark:text-red-300"
             >
               Couldn&apos;t load your projects: {loadError}
             </div>
-          ) : projects.length === 0 ? (
-            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.06] bg-white/70 dark:bg-[#111315]/50 py-14 text-center text-xs text-slate-600 dark:text-zinc-500">
-              No projects yet. Click <span className="text-[#0369A1] dark:text-[#49B0EA] font-semibold">+ New project</span> to upload your first video or audio.
+          ) : filteredProjects.length === 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-white/[0.07] bg-white dark:bg-[#101218] py-12 text-center text-xs text-slate-600 dark:text-zinc-400">
+              {searchQuery.trim()
+                ? "No projects match your search."
+                : "No projects yet. Click Upload a video above to create your first project."}
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
-              {projects.map((p) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+              {filteredProjects.map((p) => {
                 const retention = formatRetentionCountdown(p.expiresAt, p.createdAt, nowMs);
-                const retentionClass =
+                const expiryDate = formatExpiryDate(p.expiresAt, p.createdAt);
+                const isSelected = selectedIds.has(p.projectId);
+                const footTone =
                   retention.tone === "urgent"
-                    ? "bg-red-950/85 border-red-400/50 text-red-200"
+                    ? "text-red-600 dark:text-red-400"
                     : retention.tone === "soon"
-                      ? "bg-amber-950/80 border-amber-400/40 text-amber-200"
-                      : "bg-black/65 border-white/15 text-sky-200";
-                return (
-                <div
-                  key={p.projectId}
-                  className="group relative aspect-[9/14] rounded-2xl border border-slate-200 dark:border-white/10 hover:border-[#0284C7] dark:hover:border-[#49B0EA]/60 bg-slate-900 dark:bg-black overflow-hidden transition shadow-sm hover:shadow-md dark:shadow-none"
-                >
-                  <Link
-                    href={p.status === "ready" ? `/editor/${p.projectId}` : "#"}
-                    className="absolute inset-0 z-10 p-3.5 flex flex-col justify-end"
+                      ? "text-amber-600 dark:text-amber-400"
+                      : "text-slate-500 dark:text-zinc-500";
+
+                const cardInner = (
+                  <div
+                    className={`rounded-[12px] border overflow-hidden transition bg-white dark:bg-[#12141B] ${
+                      isSelected
+                        ? "border-[#3B82F6] ring-2 ring-[#3B82F6]/35"
+                        : "border-slate-200 dark:border-white/[0.08] group-hover:border-[#3B82F6]/55"
+                    }`}
                   >
-                    {p.thumbnailUrl ? (
-                      <>
+                    <div className="relative aspect-[16/10] bg-slate-900 dark:bg-[#0D0F15] overflow-hidden">
+                      {p.thumbnailUrl ? (
                         <img
                           src={p.thumbnailUrl}
                           alt={p.title}
-                          className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
                           loading="lazy"
                         />
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/20 pointer-events-none" />
-                      </>
-                    ) : (
-                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_28%,rgba(73,176,234,0.22),transparent_65%)]" />
-                    )}
-                    <div className="absolute top-3 left-3 right-11 z-10 flex flex-col items-start gap-1.5">
-                      <div className="px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm border border-white/15 text-[9px] font-mono-label uppercase text-white">
-                        {p.language}
-                      </div>
-                      <div
-                        title={`Auto-deletes after ${PROJECT_RETENTION_DAYS} days`}
-                        className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded backdrop-blur-sm border text-[9px] font-mono tabular-nums ${retentionClass}`}
-                      >
-                        <Clock className="w-2.5 h-2.5 shrink-0" />
-                        {retention.label}
-                      </div>
+                      ) : (
+                        <div className="w-full h-full bg-[radial-gradient(circle_at_50%_40%,rgba(59,130,246,0.28),transparent_65%)] flex items-center justify-center">
+                          <Film className="w-6 h-6 text-blue-300/60" strokeWidth={1.6} />
+                        </div>
+                      )}
+
+                      {/* Bottom-left duration badge */}
+                      <span className="absolute left-2 bottom-2 px-1.5 py-[2px] rounded-[5px] bg-black/80 text-white text-[10px] font-semibold tabular-nums">
+                        {formatDuration(p.duration)}
+                      </span>
+
+                      {p.status !== "ready" && (
+                        <span className="absolute left-2 top-2 px-2 py-0.5 rounded-full bg-amber-500/90 text-black text-[9.5px] font-bold uppercase">
+                          {p.status}
+                        </span>
+                      )}
+
+                      {selectMode && (
+                        <span
+                          className={`absolute right-2 top-2 w-5 h-5 rounded-md border flex items-center justify-center transition ${
+                            isSelected
+                              ? "bg-[#2563EB] border-[#3B82F6] text-white"
+                              : "bg-black/60 border-white/40 text-transparent"
+                          }`}
+                        >
+                          <Check className="w-3 h-3" strokeWidth={3} />
+                        </span>
+                      )}
                     </div>
-                    <div className="relative z-10 space-y-1.5">
-                      <div className="text-xs font-bold text-white truncate drop-shadow">
+
+                    <div className="px-3 py-2.5">
+                      <div className="text-[12.5px] font-semibold text-slate-900 dark:text-white truncate">
                         {p.title}
                       </div>
-                      <div className="flex items-center justify-between text-[10px] text-zinc-200">
-                        <span className="inline-flex items-center gap-1 font-mono">
-                          <Clock className="w-3 h-3 text-zinc-300" />
-                          {formatDuration(p.duration)}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-sm text-white font-mono text-[9px]">
-                          {p.aspectRatio || (p.mediaType === "audio" ? "1:1" : "9:16")}
-                        </span>
-                        <span className="text-[9px] text-zinc-300 truncate">
-                          {p.status === "ready"
-                            ? formatRelativeTime(p.updatedAt || p.createdAt)
-                            : p.status}
-                        </span>
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 mt-0.5">
+                        {formatLanguageLabel(p.language)}
                       </div>
                     </div>
-                  </Link>
+                  </div>
+                );
 
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setDeleteError(null);
-                      setDeleteTarget(p);
-                    }}
-                    title="Delete project"
-                    aria-label={`Delete ${p.title}`}
-                    className="absolute top-2.5 right-2.5 z-20 w-7 h-7 rounded-lg bg-black/70 hover:bg-red-500/90 border border-white/15 hover:border-red-400/60 backdrop-blur-sm text-zinc-200 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                  </button>
-                </div>
+                return (
+                  <div key={p.projectId} className="group relative flex flex-col">
+                    {selectMode ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSelect(p.projectId)}
+                        className="w-full text-left cursor-pointer"
+                      >
+                        {cardInner}
+                      </button>
+                    ) : (
+                      <Link
+                        href={p.status === "ready" ? editorHref(p.projectId) : "#"}
+                        className="block"
+                      >
+                        {cardInner}
+                      </Link>
+                    )}
+
+                    {!selectMode && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setDeleteError(null);
+                          setDeleteTarget(p);
+                        }}
+                        title="Delete project"
+                        aria-label={`Delete ${p.title}`}
+                        className="absolute top-2 right-2 z-20 w-7 h-7 rounded-lg bg-black/75 hover:bg-red-500 border border-white/15 hover:border-red-400/60 backdrop-blur-sm text-zinc-200 hover:text-white flex items-center justify-center opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" strokeWidth={1.85} />
+                      </button>
+                    )}
+
+                    <p className={`text-[10px] leading-snug mt-1.5 px-0.5 ${footTone}`}>
+                      {expiryDate
+                        ? `Public Beta: media stored until ${expiryDate} (${retention.label}). Your captions are kept.`
+                        : `Public Beta: backed up in this browser for ${PROJECT_RETENTION_DAYS} days.`}
+                    </p>
+                  </div>
                 );
               })}
             </div>
@@ -433,21 +880,25 @@ export default function ProjectsPage() {
         </section>
       </main>
 
-      {/* Footer Disclaimer */}
-      <footer className="max-w-6xl w-full mx-auto px-6 py-6 text-center text-[11px] text-slate-500 dark:text-zinc-600">
-        Projects are automatically saved to your account and backed up in this browser for{" "}
-        {PROJECT_RETENTION_DAYS} days with a live countdown timer. Once expired, projects and
-        temporary media are automatically removed — export anything you want to keep.
-      </footer>
+      {/* Floating Bottom-Right Support Chat Bubble (Opens real Feedback modal) */}
+      <button
+        type="button"
+        onClick={() => setFeedbackOpen(true)}
+        aria-label="Help and feedback"
+        title="Help & Feedback"
+        className="fixed bottom-5 right-5 z-40 w-11 h-11 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-[0_6px_24px_rgba(37,99,235,0.55)] flex items-center justify-center transition cursor-pointer"
+      >
+        <MessageSquare className="w-5 h-5" strokeWidth={1.85} />
+      </button>
 
       {/* Upload Modal */}
       {uploadOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
           <div className="relative w-full max-w-2xl">
             <button
               type="button"
               onClick={() => setUploadOpen(false)}
-              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white dark:bg-[#111315] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center shadow-sm"
+              className="absolute -top-11 right-0 w-9 h-9 rounded-full bg-white dark:bg-[#11131A] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-zinc-300 hover:text-slate-900 dark:hover:text-white flex items-center justify-center shadow-sm cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -456,10 +907,80 @@ export default function ProjectsPage() {
         </div>
       )}
 
-      {/* Delete Confirmation Modal */}
+      {/* Quick Start Tutorial Modal */}
+      {tutorialOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setTutorialOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141C] p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center">
+                  <GraduationCap className="w-[18px] h-[18px]" strokeWidth={1.85} />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Quick Start with Eternal Draft
+                  </h2>
+                  <p className="text-[11px] text-slate-500 dark:text-zinc-400">
+                    3 steps from raw clip to captioned MP4
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTutorialOpen(false)}
+                className="w-7 h-7 rounded-lg text-zinc-400 hover:text-white hover:bg-white/5 flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <ol className="space-y-2.5 text-xs text-slate-600 dark:text-zinc-300">
+              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
+                <strong className="text-slate-900 dark:text-white">1. Upload your clip:</strong>{" "}
+                Drop any MP4, MOV, WebM, AVI or audio file (Telugu, Telugish, Hindi, Tamil, English).
+              </li>
+              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
+                <strong className="text-slate-900 dark:text-white">2. Pick a template &amp; SFX:</strong>{" "}
+                Style captions with 47 multi-line templates, word emphasis, animations, and 98 built-in sound effects.
+              </li>
+              <li className="rounded-xl border border-slate-200 dark:border-white/[0.07] bg-slate-50 dark:bg-[#0D0F15] p-3">
+                <strong className="text-slate-900 dark:text-white">3. Export free in Beta:</strong>{" "}
+                Render 1080p MP4s directly in your browser with enhanced WebAudio DSP.
+              </li>
+            </ol>
+
+            <div className="flex items-center justify-between pt-1">
+              <Link
+                href="/telugu-captions"
+                className="text-xs font-medium text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+              >
+                Telugu workflow guide →
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setTutorialOpen(false);
+                  setUploadOpen(true);
+                }}
+                className="px-4 py-2 rounded-full bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+              >
+                Upload a video
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Single Delete Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/35 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
           onClick={() => {
             if (!isDeleting) {
               setDeleteTarget(null);
@@ -468,7 +989,7 @@ export default function ProjectsPage() {
           }}
         >
           <div
-            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#111315] p-6 shadow-2xl space-y-5"
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141C] p-6 shadow-2xl space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -498,7 +1019,9 @@ export default function ProjectsPage() {
 
             <p className="text-xs text-slate-600 dark:text-zinc-300 leading-relaxed">
               Permanently remove{" "}
-              <span className="font-semibold text-slate-900 dark:text-white">&ldquo;{deleteTarget.title}&rdquo;</span>{" "}
+              <span className="font-semibold text-slate-900 dark:text-white">
+                &ldquo;{deleteTarget.title}&rdquo;
+              </span>{" "}
               along with its uploaded media, cover thumbnail, and saved captions.
             </p>
 
@@ -516,7 +1039,7 @@ export default function ProjectsPage() {
                   setDeleteTarget(null);
                   setDeleteError(null);
                 }}
-                className="px-4 py-2 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#16191C] hover:bg-slate-200/80 dark:hover:bg-white/10 text-xs font-medium text-slate-700 dark:text-zinc-300 transition disabled:opacity-50"
+                className="px-4 py-2 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#181B24] hover:bg-slate-200/80 dark:hover:bg-white/10 text-xs font-medium text-slate-700 dark:text-zinc-300 transition disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -524,7 +1047,7 @@ export default function ProjectsPage() {
                 type="button"
                 disabled={isDeleting}
                 onClick={handleConfirmDelete}
-                className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 dark:bg-red-500 dark:hover:bg-red-600 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
+                className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition disabled:opacity-60"
               >
                 {isDeleting ? (
                   <>
@@ -542,6 +1065,72 @@ export default function ProjectsPage() {
           </div>
         </div>
       )}
+
+      {/* Batch Delete Confirmation Modal */}
+      {batchDeleteConfirm && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/40 dark:bg-black/80 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => {
+            if (!isDeleting) {
+              setBatchDeleteConfirm(false);
+              setDeleteError(null);
+            }
+          }}
+        >
+          <div
+            className="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-[#12141C] p-6 shadow-2xl space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="space-y-1">
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Delete {selectedIds.size} project{selectedIds.size === 1 ? "" : "s"}?
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-zinc-400">
+                This permanently removes the selected projects, thumbnails, and saved captions.
+              </p>
+            </div>
+
+            {deleteError && (
+              <div className="rounded-lg border border-red-600/30 bg-red-500/10 px-3 py-2 text-[11px] text-red-700 dark:border-red-500/30 dark:text-red-300">
+                {deleteError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={() => {
+                  setBatchDeleteConfirm(false);
+                  setDeleteError(null);
+                }}
+                className="px-4 py-2 rounded-full border border-slate-200 dark:border-white/10 bg-slate-100 dark:bg-[#181B24] text-xs font-medium text-slate-700 dark:text-zinc-300"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isDeleting}
+                onClick={handleConfirmBatchDelete}
+                className="px-4 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 disabled:opacity-60"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Delete all
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <WorkspaceFeedbackModal
         open={feedbackOpen}
         contextLabel="Projects Dashboard"
