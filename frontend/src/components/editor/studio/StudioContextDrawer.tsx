@@ -28,6 +28,171 @@ import {
   SfxItemMeta,
 } from "@/lib/sfxEngine";
 
+/**
+ * Unified glossy 3D macOS Sounds folder card with smooth hover pop-up animation:
+ * 3 fanned waveform mini-cards peek tightly out of the folder pocket while the
+ * front flap hinges forward in 3D perspective. Uses inline styles driven by
+ * React hover/focus state so transforms stay crisp across every browser.
+ */
+const SfxFolderCard: React.FC<{
+  folder: (typeof SFX_FOLDERS)[number];
+  count: number;
+  onOpen: () => void;
+}> = ({ folder, count, onOpen }) => {
+  const [hovered, setHovered] = useState(false);
+  const isLight = folder.textColor !== "#FFFFFF";
+  const springEase = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+  const flapEase = "cubic-bezier(0.34, 1.35, 0.64, 1)";
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setHovered(true)}
+      onBlur={() => setHovered(false)}
+      aria-label={`${folder.name}, ${count} ${count === 1 ? "sound" : "sounds"}`}
+      className="relative w-full h-[96px] text-left focus:outline-none overflow-visible transition-transform duration-150 active:scale-[0.97] cursor-pointer"
+      style={{ zIndex: hovered ? 30 : 1 }}
+    >
+      {/* Unified SVG Folder Back Shell (seamless macOS tab lip + pocket rim) */}
+      <svg
+        viewBox="0 0 112 96"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="absolute inset-0 w-full h-full pointer-events-none"
+        style={{
+          filter: hovered
+            ? "drop-shadow(0 12px 22px rgba(0,0,0,0.52))"
+            : "drop-shadow(0 8px 16px rgba(0,0,0,0.38))",
+          transition: `transform 260ms ${flapEase}, filter 260ms ease`,
+          transform: hovered ? "translate3d(0, -1px, 0)" : "translate3d(0, 0, 0)",
+        }}
+      >
+        <path
+          d="M 0,13 Q 0,1 12,1 L 36,1 C 43,1 45,12 52,12 L 99,12 Q 112,12 112,25 L 112,83 Q 112,96 99,96 L 13,96 Q 0,96 0,83 Z"
+          fill={folder.backColor}
+        />
+        {/* Subtle inner pocket shadow along the top rim of the tab */}
+        <path
+          d="M 0,13 Q 0,1 12,1 L 36,1 C 43,1 45,12 52,12 L 99,12 Q 112,12 112,25 L 112,30 L 0,30 Z"
+          fill={isLight ? "rgba(0,0,0,0.06)" : "rgba(255,255,255,0.08)"}
+        />
+      </svg>
+
+      {/* 3 Fanned Audio-Waveform Mini Cards (seated tightly inside the pocket!) */}
+      <div className="pointer-events-none absolute inset-x-0 top-[14px] h-[54px] overflow-visible z-10">
+        {/* Left Card — Obsidian Slate */}
+        <div
+          className="absolute bottom-[4px] left-[7%] w-[38%] h-[48px] rounded-[7px] border border-white/85 bg-[#0B101D] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
+          style={{
+            opacity: hovered ? 1 : 0,
+            transform: hovered
+              ? "translate3d(-2px, -24px, 0) scale(1) rotate(-13deg)"
+              : "translate3d(6px, 14px, 0) scale(0.82) rotate(0deg)",
+            transition: `transform 300ms ${springEase} 0ms, opacity 200ms ease`,
+            willChange: "transform, opacity",
+          }}
+        >
+          {[14, 24, 18, 30, 22, 16, 22, 14, 18].map((h, i) => (
+            <span
+              key={i}
+              style={{ height: `${h}%` }}
+              className="w-[1.8px] rounded-full bg-white/90"
+            />
+          ))}
+        </div>
+
+        {/* Right Card — Deep Royal Violet */}
+        <div
+          className="absolute bottom-[4px] right-[7%] w-[38%] h-[48px] rounded-[7px] border border-white/85 bg-[#4C1D95] shadow-[0_6px_14px_rgba(0,0,0,0.52)] flex items-center justify-center gap-[2px] px-1.5"
+          style={{
+            opacity: hovered ? 1 : 0,
+            transform: hovered
+              ? "translate3d(2px, -24px, 0) scale(1) rotate(13deg)"
+              : "translate3d(-6px, 14px, 0) scale(0.82) rotate(0deg)",
+            transition: `transform 310ms ${springEase} 40ms, opacity 200ms ease`,
+            willChange: "transform, opacity",
+          }}
+        >
+          {[18, 64, 34, 82, 28, 50, 22, 16].map((h, i) => (
+            <span
+              key={i}
+              style={{ height: `${h}%` }}
+              className="w-[1.8px] rounded-full bg-white/92"
+            />
+          ))}
+        </div>
+
+        {/* Center Card — Deep Royal Blue (Twin Tall Waveform Spikes!) */}
+        <div
+          className="absolute bottom-[6px] left-[29%] z-10 w-[42%] h-[52px] rounded-[7px] border border-white/95 bg-[#16347A] shadow-[0_8px_18px_rgba(0,0,0,0.58)] flex items-center justify-center gap-[2px] px-1.5"
+          style={{
+            opacity: hovered ? 1 : 0,
+            transform: hovered
+              ? "translate3d(0, -26px, 0) scale(1) rotate(0deg)"
+              : "translate3d(0, 16px, 0) scale(0.82) rotate(0deg)",
+            transition: `transform 320ms ${springEase} 20ms, opacity 200ms ease`,
+            willChange: "transform, opacity",
+          }}
+        >
+          {[78, 86, 18, 36, 20, 24, 20, 18].map((h, i) => (
+            <span
+              key={i}
+              style={{ height: `${h}%` }}
+              className="w-[2px] rounded-full bg-white"
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* 3D Perspective Wrapper (inner div avoids Chromium button 3D flattening) */}
+      <div
+        className="absolute inset-x-0 top-[12px] bottom-0 z-20 pointer-events-none"
+        style={{ perspective: "460px" }}
+      >
+        <div
+          className="relative w-full h-full rounded-[14px] rounded-tl-[11px] px-3 pb-2.5 pt-2 flex flex-col justify-end overflow-hidden"
+          style={{
+            background: folder.gradient,
+            color: folder.textColor,
+            transformOrigin: "bottom center",
+            transform: hovered
+              ? "rotateX(-24deg) translate3d(0, 2px, 0)"
+              : "rotateX(0deg) translate3d(0, 0, 0)",
+            transition: `transform 290ms ${flapEase}`,
+            willChange: "transform",
+            boxShadow: isLight
+              ? "inset 0 1px 0 rgba(255,255,255,0.85), inset 0 -6px 14px rgba(0,0,0,0.08)"
+              : "inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -8px 16px rgba(0,0,0,0.16)",
+          }}
+        >
+          {/* Smooth top-right satin glass highlight */}
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background: isLight
+                ? "linear-gradient(215deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0) 55%)"
+                : "linear-gradient(215deg, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 58%)",
+            }}
+          />
+          <div
+            className={`relative z-10 text-[12.5px] font-semibold leading-tight tracking-[-0.01em] truncate ${
+              isLight ? "" : "drop-shadow-[0_1px_1px_rgba(0,0,0,0.2)]"
+            }`}
+          >
+            {folder.name}
+          </div>
+          <div className="relative z-10 text-[10px] opacity-85 font-medium mt-0.5">
+            {count} {count === 1 ? "sound" : "sounds"}
+          </div>
+        </div>
+      </div>
+    </button>
+  );
+};
+
 interface StudioContextDrawerProps {
   mode: "animations" | "sounds";
   animationPreset: string;
@@ -344,109 +509,21 @@ export const StudioContextDrawer: React.FC<StudioContextDrawerProps> = ({
         </div>
 
         {/* Folder Grid (3D macOS Hover Pop-Up with 3 Fanned Sound-Wave Cards) or Drill-Down List */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-3 pb-3">
+        <div className="flex-1 min-h-0 overflow-y-auto px-2.5 pt-6 pb-4">
           {!showList ? (
-            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
+            <div className="grid grid-cols-2 gap-x-2.5 gap-y-3.5">
               {SFX_FOLDERS.map((folder) => {
                 const count =
                   folder.id === "favourites"
                     ? allSfx.filter((it) => favSfxIds.includes(it.id) || it.isCustom).length
                     : allSfx.filter((it) => it.category === folder.id).length;
                 return (
-                  <button
+                  <SfxFolderCard
                     key={folder.id}
-                    type="button"
-                    onClick={() => setOpenFolderId(folder.id)}
-                    className="group relative z-0 hover:z-30 focus-visible:z-30 flex flex-col items-start text-left pt-2.5 transition-transform duration-200 active:scale-[0.97] overflow-visible focus:outline-none"
-                    style={{ perspective: "520px" }}
-                  >
-                    {/* Raised Top-Left 3D Tab Lip (Darker Back Shell) */}
-                    <div
-                      style={{
-                        background: folder.gradient,
-                        filter: "brightness(0.76) saturate(1.12)",
-                      }}
-                      className="absolute top-0 left-2 w-[40%] h-4 rounded-t-lg transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5"
-                    />
-
-                    {/* Folder Inner Back Shell (visible inside cavity when front flap opens) */}
-                    <div
-                      style={{
-                        background: folder.gradient,
-                        filter: "brightness(0.72) saturate(1.15)",
-                      }}
-                      className="absolute inset-x-0 top-2.5 bottom-0 rounded-2xl transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:top-2 shadow-[0_10px_22px_rgba(0,0,0,0.45)]"
-                    />
-
-                    {/* 3 Fanned Mini Sound-Wave Cards Popping Out On Hover */}
-                    <div className="pointer-events-none absolute inset-x-0 top-2.5 flex items-end justify-center h-[58px] overflow-visible z-10">
-                      {/* Left Card (Dark Obsidian Slate) */}
-                      <div
-                        className="absolute bottom-1 left-[7%] w-[39%] h-[50px] rounded-md border border-white/75 bg-[#121624] shadow-[0_6px_14px_rgba(0,0,0,0.5)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-4 scale-90 rotate-0 transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100 group-hover:-rotate-[12deg]"
-                      >
-                        {[24, 48, 30, 56, 40, 32, 22].map((h, i) => (
-                          <span
-                            key={i}
-                            style={{ height: `${h}%` }}
-                            className="w-[2px] rounded-full bg-white/85"
-                          />
-                        ))}
-                      </div>
-
-                      {/* Right Card (Deep Vivid Purple) */}
-                      <div
-                        className="absolute bottom-1 right-[7%] w-[39%] h-[50px] rounded-md border border-white/75 bg-[#4C1D95] shadow-[0_6px_14px_rgba(0,0,0,0.5)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-4 scale-90 rotate-0 transition-all duration-300 delay-[40ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100 group-hover:rotate-[13deg]"
-                      >
-                        {[22, 68, 42, 78, 30, 46, 20].map((h, i) => (
-                          <span
-                            key={i}
-                            style={{ height: `${h}%` }}
-                            className="w-[2px] rounded-full bg-white/90"
-                          />
-                        ))}
-                      </div>
-
-                      {/* Center Card (Royal Blue) */}
-                      <div
-                        className="relative z-10 w-[41%] h-[52px] mb-1 rounded-md border border-white/85 bg-[#1E3A8A] shadow-[0_8px_18px_rgba(0,0,0,0.55)] flex items-center justify-center gap-[2px] px-1.5 opacity-0 translate-y-5 scale-90 transition-all duration-300 delay-[20ms] ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:opacity-100 group-hover:-translate-y-6 group-hover:scale-100"
-                      >
-                        {[72, 86, 22, 42, 26, 30, 26, 22].map((h, i) => (
-                          <span
-                            key={i}
-                            style={{ height: `${h}%` }}
-                            className="w-[2px] rounded-full bg-white/95"
-                          />
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Glossy 3D Front Folder Flap (Tilts Open Forward on Hover!) */}
-                    <div
-                      style={{
-                        background: folder.gradient,
-                        color: folder.textColor,
-                        transformOrigin: "bottom center",
-                        boxShadow:
-                          "inset 0 1px 0 rgba(255,255,255,0.42), inset 0 -6px 14px rgba(0,0,0,0.16), 0 8px 18px rgba(0,0,0,0.38)",
-                      }}
-                      className="relative z-20 w-full h-[82px] rounded-2xl p-3 flex flex-col justify-end overflow-hidden transition-transform duration-300 ease-[cubic-bezier(0.34,1.4,0.64,1)] group-hover:[transform:rotateX(-24deg)_translateY(3px)]"
-                    >
-                      {/* Subtle curved top glass highlight */}
-                      <div
-                        className="absolute inset-x-0 top-0 h-9 pointer-events-none"
-                        style={{
-                          background:
-                            "linear-gradient(155deg, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0) 62%)",
-                        }}
-                      />
-                      <div className="relative z-10 text-[12px] font-bold leading-tight truncate drop-shadow-[0_1px_1px_rgba(0,0,0,0.16)]">
-                        {folder.name}
-                      </div>
-                      <div className="relative z-10 text-[9.5px] opacity-85 font-medium mt-0.5">
-                        {count} {count === 1 ? "sound" : "sounds"}
-                      </div>
-                    </div>
-                  </button>
+                    folder={folder}
+                    count={count}
+                    onOpen={() => setOpenFolderId(folder.id)}
+                  />
                 );
               })}
             </div>

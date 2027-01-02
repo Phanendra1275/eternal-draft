@@ -2,6 +2,7 @@ export interface SfxFolderMeta {
   id: string;
   name: string;
   gradient: string;
+  backColor: string;
   tabColor: string;
   textColor: string;
   clipColor: string;
@@ -35,18 +36,18 @@ export interface SfxItemMeta {
  * Typing (5) + Glitches (4) + Data (5) + Money (4) + Camera (3) = 98 studio SFX!
  */
 export const SFX_FOLDERS: SfxFolderMeta[] = [
-  { id: "favourites", name: "Favourites", gradient: "linear-gradient(180deg, #3B82F6 0%, #2563EB 55%, #1D4ED8 100%)", tabColor: "#60A5FA", textColor: "#FFFFFF", clipColor: "#2563EB" },
-  { id: "whooshes", name: "Whooshes", gradient: "linear-gradient(180deg, #F87171 0%, #EF4444 45%, #B91C1C 100%)", tabColor: "#FCA5A5", textColor: "#FFFFFF", clipColor: "#DC2626" },
-  { id: "risers", name: "Risers", gradient: "linear-gradient(180deg, #FFFFFF 0%, #F1F5F9 55%, #CBD5E1 100%)", tabColor: "#FFFFFF", textColor: "#0F172A", clipColor: "#94A3B8" },
-  { id: "clicks", name: "Clicks", gradient: "linear-gradient(180deg, #FDE047 0%, #F59E0B 60%, #D97706 100%)", tabColor: "#FEF08A", textColor: "#111827", clipColor: "#F59E0B" },
-  { id: "gears", name: "Gears", gradient: "linear-gradient(180deg, #A78BFA 0%, #7C3AED 55%, #5B21B6 100%)", tabColor: "#C4B5FD", textColor: "#FFFFFF", clipColor: "#7C3AED" },
-  { id: "pops", name: "Pops", gradient: "linear-gradient(180deg, #4ADE80 0%, #16A34A 60%, #14532D 100%)", tabColor: "#86EFAC", textColor: "#FFFFFF", clipColor: "#16A34A" },
-  { id: "ui", name: "UI sounds", gradient: "linear-gradient(180deg, #7DD3FC 0%, #0EA5E9 55%, #0369A1 100%)", tabColor: "#BAE6FD", textColor: "#FFFFFF", clipColor: "#0EA5E9" },
-  { id: "typing", name: "Typing", gradient: "linear-gradient(180deg, #F472B6 0%, #DB2777 55%, #9D174D 100%)", tabColor: "#F9A8D4", textColor: "#FFFFFF", clipColor: "#DB2777" },
-  { id: "glitches", name: "Glitches", gradient: "linear-gradient(180deg, #FDBA74 0%, #F97316 55%, #C2410C 100%)", tabColor: "#FED7AA", textColor: "#FFFFFF", clipColor: "#F97316" },
-  { id: "data", name: "Data", gradient: "linear-gradient(180deg, #2DD4BF 0%, #0D9488 55%, #115E59 100%)", tabColor: "#5EEAD4", textColor: "#FFFFFF", clipColor: "#0D9488" },
-  { id: "money", name: "Money", gradient: "linear-gradient(180deg, #BEF264 0%, #84CC16 55%, #4D7C0F 100%)", tabColor: "#D9F99D", textColor: "#0F172A", clipColor: "#84CC16" },
-  { id: "camera", name: "Camera", gradient: "linear-gradient(180deg, #94A3B8 0%, #475569 55%, #1E293B 100%)", tabColor: "#CBD5E1", textColor: "#FFFFFF", clipColor: "#64748B" },
+  { id: "favourites", name: "Favourites", gradient: "linear-gradient(38deg, #1D4ED8 0%, #2563EB 52%, #4B8BFF 100%)", backColor: "#1E40AF", tabColor: "#60A5FA", textColor: "#FFFFFF", clipColor: "#2563EB" },
+  { id: "whooshes", name: "Whooshes", gradient: "linear-gradient(38deg, #C81E1E 0%, #E52E24 55%, #F85149 100%)", backColor: "#991B1B", tabColor: "#FCA5A5", textColor: "#FFFFFF", clipColor: "#DC2626" },
+  { id: "risers", name: "Risers", gradient: "linear-gradient(38deg, #ECEFF3 0%, #F8FAFC 55%, #FFFFFF 100%)", backColor: "#D1D5DB", tabColor: "#FFFFFF", textColor: "#111827", clipColor: "#94A3B8" },
+  { id: "clicks", name: "Clicks", gradient: "linear-gradient(38deg, #EA9E08 0%, #F5B513 55%, #FDE047 100%)", backColor: "#B45309", tabColor: "#FEF08A", textColor: "#1C1917", clipColor: "#F59E0B" },
+  { id: "gears", name: "Gears", gradient: "linear-gradient(38deg, #6D28D9 0%, #7C3AED 55%, #9B72FF 100%)", backColor: "#5B21B6", tabColor: "#C4B5FD", textColor: "#FFFFFF", clipColor: "#7C3AED" },
+  { id: "pops", name: "Pops", gradient: "linear-gradient(38deg, #0D7A3C 0%, #16A34A 55%, #34D399 100%)", backColor: "#065F46", tabColor: "#86EFAC", textColor: "#FFFFFF", clipColor: "#16A34A" },
+  { id: "ui", name: "UI sounds", gradient: "linear-gradient(38deg, #0369A1 0%, #0EA5E9 55%, #56CCF2 100%)", backColor: "#075985", tabColor: "#BAE6FD", textColor: "#FFFFFF", clipColor: "#0EA5E9" },
+  { id: "typing", name: "Typing", gradient: "linear-gradient(38deg, #9D174D 0%, #DB2777 55%, #F472B6 100%)", backColor: "#831843", tabColor: "#F9A8D4", textColor: "#FFFFFF", clipColor: "#DB2777" },
+  { id: "glitches", name: "Glitches", gradient: "linear-gradient(38deg, #C2410C 0%, #F97316 55%, #FDBA74 100%)", backColor: "#9A3412", tabColor: "#FED7AA", textColor: "#FFFFFF", clipColor: "#F97316" },
+  { id: "data", name: "Data", gradient: "linear-gradient(38deg, #0F766E 0%, #0D9488 55%, #2DD4BF 100%)", backColor: "#115E59", tabColor: "#5EEAD4", textColor: "#FFFFFF", clipColor: "#0D9488" },
+  { id: "money", name: "Money", gradient: "linear-gradient(38deg, #4D7C0F 0%, #84CC16 55%, #BEF264 100%)", backColor: "#3F6212", tabColor: "#D9F99D", textColor: "#0F172A", clipColor: "#84CC16" },
+  { id: "camera", name: "Camera", gradient: "linear-gradient(38deg, #334155 0%, #475569 55%, #94A3B8 100%)", backColor: "#1E293B", tabColor: "#CBD5E1", textColor: "#FFFFFF", clipColor: "#64748B" },
 ];
 
 function makeCatalog(
